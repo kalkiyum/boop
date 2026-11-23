@@ -1,6 +1,6 @@
 # Boop firmware bring-up
 
-Hardware is available: ESP32, OLED, button and speaker. Firmware has not been implemented or flashed.
+Hardware is available: ESP32-S3 N16R8, 128×64 I2C OLED, button, MAX98357A amplifier, 4 Ω 3 W speaker and INMP441 microphone. Firmware has not been implemented or flashed. See `HARDWARE.md` for inventory, proposed signal allocation, remaining identification checks and electrical requirements.
 
 Before selecting a board target or wiring pins, record the exact ESP32 model, OLED controller/resolution/bus/address, speaker amplifier or buzzer type, supply voltage, button wiring and USB serial port. A passive speaker must not be treated as a GPIO buzzer without checking its driver requirements.
 

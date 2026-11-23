@@ -37,7 +37,7 @@ No firmware, coordinator, dashboard, Merkle tree, durable reservation engine, x4
 
 ## Next tasks in order
 
-1. Obtain exact board model, OLED controller/resolution/bus and speaker/amplifier model. Confirm wiring and serial device before firmware targeting or flashing. User has been asked; no answer recorded yet.
+1. Hardware inventory is now confirmed: ESP32-S3 N16R8 (16 MB flash / 8 MB PSRAM), INMP441, MAX98357A, 4 Ω 3 W speaker, 1.3-inch 128×64 I2C OLED. See `firmware/HARDWARE.md` for proposed GPIO allocation. Still obtain board layout/revision and OLED controller (SH1106 or SSD1306), confirm button wiring and serial device before flashing. Photos/product links can resolve the remaining ambiguity. Microphone remains deferred.
 2. Confirm whether a Concordium testnet account exists and identify the existing agent/framework to integrate. Request public details only, never private keys or seed phrases.
 3. Implement and test board-specific OLED and debounced button bring-up. Add device key generation, export public key only, and verify a physically approved signature against host test vectors.
 4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.

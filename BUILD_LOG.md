@@ -50,6 +50,16 @@ Append dated session entries here. This file records implementation history and 
 - Next: identify hardware and account state, bring up OLED/button, verify device signature, then prove real device-signed settlement.
 - Git delivery: foundation and continuity commit `9b19d4e` successfully pushed to `origin/plan-boop-build-6f2ad749`; upstream tracking configured. Type checking, all 12 tests and all six demo scenarios revalidated before committing. No merge into main.
 
+## November 24, 2026 — Hardware inventory confirmed
+
+- Recorded ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM), INMP441, MAX98357A, 4 Ω 3 W speaker and 1.3-inch 128×64 I2C OLED. User-listed subtotal: ₹1,377.
+- Added `firmware/HARDWARE.md` with a proposed GPIO allocation, staged bring-up steps and official hardware references. Pin allocation remains conditional on actual board layout.
+- Updated README, M1 checklist, integration notes and handover. M1 remains in progress; no firmware built/flashed or physical tests performed.
+- Unresolved: exact board revision/pin labels, SH1106 versus SSD1306, external button wiring and USB serial device. The microphone is available but voice remains out of MVP scope.
+- Validation: documentation diff reviewed; no executable code changed. No repeat protocol tests needed for this inventory-only update.
+- Next: get board/OLED photos or product links, connect bare ESP32 over USB, then confirm wiring and begin OLED/button firmware.
+- Delivery: commit and push this inventory update on the existing development branch; verify final delivery using Git history/remote.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

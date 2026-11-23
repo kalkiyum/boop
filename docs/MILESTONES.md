@@ -8,7 +8,8 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Define permission model and pure payment classification.
 - [x] Add deterministic signing bytes and software signature tampering tests.
 - [x] Add type checking, local demo, and CI configuration.
-- [ ] Confirm board, OLED controller, speaker amplifier, pins and USB port.
+- [x] Record ESP32-S3 N16R8, MAX98357A, 4 Ω 3 W speaker, INMP441 and 128×64 I2C OLED inventory.
+- [ ] Confirm exact board layout, OLED controller, button wiring, pins and USB port.
 - [ ] Display a request and read a physical button.
 - [ ] Generate a device-held key and verify a device signature on the host.
 - [ ] Confirm testnet account, SDK version, node access and registry deployment.

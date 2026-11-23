@@ -2,7 +2,7 @@
 
 Hardware supervision for AI agents that spend money. One human approves a daily permission bundle; small funded wallets support unattended work, while larger payments require the device.
 
-Boop was previously named Leash. The hackathon checkpoint has been submitted. Available hardware: ESP32, OLED, button, and speaker; exact models and wiring are pending.
+Boop was previously named Leash. The hackathon checkpoint has been submitted. Available hardware: ESP32-S3 N16R8, 128×64 I2C OLED, button, MAX98357A amplifier, 4 Ω 3 W speaker and INMP441 microphone. Exact board layout, OLED controller and wiring remain to be confirmed; see `firmware/HARDWARE.md`.
 
 ## Run the foundation
 

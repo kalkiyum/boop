@@ -60,6 +60,16 @@ Append dated session entries here. This file records implementation history and 
 - Next: get board/OLED photos or product links, connect bare ESP32 over USB, then confirm wiring and begin OLED/button firmware.
 - Delivery: commit and push this inventory update on the existing development branch; verify final delivery using Git history/remote.
 
+## November 24, 2026 — OLED and tactile button firmware
+
+- User reconfirmed ESP32-S3 N16R8 and all listed hardware, including tactile buttons and jumper wires. Proceed on that specification; no repeated board photo/purchase confirmation needed.
+- Added `firmware/src/main.cpp`: I2C OLED scan, labeled test payment, debounced button counter, held-at-boot handling and native USB memory/heartbeat diagnostics. No signing or settlement implemented.
+- Added pinned PlatformIO environments for SH1106 and SSD1306, 16 MB flash and octal PSRAM configuration. Firmware CI builds both profiles. Updated wiring, upload steps, milestone checklist and handover.
+- Validation: both `boop-sh1106` and `boop-ssd1306` compiled successfully. Each uses 20,428 bytes static RAM and 293,169 bytes application flash. SH1106 bootloader image header independently verified to encode 16 MB flash. `git diff --check` passed. Existing TypeScript code unchanged.
+- Device enumeration found only Bluetooth ports; no ESP32 USB device was available. No upload, physical OLED/button test, memory measurement or secure signing claim is made. M1 remains in progress.
+- Next user action: wire OLED 3V3/GND/SDA=GPIO8/SCL=GPIO9 and button GPIO4-to-GND with power disconnected, then connect native USB. Identify actual serial port, flash chosen display profile and record physical results.
+- Delivery: commit/push this firmware increment on `plan-boop-build-6f2ad749`; Git history is authoritative for delivery state.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

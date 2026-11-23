@@ -26,7 +26,7 @@ Select a supported transaction/contract recording mechanism after testing SDK ac
 
 ## Known inputs still needed
 
-- ESP32-S3 N16R8 and MAX98357A now confirmed; exact board layout, OLED controller (SH1106/SSD1306), button wiring and USB port still needed. See `firmware/HARDWARE.md`.
+- ESP32-S3 N16R8 and MAX98357A now confirmed; user reconfirmed the board, tactile buttons and jumpers. OLED profile (SH1106/SSD1306), physical wiring and USB port remain to be verified. See `firmware/HARDWARE.md`.
 - Public testnet account and status of identity onboarding.
 - Existing agent framework/repository for the first live integration.
 

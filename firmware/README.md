@@ -1,16 +1,63 @@
 # Boop firmware bring-up
 
-Hardware is available: ESP32-S3 N16R8, 128×64 I2C OLED, button, MAX98357A amplifier, 4 Ω 3 W speaker and INMP441 microphone. Firmware has not been implemented or flashed. See `HARDWARE.md` for inventory, proposed signal allocation, remaining identification checks and electrical requirements.
+Target: confirmed ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM). Tactile buttons and jumper wires are available. This firmware displays a fixed test payment, counts debounced button presses and reports memory/I2C diagnostics. It does not sign, approve or send payments. Amplifier and microphone are not enabled.
 
-Before selecting a board target or wiring pins, record the exact ESP32 model, OLED controller/resolution/bus/address, speaker amplifier or buzzer type, supply voltage, button wiring and USB serial port. A passive speaker must not be treated as a GPIO buzzer without checking its driver requirements.
+## Wire OLED and button
 
-Bring-up sequence:
+Disconnect USB power while wiring. Use the board's printed GPIO labels, not header position numbers.
 
-1. Identify board and serial port; build and flash the matching minimal firmware.
-2. Display Boop and a sample amount/payee; debounce button input.
-3. Generate a signing key on-device and return only its public key.
-4. Sign a fixed permission test vector on physical confirmation and verify on host.
-5. Add transaction parsing, persistent budgets/request IDs and payment approval states.
-6. Add speaker alerts and Wi-Fi once the USB path is reliable.
+| Connection | ESP32-S3 |
+| --- | --- |
+| OLED VCC | 3V3 |
+| OLED GND | GND |
+| OLED SDA | GPIO8 |
+| OLED SCL | GPIO9 |
+| Tactile button contact A | GPIO4 |
+| Tactile button contact B | GND |
 
-Never assume pin assignments, export the device private key, or enable irreversible secure-boot settings as part of initial bring-up. A host simulator is useful for protocol work but must be labeled as software, never hardware custody.
+A four-leg tactile button has two internally connected pairs. Use contacts that are disconnected when released and connected only when pressed; verify with continuity mode if unsure. Firmware uses an internal pull-up. Leave audio modules disconnected for this first test. See `HARDWARE.md` for the full inventory and reserved audio pins.
+
+## Install and build
+
+Run from the repository root. Python 3 is required. The virtual environment is ignored by Git.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install platformio==6.1.18
+.venv/bin/pio run -d firmware -e boop-sh1106 -e boop-ssd1306
+.venv/bin/pio device list
+```
+
+The board preset defaults to N8 without PSRAM, so `platformio.ini` explicitly overrides flash capacity and QIO/OPI memory settings for N16R8. Bring-up deliberately keeps the lower 8 MB partition layout; it does not need to consume all flash. Platform and display library versions are pinned.
+
+## Flash and monitor
+
+Connect a data-capable USB cable to the board's native USB connector (often labeled USB/OTG). This build enables native USB CDC. If using a separate USB-to-UART connector to upload, serial diagnostics still appear on native USB with this build configuration.
+
+Identify the actual serial port with `pio device list`, then substitute its path below; `SERIAL_PORT` is a placeholder, not a real device:
+
+```sh
+.venv/bin/pio run -d firmware -e boop-sh1106 -t upload --upload-port SERIAL_PORT
+.venv/bin/pio device monitor --port SERIAL_PORT --baud 115200
+```
+
+If the native USB port is absent, hold BOOT, tap RESET, release BOOT, then list ports again. After upload, the native USB serial port may re-enumerate under a different name. Do not select a Bluetooth serial port. No automatic flashing is performed by the build command.
+
+The display is listed as SH1106 or SSD1306. The default profile selects SH1106, not automatic controller detection. If the confirmed wiring and detected I2C address are correct but text is blank/shifted, flash `boop-ssd1306` instead. The scanner accepts exactly one OLED at 0x3C or 0x3D; missing/ambiguous addresses leave display initialization disabled and button diagnostics available. Restart after fixing wiring. Display initialization is not proof of visible output.
+
+## Physical acceptance checks
+
+- Serial reports 16777216 flash bytes and 8388608 PSRAM bytes.
+- Exactly one expected OLED address appears; the selected profile displays legible text.
+- OLED shows BOOP, a 0.05 CCD demo payment, and “No payment or signing”.
+- Each tactile button press increments the OLED and serial counter once.
+- Holding the button does not repeat; a button held at boot must first be released.
+- Without OLED, firmware still reports button activity instead of hanging.
+- Record the working display profile, serial port and actual results in `BUILD_LOG.md`.
+
+Until these checks run on the device, M1 hardware bring-up is unverified. Device key generation and physically approved signing are the next firmware increment. Do not enable secure-boot eFuses or export private keys during bring-up.
+
+## Upstream references
+
+- [PlatformIO ESP32-S3 board configuration](https://docs.platformio.org/en/latest/boards/espressif32/esp32-s3-devkitc-1.html)
+- [U8g2 display constructors](https://github.com/olikraus/u8g2/wiki/u8g2setupcpp)

@@ -31,15 +31,15 @@ Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2a
 - `packages/protocol/src/signing.ts`: deterministic permission bytes/digest, not Concordium transaction signing.
 - `packages/protocol/test/policy.test.ts`: 12 passing tests including software Ed25519 tamper rejection.
 - `scripts/demo.ts`: six policy scenarios; no network or hardware effects.
-- Type checking passes. CI configuration exists but hosted CI results have not yet been verified.
+- Type checking and 12 protocol tests passed in the foundation session; protocol code is unchanged. Both OLED firmware profiles now compile successfully (20,428 bytes static RAM, 293,169 bytes application flash each). Firmware CI added; hosted CI results not yet verified. USB enumeration found only Bluetooth ports, so upload and physical checks remain pending.
 
-No firmware, coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
+OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. It has not been flashed or physically tested. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
 
 ## Next tasks in order
 
-1. Hardware inventory is now confirmed: ESP32-S3 N16R8 (16 MB flash / 8 MB PSRAM), INMP441, MAX98357A, 4 Ω 3 W speaker, 1.3-inch 128×64 I2C OLED. See `firmware/HARDWARE.md` for proposed GPIO allocation. Still obtain board layout/revision and OLED controller (SH1106 or SSD1306), confirm button wiring and serial device before flashing. Photos/product links can resolve the remaining ambiguity. Microphone remains deferred.
+1. Hardware inventory is now confirmed: ESP32-S3 N16R8 (16 MB flash / 8 MB PSRAM), INMP441, MAX98357A, 4 Ω 3 W speaker, 1.3-inch 128×64 I2C OLED. See `firmware/HARDWARE.md` for proposed GPIO allocation. User reconfirmed this board and all parts, tactile buttons and jumper wires. Do not ask again for board photos or purchase confirmation. Use GPIO8/9 for OLED and GPIO4 for the tactile button; confirm physical wiring and USB port before flashing. OLED driver is selectable in PlatformIO. Microphone remains deferred.
 2. Confirm whether a Concordium testnet account exists and identify the existing agent/framework to integrate. Request public details only, never private keys or seed phrases.
-3. Implement and test board-specific OLED and debounced button bring-up. Add device key generation, export public key only, and verify a physically approved signature against host test vectors.
+3. Build both PlatformIO profiles using `firmware/README.md`, connect the board, flash the chosen display profile and verify the OLED and debounced button counter. Add device key generation, export public key only, and verify a physically approved signature against host test vectors.
 4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.
 5. Complete M1 gates, then proceed to signed Merkle bundles in M2. Independent protocol work may continue while hardware answers are pending.
 

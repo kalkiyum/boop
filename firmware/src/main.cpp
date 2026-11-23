@@ -1,0 +1,110 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <U8g2lib.h>
+
+// GPIO numbers, not physical header positions. This is bring-up only.
+constexpr uint8_t SDA_PIN = 8;
+constexpr uint8_t SCL_PIN = 9;
+constexpr uint8_t BUTTON_PIN = 4;
+constexpr uint32_t DEBOUNCE_MS = 35;
+
+#if BOOP_OLED_SH1106
+U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, SCL_PIN, SDA_PIN);
+constexpr const char *CONTROLLER = "SH1106";
+#else
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, SCL_PIN, SDA_PIN);
+constexpr const char *CONTROLLER = "SSD1306";
+#endif
+
+bool displayReady = false;
+bool rawPressed = false;
+bool stablePressed = false;
+bool armed = false;
+uint32_t lastChange = 0;
+uint32_t presses = 0;
+uint32_t lastHeartbeat = 0;
+
+void drawScreen() {
+  if (!displayReady) return;
+  oled.clearBuffer();
+  oled.setFont(u8g2_font_6x10_tf);
+  oled.drawStr(0, 10, "BOOP / HARDWARE TEST");
+  oled.drawStr(0, 23, "DEMO: 0.05 CCD");
+  oled.drawStr(0, 35, "To: data-service");
+  oled.drawStr(0, 47, "No payment or signing");
+  char status[24];
+  snprintf(status, sizeof(status), "Button presses: %lu", static_cast<unsigned long>(presses));
+  oled.drawStr(0, 61, status);
+  oled.sendBuffer();
+}
+
+void setup() {
+  Serial.begin(115200);
+  // Never wait indefinitely for a serial monitor; the display works standalone.
+  delay(1200);
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  rawPressed = digitalRead(BUTTON_PIN) == LOW;
+  stablePressed = rawPressed;
+  armed = !rawPressed; // A button held at boot must be released before counting.
+  lastChange = millis();
+
+  Serial.printf("Boop bring-up; controller=%s; no signing or payments\n", CONTROLLER);
+  Serial.printf("Flash=%lu bytes PSRAM=%lu bytes\n",
+                static_cast<unsigned long>(ESP.getFlashChipSize()),
+                static_cast<unsigned long>(ESP.getPsramSize()));
+  if (ESP.getFlashChipSize() != 16UL * 1024 * 1024 || ESP.getPsramSize() != 8UL * 1024 * 1024) {
+    Serial.println("Memory differs from N16R8 expectation; inspect before adding signing.");
+  }
+
+  Wire.begin(SDA_PIN, SCL_PIN);
+  Wire.setClock(100000);
+  Wire.setTimeOut(50);
+  uint8_t detectedAddress = 0;
+  unsigned candidates = 0;
+  for (uint8_t address = 1; address < 127; ++address) {
+    Wire.beginTransmission(address);
+    if (Wire.endTransmission() == 0) {
+      Serial.printf("I2C device at 0x%02X\n", address);
+      if (address == 0x3C || address == 0x3D) {
+        detectedAddress = address;
+        ++candidates;
+      }
+    }
+  }
+  if (candidates == 1) {
+    // U8g2 takes the 8-bit address; the scanner reports a 7-bit address.
+    oled.setI2CAddress(detectedAddress << 1);
+    oled.setBusClock(100000);
+    oled.begin();
+    displayReady = true;
+    drawScreen();
+    Serial.println("Display initialized; visually confirm text. Address does not identify controller.");
+  } else {
+    Serial.println("Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.");
+  }
+}
+
+void loop() {
+  const uint32_t now = millis();
+  const bool sampled = digitalRead(BUTTON_PIN) == LOW;
+  if (sampled != rawPressed) {
+    rawPressed = sampled;
+    lastChange = now;
+  }
+  if (rawPressed != stablePressed && static_cast<uint32_t>(now - lastChange) >= DEBOUNCE_MS) {
+    stablePressed = rawPressed;
+    if (!stablePressed) armed = true;
+    else if (armed) {
+      armed = false;
+      ++presses;
+      Serial.printf("button_pressed count=%lu (test only)\n", static_cast<unsigned long>(presses));
+      drawScreen();
+    }
+  }
+  if (static_cast<uint32_t>(now - lastHeartbeat) >= 5000) {
+    lastHeartbeat = now;
+    Serial.printf("boop_alive controller=%s display_initialized=%d presses=%lu\n",
+                  CONTROLLER, displayReady, static_cast<unsigned long>(presses));
+  }
+  delay(1);
+}

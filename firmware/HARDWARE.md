@@ -11,7 +11,7 @@ User-confirmed inventory, November 24, 2026. Prices are supplied by the user, no
 | 1 | OLED | 1.3 inch, 128×64, I2C; SH1106 or SSD1306 unresolved | ₹250 |
 | | Listed parts total | Excludes cable, breadboard, jumpers and button | ₹1,377 |
 
-A physical button was confirmed earlier; its type and wiring remain unknown. The N16R8 memory variant does not establish the exact development-board layout or USB bridge.
+User reconfirmed the listed ESP32-S3 N16R8 and all parts are physically available, including tactile buttons and jumper wires. Proceed using this specification; no further board photo is required to begin. USB port and actual wiring still need physical verification.
 
 ## Bring-up configuration decisions
 
@@ -22,9 +22,9 @@ A physical button was confirmed earlier; its type and wiring remain unknown. The
 - Speaker: use MAX98357A I2S output; do not drive the speaker from a GPIO.
 - Microphone: inventoried but disabled in the initial MVP; voice remains deferred.
 
-## Proposed signal allocation — not yet a verified wiring diagram
+## Firmware signal allocation
 
-This allocation is for review against the actual board pin labels/schematic before connecting peripherals. Use GPIO numbers, not header position numbers. No firmware has been flashed.
+The bring-up firmware uses the following GPIO numbers. Match printed pin labels, not header position numbers. No firmware has been flashed; physical validation remains pending.
 
 | Peripheral signal | Proposed ESP32-S3 GPIO |
 | --- | --- |
@@ -38,13 +38,13 @@ This allocation is for review against the actual board pin labels/schematic befo
 | INMP441 WS, reserved for later | 16 |
 | INMP441 SD, reserved for later | 17 |
 
-Reserve native USB GPIO19/20 and avoid memory-connected GPIO35–37 on octal-memory variants. Keep strapping pins and board-specific LEDs out of the initial peripheral allocation. The board vendor/revision must still be identified.
+Reserve native USB GPIO19/20 and avoid memory-connected GPIO35–37 on octal-memory variants. Keep strapping pins and board-specific LEDs out of the initial peripheral allocation. The user has confirmed the board specification; do not repeat the board identification request.
 
 OLED and microphone use 3.3 V only after verifying module pin labels; keep all ESP32 signal levels at 3.3 V. The MAX98357A supports a 4 Ω speaker and can use a suitable 5 V supply; board power routing/current budget must be checked before using a header as amplifier power. Start audio tests at low volume. Connect speaker leads across amplifier speaker +/−, never one lead to ground. All logic modules share signal ground. Do not connect multiple board power sources without checking the board design.
 
 ## Next physical steps
 
-1. Supply clear front/back board and OLED photos or exact product links to resolve board revision, power labels and OLED controller. Identify the external button.
+1. Use the confirmed board and tactile button. Select the OLED build profile explicitly: SH1106 first, SSD1306 as the alternative if needed. Address discovery does not distinguish controllers.
 2. Connect only the ESP32-S3 to the Mac with a data-capable USB cable; identify which USB connector is used and the serial device.
 3. Confirm the proposed pin map against the actual board, then connect and test OLED and button first with power disconnected while wiring.
 4. Add amplifier and speaker after display/button testing. Leave microphone disconnected for the first milestone.

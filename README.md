@@ -2,7 +2,7 @@
 
 Hardware supervision for AI agents that spend money. One human approves a daily permission bundle; small funded wallets support unattended work, while larger payments require the device.
 
-Boop was previously named Leash. The hackathon checkpoint has been submitted. Available hardware: ESP32-S3 N16R8, 128×64 I2C OLED, button, MAX98357A amplifier, 4 Ω 3 W speaker and INMP441 microphone. Exact board layout, OLED controller and wiring remain to be confirmed; see `firmware/HARDWARE.md`.
+Boop was previously named Leash. The hackathon checkpoint has been submitted. Available hardware: ESP32-S3 N16R8, 128×64 I2C OLED, button, MAX98357A amplifier, 4 Ω 3 W speaker and INMP441 microphone. Board specification, tactile buttons and jumpers are confirmed; OLED profile and physical wiring remain to be verified; see `firmware/HARDWARE.md`.
 
 ## Run the foundation
 
@@ -32,7 +32,7 @@ The demo only classifies payment scenarios. It does not connect to a device, mov
 
 ## Current status
 
-Milestone 1 is in progress. The TypeScript foundation and local tests exist. Device signing, testnet settlement, registry registration, Merkle bundles, persistent reservations, coordinator, and dashboard are not implemented yet.
+Milestone 1 is in progress. The TypeScript foundation and local tests exist. OLED/button bring-up firmware is implemented with two selectable display drivers; physical testing remains pending. Device signing, testnet settlement, registry registration, Merkle bundles, persistent reservations, coordinator, and dashboard are not implemented yet.
 
 The policy evaluator is a pure function, not a payment authorization system. Its caller must verify the signed lease and recipient identity, atomically reserve funds, prevent replay, and obtain the required device authorization before settlement. See the architecture document before wiring it to money.
 

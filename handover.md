@@ -1,0 +1,70 @@
+# Boop handover
+
+Updated November 24, 2026. For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
+
+## Objective and current position
+
+Build a testnet hardware supervisor for AI agent spending in seven days. The product is Boop, previously Leash. Checkpoint submitted; ESP32, OLED, speaker and button available. M1 is in progress. The implemented code is a local protocol foundation, not a working hardware wallet or blockchain integration.
+
+## Repository and starting commands
+
+Origin: `git@kalki:kalkiyum/boop.git` (GitHub `kalkiyum/boop`). Main checkout: `/Users/mac/Public/freelance/hackathon/boop`.
+
+Continue in the existing linked worktree; do not try to check out its branch in the main checkout while it is already attached here:
+
+```sh
+cd /Users/mac/.paradev/worktrees/boop/start-project-tell-understand-6f2ad749
+git status --short --branch
+git log -5 --oneline
+git remote -v
+npm ci
+npm run check
+npm test
+npm run demo
+```
+
+Active branch: `plan-boop-build-6f2ad749`. The first foundation push is being prepared with this handover. Determine the actual delivery state from `git status -sb`, `git log` and `git ls-remote --heads origin plan-boop-build-6f2ad749`; do not infer success from this document. No merge into main has been requested.
+
+## Implemented and checked
+
+- `packages/protocol/src/policy.ts`: draft permission and request types, amount validation, auto/supervised/explicit/blocked classification.
+- `packages/protocol/src/signing.ts`: deterministic permission bytes/digest, not Concordium transaction signing.
+- `packages/protocol/test/policy.test.ts`: 12 passing tests including software Ed25519 tamper rejection.
+- `scripts/demo.ts`: six policy scenarios; no network or hardware effects.
+- Type checking passes. CI configuration exists but hosted CI results have not yet been verified.
+
+No firmware, coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
+
+## Next tasks in order
+
+1. Obtain exact board model, OLED controller/resolution/bus and speaker/amplifier model. Confirm wiring and serial device before firmware targeting or flashing. User has been asked; no answer recorded yet.
+2. Confirm whether a Concordium testnet account exists and identify the existing agent/framework to integrate. Request public details only, never private keys or seed phrases.
+3. Implement and test board-specific OLED and debounced button bring-up. Add device key generation, export public key only, and verify a physically approved signature against host test vectors.
+4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.
+5. Complete M1 gates, then proceed to signed Merkle bundles in M2. Independent protocol work may continue while hardware answers are pending.
+
+## Security and product decisions
+
+- Agent wallet exposure is bounded by funding; lease expiry cannot freeze already-held funds.
+- Device governs the main wallet. Host/relay cannot authorize payments merely by reporting approval.
+- Policy context inputs are trusted enforcement state, never values supplied by an agent.
+- Daily cap is hard; explicit approval cannot override it or allow an out-of-scope payee.
+- Allowance renewal tops up to a cap, includes fees/pending amounts and prevents duplicate funding.
+- Persistent reservations and request IDs must handle retries, concurrency, restarts and uncertain settlement.
+- Software test keys are not hardware custody; ESP32 is not a secure element.
+- No voice, offline pools, wearable, mainnet or contract vault in initial scope.
+
+## Documents and source material
+
+- `docs/MILESTONES.md`: seven-day acceptance checklist.
+- `docs/ARCHITECTURE.md`: trusted boundaries and protocol design.
+- `docs/INTEGRATIONS.md`: official Concordium references and unresolved checks.
+- `firmware/README.md`: bring-up requirements.
+- `BUILD_LOG.md`: historical session log; append new entries.
+- Original PRD, local host only: `/Users/mac/.paradev/host/7860a7c0-5c4f-4a4b-b307-9eadad8e1332/attachments/22bb3dcc-6cf7-42a5-904b-33f3fc1d8e93/22bb3dcc-6cf7-42a5-904b-33f3fc1d8e93.docx`. Repository documents capture the agreed MVP; the attachment is not required to run the foundation.
+
+## Daily delivery and assistant switching
+
+User explicitly authorized commits/pushes and requested daily delivery. Follow `AGENTS.md`: update milestones/log/handover, review files for secrets, run checks, commit and push the development branch, then verify remote HEAD. Never force-push. This is a session workflow, not an unattended scheduler.
+
+To start Claude Code, open this worktree and say: “Read CLAUDE.md and handover.md, inspect the current Git state, and continue Boop from the first unfinished M1 task. Keep the build log and handover current and push completed work.”

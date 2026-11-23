@@ -1,0 +1,94 @@
+# Boop seven day build milestones
+
+Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan assumes one builder and prioritizes a working device-to-payment loop over presentation.
+
+## M1 Foundation and integration proof — Day 1 — In progress
+
+- [x] Establish Boop naming and local project structure.
+- [x] Define permission model and pure payment classification.
+- [x] Add deterministic signing bytes and software signature tampering tests.
+- [x] Add type checking, local demo, and CI configuration.
+- [ ] Confirm board, OLED controller, speaker amplifier, pins and USB port.
+- [ ] Display a request and read a physical button.
+- [ ] Generate a device-held key and verify a device signature on the host.
+- [ ] Confirm testnet account, SDK version, node access and registry deployment.
+- [ ] Execute a real paid request and document settlement/signing requirements.
+
+Exit: OLED/button work, host verifies a hardware signature, and a real testnet payment has an explorer link. A software signature alone does not satisfy this milestone.
+
+## M2 Daily permission bundle — Day 2
+
+- [ ] Bind the device public key to the verified owner.
+- [ ] Build Merkle tree/proofs over canonical permission leaves, reject duplicate agents.
+- [ ] Sign versioned bundle envelope: domain, network, owner/device binding, root, issue/expiry, epoch and total budget.
+- [ ] Device validates entries against root and displays aggregate budget and changed limits before confirmation.
+- [ ] Persist active epoch and reject old bundles after renewal/restart.
+- [ ] Publish bundle commitment on testnet and verify signatures/proofs at seller.
+
+Exit: physical confirmation activates a bundle; modified proof, expired lease and superseded bundle are rejected. Never let the host supply an unchecked summary beside an opaque root.
+
+## M3 One real purchase — Day 3
+
+- [ ] Connect an existing agent to one paid data/API service.
+- [ ] Register agent identities and verify Agent Card integrity.
+- [ ] Validate permissions before sending payment.
+- [ ] Implement x402 request, settlement verification and service delivery.
+- [ ] Top up each unattended wallet to a balance cap, never blindly add a full allowance.
+- [ ] Persist funding idempotency and account for fees and pending transfers.
+
+Exit: a real agent buys a service on testnet; an expired agent is refused. No simulated transaction hashes. If this slips, cut UI polish, agent count and Wi-Fi extras first.
+
+## M4 Device controlled spending — Day 4
+
+- [ ] Device validates and signs the actual main-wallet payment bytes.
+- [ ] Implement supervised countdown, physical veto and explicit approval.
+- [ ] Persist request IDs, spending reservations and account transaction nonce handling.
+- [ ] Enforce both per-agent and fleet-wide caps on the device.
+- [ ] Recheck expiry, payee, limits and connectivity before signing.
+- [ ] Decline large payments while offline; no offline pool.
+
+Exit: supervised payment settles, veto does not, duplicate delivery cannot cause a second spend. A generic approval signature without settlement enforcement is insufficient.
+
+## M5 Fleet view and evidence — Day 5
+
+- [ ] Build minimal fleet, request details and audit views.
+- [ ] Separate submitted, confirmed, failed and unknown settlement states.
+- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable.
+- [ ] Add reconnect reconciliation and grouped routine notifications.
+- [ ] Persist decisions and anchor individual records or batch commitments on-chain.
+- [ ] Provide retained audit records and proofs if batching; show unanchored state honestly.
+
+Exit: UI matches device and settlement state; recorded decisions have verifiable chain evidence. Simulated agents must be labeled.
+
+## M6 Attack and recovery verification — Day 6
+
+- [ ] Test changed recipient, amount, asset and network.
+- [ ] Test stale lease, replayed approval and concurrent budget exhaustion.
+- [ ] Test device restart, USB/Wi-Fi disconnect and lost settlement response.
+- [ ] Ensure uncertain settlement retains its budget reservation until reconciled.
+- [ ] Demonstrate malicious agent behavior with deterministic replay for filming.
+- [ ] Document remaining trust in chain APIs, firmware and pre-funded wallets.
+
+Exit: repeatable attack demo; no duplicate settlement or budget bypass through retries/restarts.
+
+## M7 Reproducible demo and submission — Day 7
+
+- [ ] Freeze features and run a clean-install rehearsal.
+- [ ] Record a video of at most three minutes.
+- [ ] Finish hardware setup, environment configuration and demo instructions.
+- [ ] Prepare project description, explorer evidence and mainnet roadmap.
+- [ ] Confirm repository remote and publish authorized source without secrets.
+- [ ] Check submission contents and links.
+
+Exit: another builder can reproduce the demonstrated flow; submission package is ready. No claim of production key security or 500 live agents.
+
+## Scope decisions
+
+No voice approval, offline pool, wearable, mainnet, vault, full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
+
+## Immediate next tasks
+
+1. Complete the hardware identification and account checks in M1.
+2. Bring up OLED/button without burning secure-boot eFuses or exporting device secrets.
+3. Verify device signatures against fixed host test vectors.
+4. Prove device-signed transaction settlement before expanding the application.

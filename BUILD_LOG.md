@@ -70,6 +70,13 @@ Append dated session entries here. This file records implementation history and 
 - Next user action: wire OLED 3V3/GND/SDA=GPIO8/SCL=GPIO9 and button GPIO4-to-GND with power disconnected, then connect native USB. Identify actual serial port, flash chosen display profile and record physical results.
 - Delivery: commit/push this firmware increment on `plan-boop-build-6f2ad749`; Git history is authoritative for delivery state.
 
+## November 24, 2026 — End of day and tomorrow's queue
+
+- User requested deferring all remaining work until tomorrow, November 25. Implementation stopped after firmware commit `99fd797`.
+- Saved tomorrow's ordered queue in `handover.md`: connect/wire hardware, flash and validate OLED/button/memory, implement hardware signing, then testnet integration. M2 follows M1 acceptance; later milestones remain queued.
+- Current evidence: 12 protocol tests passed and both firmware profiles compiled. No hardware flash or physical test performed. No additional tests required for this documentation-only update.
+- No unattended task or reminder scheduled. Next session begins when the user resumes. Daily push routine remains in effect.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

@@ -89,6 +89,10 @@ Exit: another builder can reproduce the demonstrated flow; submission package is
 
 No voice approval, offline pool, wearable, mainnet, vault, full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
 
+## Carryover for November 25
+
+User requested pausing on November 24. Resume with OLED/button wiring, USB connection and physical firmware validation, then hardware signing and testnet proof. M1 remains incomplete; M2 depends on its exit gates. Remaining milestones are unchanged.
+
 ## Immediate next tasks
 
 1. Complete the hardware identification and account checks in M1.

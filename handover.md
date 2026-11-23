@@ -6,6 +6,21 @@ Updated November 24, 2026. For Codex, Claude Code, or the next developer. Read `
 
 Build a testnet hardware supervisor for AI agent spending in seven days. The product is Boop, previously Leash. Checkpoint submitted; ESP32, OLED, speaker and button available. M1 is in progress. The implemented code is a local protocol foundation, not a working hardware wallet or blockchain integration.
 
+## Paused until tomorrow — November 25, 2026
+
+User requested stopping today and carrying all remaining tasks into tomorrow. Do not continue implementation or flash hardware until the user resumes. Latest firmware delivery is commit `99fd797`; both display variants compile, but physical testing has not happened.
+
+Tomorrow's order:
+
+1. Wire OLED and tactile button using `firmware/README.md`, connect native USB, and identify the actual serial port.
+2. Flash the selected OLED profile; verify readable display, one count per button press, and 16 MB flash / 8 MB PSRAM diagnostics. Record results.
+3. Implement device-held key generation and physically confirmed signing; verify the signature on the host.
+4. Confirm testnet account and existing agent, then prove the real payment/signing integration.
+5. Proceed to M2 only after M1 acceptance gates pass. All other unfinished tasks remain in `docs/MILESTONES.md`.
+6. Update the build log/handover and push completed work at session end.
+
+No reminder or background execution is scheduled. The seven-day deadline is unchanged; reassess timing when work resumes rather than marking unfinished M1 tasks complete.
+
 ## Repository and starting commands
 
 Origin: `git@kalki:kalkiyum/boop.git` (GitHub `kalkiyum/boop`). Main checkout: `/Users/mac/Public/freelance/hackathon/boop`.

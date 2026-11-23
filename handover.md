@@ -23,7 +23,7 @@ npm test
 npm run demo
 ```
 
-Active branch: `plan-boop-build-6f2ad749`. The first foundation push is being prepared with this handover. Determine the actual delivery state from `git status -sb`, `git log` and `git ls-remote --heads origin plan-boop-build-6f2ad749`; do not infer success from this document. No merge into main has been requested.
+Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2ad749`. Foundation commit `9b19d4e` was successfully pushed on November 24, 2026. Determine subsequent delivery state from `git status -sb`, `git log` and `git ls-remote --heads origin plan-boop-build-6f2ad749`. No merge into main has been requested.
 
 ## Implemented and checked
 

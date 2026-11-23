@@ -48,7 +48,7 @@ Append dated session entries here. This file records implementation history and 
 - Funded wallets remain spendable after lease expiry; renewals must cap balances rather than accumulate allowances.
 - Device must validate transaction contents and bundle summaries; never sign an opaque host-provided digest.
 - Next: identify hardware and account state, bring up OLED/button, verify device signature, then prove real device-signed settlement.
-- Git delivery: initial foundation and continuity commit is being prepared on the development branch. Consult Git history and remote tracking for its final commit ID and delivery state.
+- Git delivery: foundation and continuity commit `9b19d4e` successfully pushed to `origin/plan-boop-build-6f2ad749`; upstream tracking configured. Type checking, all 12 tests and all six demo scenarios revalidated before committing. No merge into main.
 
 ## Future session entry template
 

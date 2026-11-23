@@ -32,4 +32,4 @@ Select a supported transaction/contract recording mechanism after testing SDK ac
 
 ## Repository
 
-Confirmed shared origin: `git@kalki:kalkiyum/boop.git` (`kalkiyum/boop` on GitHub). The main checkout is `/Users/mac/Public/freelance/hackathon/boop`; implementation is in its linked Paradev worktree on branch `plan-boop-build-6f2ad749`. Both share the same Git configuration. Remote configuration is confirmed; SSH connectivity and push access have not been tested.
+Confirmed shared origin: `git@kalki:kalkiyum/boop.git` (`kalkiyum/boop` on GitHub). The main checkout is `/Users/mac/Public/freelance/hackathon/boop`; implementation is in its linked Paradev worktree on branch `plan-boop-build-6f2ad749`. Both share the same Git configuration. SSH push access verified with foundation commit `9b19d4e` on November 24, 2026.

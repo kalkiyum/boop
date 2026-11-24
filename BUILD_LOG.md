@@ -130,3 +130,13 @@ Blockers or user inputs:
 Next action:
 Git branch and delivery status (verify with Git):
 ```
+
+## November 25, 2026 — Device-held demo signing implemented and flashed
+
+- Added pinned Crypto 0.4.0 Ed25519, device-generated test seed in NVS, public-only key export, fixed domain-separated demo message, bounded per-port serial parsing, fresh-release/press gating, busy rejection, cancel and 60-second expiry. Preserved working OLED initialization/wiring. No generic digest signing, funds, payment keys or eFuse changes.
+- Added Python serial transport and `npm run hardware:demo`, Node verifier with optional public-key pin, tamper/encoding tests and a retained hardware signature regression vector. Firmware README documents protocol, entropy sources, limits and exact usage.
+- Validation: Node 22 npm ci/check/test/demo; 15 tests pass, six policy scenarios unchanged. Both display profiles build (21,324 static RAM / 334,785 application bytes). SH1106 uploaded successfully with hash verification.
+- Physical serial evidence: malformed and uppercase challenges, embedded NUL, overflow, opaque sign command and busy replacement rejected; cancel works. Two unattended expiry attempts received button-triggered signatures and therefore FAILED the no-approval test. The second log includes button count=3 followed by signature. Do not reinterpret this as an unattended test pass. Asked user whether they pressed; response still pending.
+- Captured signature independently verifies under exported device public key; changed challenge fails. Public proof at firmware/diagnostics/2026-11-25-signing-proof.json. Device reset preserves public key 304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b. This is a public test identity, never a funded account. No private material recorded.
+- Device left reset/idle with no pending request and no open serial session. M1 remains in progress: deliberate visible-request approval, untouched expiry, held-at-boot/display-disconnect edge checks and actual testnet integration remain.
+- Next: resolve whether observed button events were intentional; if not, diagnose GPIO4. Then repeat physical acceptance. Testnet account/agent framework public details remain needed. Commit/push current development branch after diff review; remote HEAD verification is authoritative.

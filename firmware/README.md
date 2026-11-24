@@ -1,6 +1,6 @@
 # Boop firmware bring-up
 
-Target: confirmed ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM). Tactile buttons and jumper wires are available. This firmware displays a fixed test payment, counts debounced button presses and reports memory/I2C diagnostics. It does not sign, approve or send payments. Amplifier and microphone are not enabled.
+Target: confirmed ESP32-S3 N16R8 (16 MB flash, 8 MB PSRAM). Tactile buttons and jumper wires are available. This firmware displays a fixed demo request and signs a domain-separated test message after a fresh physical press. It does not authorize or send payments. Amplifier and microphone are not enabled.
 
 ## Wire OLED and button
 
@@ -32,7 +32,7 @@ The board preset defaults to N8 without PSRAM, so `platformio.ini` explicitly ov
 
 ## Flash and monitor
 
-Connect a data-capable USB cable to the board's native USB connector (often labeled USB/OTG). This build enables native USB CDC. Diagnostics now print on the USB-to-UART connector too; native USB receives them when connected. Either connector can be used for monitoring.
+Keep the confirmed working COM connection, or connect a data-capable USB cable to the native USB connector (often labeled USB/OTG). This build enables native USB CDC. Diagnostics now print on the USB-to-UART connector too; native USB receives them when connected. Either connector can be used for monitoring.
 
 Identify the actual serial port with `pio device list`, then substitute its path below; `SERIAL_PORT` is a placeholder, not a real device:
 
@@ -49,13 +49,13 @@ The display is listed as SH1106 or SSD1306. The default profile selects SH1106, 
 
 - Serial reports 16777216 flash bytes. `ESP.getPsramSize()` reports usable PSRAM heap, which can be slightly below 8388608 bytes; observed 8386279 bytes on the detected 8 MB module. The diagnostic accepts a 7–8 MiB usable heap as a sanity range, not a physical capacity measurement.
 - Exactly one expected OLED address appears; the selected profile displays legible text.
-- OLED shows BOOP, a 0.05 CCD demo payment, and “No payment or signing”.
-- Each tactile button press increments the OLED and serial counter once.
+- OLED shows BOOP / SIGNING TEST, DEMO 0.05 CCD, data-service and NO FUNDS WILL MOVE.
+- Each tactile button press increments the serial counter once; only a pending request can produce a signature.
 - Holding the button does not repeat; a button held at boot must first be released.
 - Without OLED, firmware still reports button activity instead of hanging.
 - Record the working display profile, serial port and actual results in `BUILD_LOG.md`.
 
-Until these checks run on the device, M1 hardware bring-up is unverified. Device key generation and physically approved signing are the next firmware increment. Do not enable secure-boot eFuses or export private keys during bring-up.
+Basic OLED/button checks were user-confirmed November 25. Held-at-boot and disconnected-display edge checks remain pending. Device signing has separate acceptance below. Do not enable secure-boot eFuses or export private keys during bring-up.
 
 ## Upstream references
 
@@ -64,8 +64,37 @@ Until these checks run on the device, M1 hardware bring-up is unverified. Device
 
 ## Bus diagnostics
 
-Startup samples GPIO8/9 with internal pull-ups and probes non-reserved I2C addresses at 100 kHz and 10 kHz, with normal and reversed SDA/SCL assignments. It restores SDA=8/SCL=9 afterward. Send `d` through either serial port to repeat; reset after correcting wiring to initialize the display. This briefly pauses button handling; it is bring-up firmware only. No other pins are probed or driven.
+Startup samples GPIO8/9 with internal pull-ups and probes non-reserved I2C addresses at 100 kHz and 10 kHz, with normal and reversed SDA/SCL assignments. It restores SDA=8/SCL=9 afterward. Reset to repeat after correcting wiring. Runtime `d` diagnostics were removed so they cannot interrupt an approval. No other pins are probed or driven.
 
 A high pin reading cannot prove jumper continuity or OLED supply voltage. An address ACK establishes communication at that moment, not visible panel operation. No device ACK is different from a display-driver mismatch.
 
-The scanner releases Wire before U8g2 initialization: U8g2 configures GPIOs before calling Wire.begin, so leaving the previous bus initialized prevented correct pin routing in the tested setup. The November 25 capture in `diagnostics/2026-11-25-oled.txt` shows address 0x3C, completed initialization and live heartbeats after this fix. Visual confirmation remains required.
+The scanner releases Wire before U8g2 initialization: U8g2 configures GPIOs before calling Wire.begin, so leaving the previous bus initialized prevented correct pin routing in the tested setup. The November 25 capture in `diagnostics/2026-11-25-oled.txt` shows address 0x3C, completed initialization and live heartbeats after this fix. The user subsequently confirmed visible output with the SH1106 profile.
+
+## Physical signing demo
+
+Build/upload as above, close any serial monitor, then run from the repository root:
+
+```sh
+npm ci
+npm run hardware:demo -- /dev/cu.usbmodem5D011208551
+```
+
+The host prints the public key and an eight-character code. Check the OLED shows the same code, DEMO 0.05 CCD and data-service, then release and press the GPIO4 button within 60 seconds. The host verifies the Ed25519 signature with Node crypto and checks a changed challenge fails. It prints a public proof record suitable for the diagnostics directory. A later run can pin the previously recorded public key as the final command argument. First contact is trust-on-first-use, not authenticated owner binding.
+
+The Python serial transport uses pyserial installed by PlatformIO. The Node host generates a fresh 32-byte challenge. Lines must use LF, printable ASCII, maximum 79 characters; separate bounded buffers are used for the two serial interfaces. Commands:
+
+- `key`: public key only.
+- `demo <64 lowercase hex characters>`: show the fixed demo; rejects malformed requests and replacement while busy.
+- `cancel`: discard pending request.
+
+Device reconstructs UTF-8 bytes (no trailing newline):
+
+```text
+["boop:hardware-demo:v1","testnet","CCD","data-service","50000","<challenge>"]
+```
+
+The challenge is an identifier, not an opaque digest. No other amount, recipient, asset or network is accepted. A release observed after request arrival is required before a fresh press; waiting 60 seconds cancels. One request emits at most one signature. Missing OLED at boot disables signing; an address ACK is checked again before signing. ACK is not proof of visible pixels. Host disconnect is bounded by the request timeout, not instantly detected. Re-submitting the same challenge requires another physical press; no persistent replay ledger exists in this demo.
+
+The device generates a test-only Ed25519 seed with ESP hardware RNG while the early-boot ADC entropy source is enabled, before RF/audio initialization. The seed persists in the `boop-demo` NVS namespace and is never exported by the application. NVS is unencrypted; physical flash extraction and replacement firmware remain threats. Never fund this demo identity. Key ownership, payment encoding, durable replay/nonce state and settlement are future work. No eFuses are changed.
+
+Sources: [Ed25519 API](https://rweather.github.io/arduinolibs/classEd25519.html), [ESP32-S3 RNG and entropy restrictions](https://docs.espressif.com/projects/esp-idf/en/v4.4/esp32s3/api-reference/system/random.html).

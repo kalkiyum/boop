@@ -17,7 +17,9 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Verify button counter increments once per press, holds do not repeat, and release/repress increments again — user confirmed November 25.
 - [ ] Verify a button held at boot requires release before counting.
 - [x] Display a demo request and read a physical button — hardware diagnostics and user confirmation.
-- [ ] Generate a device-held key and verify a device signature on the host.
+- [x] Implement device-only test key generation/NVS storage, fixed demo signing with fresh physical approval, and host verifier.
+- [x] Verify a captured ESP32 signature on the host, reject a changed challenge, and confirm public key survives reset; public proof retained November 25.
+- [ ] Confirm deliberate user approval of matching OLED content and pass an untouched expiry test. Two test runs observed button events; user confirmation of those presses is pending.
 - [ ] Confirm testnet account, SDK version, node access and registry deployment.
 - [ ] Execute a real paid request and document settlement/signing requirements.
 

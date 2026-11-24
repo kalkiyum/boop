@@ -16,7 +16,13 @@ Detailed diagnostics now find OLED 0x3C on SDA=8/SCL=9 at 100 kHz and 10 kHz, wi
 
 Fixed overly strict PSRAM equality warning: Arduino reports usable heap, not physical capacity. Startup bus diagnostics plus serial `d` probe only GPIO8/9; diagnostic mode pauses button polling and is not payment firmware. Both display profiles are built; only SH1106 uploaded.
 
-Next: implement device-held signing and host verification with physical approval. Remaining bring-up edge checks: button held at boot and absent-OLED behavior. Then complete testnet proof. Keep current working SH1106 firmware; no driver swap needed. No signatures or payments. M1 remains incomplete.
+## Current signing increment — November 25
+
+Fixed demo-signing firmware is built for both display profiles and uploaded to SH1106 through the working COM port. A test-only Ed25519 seed is generated on-device using an enabled early-boot hardware entropy source and persisted in unencrypted NVS (`boop-demo`). No private key export path, payment, RF/audio or eFuse changes. Public key is available using `key`.
+
+Host command: `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`. Check matching challenge prefix on OLED, release and press GPIO4 within 60 seconds. Optional final argument pins a recorded public key. Fixed tuple/domain is documented in firmware/README.md; this signature cannot be treated as transaction authorization. Replay persistence/owner binding are not implemented.
+
+Node 22: npm ci, check, all 15 tests and six-scenario demo pass. Both firmware profiles compile (21,324 bytes static RAM; 334,785 application bytes). Physical signature verified with Node and retained at firmware/diagnostics/2026-11-25-signing-proof.json; changed challenge rejected. Hardware reset preserved public key. Malformed, oversized, opaque-sign, busy and cancel commands behaved correctly. Both attempted unattended expiry runs were interrupted by button events/signatures (logs retained). User was asked whether they pressed; response pending. Do not mark unattended approval or deliberate matching-display acceptance passed. Held-at-boot and missing-display physical edge tests remain pending. M1 stays incomplete until physical signature proof and real testnet payment evidence exist.
 
 ## Repository and starting commands
 
@@ -45,15 +51,15 @@ Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2a
 - `scripts/demo.ts`: six policy scenarios; no network or hardware effects.
 - Type checking and 12 protocol tests passed in the foundation session; protocol code is unchanged. Both current OLED firmware profiles compile successfully (20,780 bytes static RAM, 313,957 bytes application flash each). Firmware CI added; hosted CI results not yet verified. Initial USB enumeration found only Bluetooth ports; November 25 upload succeeded as described above. User confirmed visible screen operation; basic button acceptance passes; held-at-boot and absent-OLED edge checks remain pending.
 
-OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. SH1106 has been flashed; runtime diagnostics and user-confirmed visible screen operation pass. Single-press and hold/release acceptance passes; held-at-boot check remains pending. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
+OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. SH1106 has been flashed; runtime diagnostics and user-confirmed visible screen operation pass. Single-press and hold/release acceptance passes; held-at-boot check remains pending. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter or testnet transaction exists yet. Device demo-signing implementation is described above; acceptance must be based on retained evidence. Do not report these as completed.
 
 ## Next tasks in order
 
-1. Hardware inventory is now confirmed: ESP32-S3 N16R8 (16 MB flash / 8 MB PSRAM), INMP441, MAX98357A, 4 Ω 3 W speaker, 1.3-inch 128×64 I2C OLED. See `firmware/HARDWARE.md` for proposed GPIO allocation. User reconfirmed this board and all parts, tactile buttons and jumper wires. Do not ask again for board photos or purchase confirmation. Use GPIO8/9 for OLED and GPIO4 for the tactile button; confirm physical wiring and USB port before flashing. OLED driver is selectable in PlatformIO. Microphone remains deferred.
-2. Confirm whether a Concordium testnet account exists and identify the existing agent/framework to integrate. Request public details only, never private keys or seed phrases.
-3. Build both PlatformIO profiles using `firmware/README.md`, connect the board, flash the chosen display profile and verify the OLED and debounced button counter. Add device key generation, export public key only, and verify a physically approved signature against host test vectors.
+1. Resolve pending user question: did they press during the unattended checks? If no, investigate GPIO4/button signal before further acceptance. Repeat untouched timeout and then deliberate physical signing with `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`; retain host-verified public proof and user confirmation of matching OLED content. Do not emulate the physical button from software.
+2. Complete held-at-boot/held-at-arrival and missing-display physical edge tests. Current working wiring: OLED SDA8/SCL9, GPIO4 button to GND, COM USB connection. Do not ask again for board purchase/photos.
+3. Confirm whether a Concordium testnet account exists and identify the agent/framework to integrate. Request public details only, never private keys or seed phrases.
 4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.
-5. Complete M1 gates, then proceed to signed Merkle bundles in M2. Independent protocol work may continue while hardware answers are pending.
+5. Complete M1 gates, then signed Merkle bundles in M2. Current hardware-demo identity must never be funded or mistaken for a payment key.
 
 ## Security and product decisions
 

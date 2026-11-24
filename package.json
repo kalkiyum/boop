@@ -9,7 +9,8 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "tsx --test packages/protocol/test/*.test.ts",
-    "demo": "tsx scripts/demo.ts"
+    "demo": "tsx scripts/demo.ts",
+    "hardware:demo": "tsx scripts/hardware-demo.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

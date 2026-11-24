@@ -1,0 +1,25 @@
+BOOP_STATUS Cancelled
+BOOP_KEY 304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b
+BOOP_ERROR invalid_challenge
+BOOP_ERROR invalid_challenge
+BOOP_ERROR line_too_long
+BOOP_ERROR line_too_long
+BOOP_ERROR unknown_command
+BOOP_PENDING 0101010101010101010101010101010101010101010101010101010101010101
+BOOP_ERROR busy
+BOOP_STATUS Cancelled
+BOOP_PENDING 0101010101010101010101010101010101010101010101010101010101010101
+boop_alive controller=SH1106 display_initialized=1 presses=2
+boop_alive controller=SH1106 display_initialized=1 presses=2
+boop_alive controller=SH1106 display_initialized=1 presses=2
+boop_alive controller=SH1106 display_initialized=1 presses=2
+boop_alive controller=SH1106 display_initialized=1 presses=2
+boop_alive controller=SH1106 display_initialized=1 presses=2
+button_pressed count=3 (test only)
+BOOP_SIG 0101010101010101010101010101010101010101010101010101010101010101 2864d75e81396f4ae32b06aaf5c9f90819e7780fa1bf62d982562920e42831c12169b719d690d8e51d9521f8c024eec7b222b408e4eb3887f7500b05aabccb00
+Traceback (most recent call last):
+  File "/Users/mac/.paradev/worktrees/boop/start-project-tell-understand-6f2ad749/scripts/hardware-negative.py", line 41, in <module>
+    read_until('BOOP_STATUS Expired', 64)
+  File "/Users/mac/.paradev/worktrees/boop/start-project-tell-understand-6f2ad749/scripts/hardware-negative.py", line 14, in read_until
+    raise AssertionError('Unexpected signature without requested physical approval')
+AssertionError: Unexpected signature without requested physical approval

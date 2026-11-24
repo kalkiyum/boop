@@ -22,7 +22,8 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Confirm observed signing button events were user presses — user confirmed November 25.
 - [ ] Confirm matching OLED content before a deliberate signing press.
 - [x] Pass an untouched 60-second expiry test — physical serial capture November 25; no signature, same public key after reset.
-- [ ] Confirm testnet account, SDK version, node access and registry deployment.
+- [x] Pin SDK 12.0.3 and verify TLS testnet node access against the full genesis hash — live evidence November 25.
+- [ ] Confirm user testnet account and registry deployment.
 - [ ] Execute a real paid request and document settlement/signing requirements.
 
 Exit: OLED/button work, host verifies a hardware signature, and a real testnet payment has an explorer link. A software signature alone does not satisfy this milestone.

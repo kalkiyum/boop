@@ -1,0 +1,13 @@
+{
+  "checkedAt": "2026-11-24T20:04:03.859Z",
+  "sdk": "@concordium/web-sdk@12.0.3",
+  "endpoint": "grpc.testnet.concordium.com:20000",
+  "tls": true,
+  "network": "testnet",
+  "genesis": "4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796",
+  "finalizedBlock": "d746215f555d81a069ff2ed04473b39060e4c71f139fa8ed71bb509d8fcfd9db",
+  "finalizedHeight": "51246015",
+  "protocolVersion": "10",
+  "accountChecked": false,
+  "transactionSubmitted": false
+}

@@ -147,3 +147,12 @@ Git branch and delivery status (verify with Git):
 - Re-ran physical serial boundary checks with instructions to leave the button untouched. The 60-second request expired without a signature. Malformed challenge, uppercase input, embedded NUL, oversized line, opaque sign command, busy replacement and cancellation checks passed. Public key stayed identical after hardware reset.
 - Retained complete output in firmware/diagnostics/2026-11-25-signing-expiry-pass.txt; updated milestone checklist, public proof provenance and handover. No firmware or executable source changed; diff checked. Existing 15-test/build results remain applicable.
 - Device reset and serial session closed. Next: matching-display approval, remaining held-button/missing-display edge checks, then testnet integration. M1 remains incomplete; no funds moved. Commit and push this evidence update on plan-boop-build-6f2ad749 and verify remote HEAD.
+
+## November 25, 2026 — PR opened and testnet node access verified
+
+- Opened https://github.com/kalkiyum/boop/pull/1 targeting main. Repository only had the development branch, so created main at original empty initial commit d1c6cc2. No merge or default-branch change. Prior hosted GitHub checks passed.
+- Pinned Concordium SDK 12.0.3; added read-only TLS node/account CLI and full-genesis testnet gate. Live query reports expected network, protocol 10, finalized height 51246015; saved public evidence under docs/evidence. No transaction submitted or private keys loaded.
+- Validation: Node 22 npm ci/check/test/demo pass, 16 tests. Firmware unchanged; previous dual builds and hardware evidence remain applicable. Dependency audit reports two moderate findings via SDK uuid dependency; documented without forced downgrade.
+- Updated stale README/handover hardware status and split M1 node access from pending account/registry gates. Public user account and agent framework details requested, still pending. Remaining physical matching-display/held-button/missing-display checks remain open.
+- User requested auto-compaction; local configuration already has a 300000-token automatic compaction threshold. Read official OpenAI configuration documentation; no setting change or claim of live runtime reconfiguration.
+- Next: public account check/onboarding, device payment-key enrollment design and real transaction encoding, then settlement/registry proof. Push current branch and update PR description to include node preflight; verify remote HEAD.

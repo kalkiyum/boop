@@ -2,7 +2,7 @@
 
 Hardware supervision for AI agents that spend money. One human approves a daily permission bundle; small funded wallets support unattended work, while larger payments require the device.
 
-Boop was previously named Leash. The hackathon checkpoint has been submitted. Available hardware: ESP32-S3 N16R8, 128×64 I2C OLED, button, MAX98357A amplifier, 4 Ω 3 W speaker and INMP441 microphone. Board specification, tactile buttons and jumpers are confirmed; OLED profile and physical wiring remain to be verified; see `firmware/HARDWARE.md`.
+Boop was previously named Leash. The hackathon checkpoint has been submitted. Available hardware: ESP32-S3 N16R8, 128×64 I2C OLED, button, MAX98357A amplifier, 4 Ω 3 W speaker and INMP441 microphone. OLED/button wiring and the SH1106 display profile are physically confirmed; see `firmware/HARDWARE.md`.
 
 ## Run the foundation
 
@@ -15,7 +15,7 @@ npm test
 npm run demo
 ```
 
-The demo only classifies payment scenarios. It does not connect to a device, move funds, verify identity, or write to Concordium. Test signing keys are ephemeral software keys.
+The demo only classifies payment scenarios. It does not connect to a device, move funds, verify identity, or write to Concordium. Protocol unit tests use ephemeral software keys; the separate hardware demo uses a device-held test key.
 
 ## Project map
 
@@ -32,7 +32,7 @@ The demo only classifies payment scenarios. It does not connect to a device, mov
 
 ## Current status
 
-Milestone 1 is in progress. The TypeScript foundation and local tests exist. OLED/button bring-up firmware is implemented with two selectable display drivers; physical testing remains pending. Device signing, testnet settlement, registry registration, Merkle bundles, persistent reservations, coordinator, and dashboard are not implemented yet.
+Milestone 1 is in progress. OLED/button operation, a host-verified device demo signature, untouched expiry and key persistence have physical evidence. The read-only testnet check connects over TLS and validates the pinned genesis hash. Matching-display and remaining hardware edge acceptance, user account verification, settlement, registry registration, Merkle bundles, persistent reservations, coordinator and dashboard remain unfinished.
 
 The policy evaluator is a pure function, not a payment authorization system. Its caller must verify the signed lease and recipient identity, atomically reserve funds, prevent replay, and obtain the required device authorization before settlement. See the architecture document before wiring it to money.
 
@@ -41,3 +41,12 @@ The policy evaluator is a pure function, not a payment authorization system. Its
 Testnet only. Start with two agents and one paid service, then expand to five agents if time permits. Voice control, offline pools, wearable hardware, production key protection and a contract vault are deferred.
 
 Expiry stops cooperating sellers from accepting stale permissions; it does not freeze funds already held by an agent. The ESP32 prototype is not production secure hardware.
+
+## Read-only testnet check
+
+```sh
+npm run testnet:check
+npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS
+```
+
+The first command checks network identity and finalized block access. The optional address adds a finalized account balance/nonce lookup; use only a public address. This command never loads a private key, signs or submits a transaction. See `docs/INTEGRATIONS.md` for retained evidence and remaining integration gates.

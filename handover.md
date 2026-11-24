@@ -22,7 +22,7 @@ Fixed demo-signing firmware is built for both display profiles and uploaded to S
 
 Host command: `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`. Check matching challenge prefix on OLED, release and press GPIO4 within 60 seconds. Optional final argument pins a recorded public key. Fixed tuple/domain is documented in firmware/README.md; this signature cannot be treated as transaction authorization. Replay persistence/owner binding are not implemented.
 
-Node 22: npm ci, check, all 15 tests and six-scenario demo pass. Both firmware profiles compile (21,324 bytes static RAM; 334,785 application bytes). Physical signature verified with Node and retained at firmware/diagnostics/2026-11-25-signing-proof.json; changed challenge rejected. Hardware reset preserved public key. Malformed, oversized, opaque-sign, busy and cancel commands behaved correctly. Both attempted unattended expiry runs were interrupted by button events/signatures (logs retained). User confirmed both presses were theirs; the interrupted checks do not indicate unexplained GPIO activity. A subsequent untouched 60-second request expired without signing; malformed/overflow/busy/cancel checks and reset key persistence passed. Evidence: firmware/diagnostics/2026-11-25-signing-expiry-pass.txt. Matching-display acceptance remains pending. Held-at-boot and missing-display physical edge tests remain pending. M1 stays incomplete until physical signature proof and real testnet payment evidence exist.
+Node 22: npm ci, check, all 15 tests and six-scenario demo pass. Both firmware profiles compile (21,324 bytes static RAM; 334,785 application bytes). Physical signature verified with Node and retained at firmware/diagnostics/2026-11-25-signing-proof.json; changed challenge rejected. Hardware reset preserved public key. Malformed, oversized, opaque-sign, busy and cancel commands behaved correctly. Both attempted unattended expiry runs were interrupted by button events/signatures (logs retained). User confirmed both presses were theirs; the interrupted checks do not indicate unexplained GPIO activity. A subsequent untouched 60-second request expired without signing; malformed/overflow/busy/cancel checks and reset key persistence passed. Evidence: firmware/diagnostics/2026-11-25-signing-expiry-pass.txt. Matching-display acceptance remains pending. Held-at-boot and missing-display physical edge tests remain pending. M1 stays incomplete until remaining physical acceptance and real testnet payment evidence exist.
 
 ## Repository and starting commands
 
@@ -41,7 +41,7 @@ npm test
 npm run demo
 ```
 
-Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2ad749`. Foundation commit `9b19d4e` was successfully pushed on November 24, 2026. Determine subsequent delivery state from `git status -sb`, `git log` and `git ls-remote --heads origin plan-boop-build-6f2ad749`. No merge into main has been requested.
+Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2ad749`. Foundation commit `9b19d4e` was successfully pushed on November 24, 2026. Determine subsequent delivery state from `git status -sb`, `git log` and `git ls-remote --heads origin plan-boop-build-6f2ad749`. PR #1 is open against main: https://github.com/kalkiyum/boop/pull/1. Main did not exist; created it at the original empty initial commit d1c6cc2 so the PR reviews all Boop work. No merge requested or performed; GitHub default branch remains the development branch.
 
 ## Implemented and checked
 
@@ -49,7 +49,7 @@ Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2a
 - `packages/protocol/src/signing.ts`: deterministic permission bytes/digest, not Concordium transaction signing.
 - `packages/protocol/test/policy.test.ts`: 12 passing tests including software Ed25519 tamper rejection.
 - `scripts/demo.ts`: six policy scenarios; no network or hardware effects.
-- Type checking and 12 protocol tests passed in the foundation session; protocol code is unchanged. Both current OLED firmware profiles compile successfully (20,780 bytes static RAM, 313,957 bytes application flash each). Firmware CI added; hosted CI results not yet verified. Initial USB enumeration found only Bluetooth ports; November 25 upload succeeded as described above. User confirmed visible screen operation; basic button acceptance passes; held-at-boot and absent-OLED edge checks remain pending.
+- Current Node checks pass with 16 tests. Both firmware profiles previously compiled successfully (21,324 bytes static RAM, 334,785 application bytes each), with no firmware changes in this increment. GitHub Actions on the pre-integration commits passed; inspect PR checks for the latest push. Initial USB enumeration found only Bluetooth ports; November 25 upload succeeded as described above. User confirmed visible screen operation; basic button acceptance passes; held-at-boot and absent-OLED edge checks remain pending.
 
 OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. SH1106 has been flashed; runtime diagnostics and user-confirmed visible screen operation pass. Single-press and hold/release acceptance passes; held-at-boot check remains pending. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter or testnet transaction exists yet. Device demo-signing implementation is described above; acceptance must be based on retained evidence. Do not report these as completed.
 
@@ -86,3 +86,11 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 User explicitly authorized commits/pushes and requested daily delivery. Follow `AGENTS.md`: update milestones/log/handover, review files for secrets, run checks, commit and push the development branch, then verify remote HEAD. Never force-push. This is a session workflow, not an unattended scheduler.
 
 To start Claude Code, open this worktree and say: “Read CLAUDE.md and handover.md, inspect the current Git state, and continue Boop from the first unfinished M1 task. Keep the build log and handover current and push completed work.”
+
+## Read-only testnet increment and context continuity
+
+`npm run testnet:check` now connects to the official testnet endpoint with TLS, checks the full pinned genesis hash and reports finalized block data. SDK 12.0.3 is pinned. Optional public account argument reads balance/nonce at that finalized block. Live node evidence: docs/evidence/2026-11-25-testnet-node.json. No user account supplied yet, no payment or registry proof. User was asked for only a public testnet account address and existing agent framework/start-fresh preference; response pending.
+
+Checks: Node 22 npm ci/check/test/demo pass (16 tests). npm audit has two moderate findings via SDK uuid dependency; details in docs/INTEGRATIONS.md. Next: obtain public account/onboarding status, complete remaining hardware acceptance, and design device payment-key enrollment/transaction encoding without reusing the demo key.
+
+User requested automatic context compaction. Local ~/.codex/config.toml already sets model_auto_compact_token_limit=300000; no setting changed. Active-session loaded configuration is not exposed by available tools. Keep this handover and BUILD_LOG updated across compaction; compaction does not remove usage/rate limits.

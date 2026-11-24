@@ -103,6 +103,13 @@ Append dated session entries here. This file records implementation history and 
 - Saved actual serial capture in firmware/diagnostics/2026-11-25-oled.txt. Visual display confirmation and deliberate button/hold tests remain pending; user asked via chat. No signatures/payments.
 - Validation: SH1106 build/upload/runtime checked; rebuild SSD1306 and diff review before commit. Next: visual confirmation, button acceptance, then hardware signing.
 
+## November 25, 2026 — User confirms working OLED
+
+- User reported: “I tested screen is working now.” Marked visible OLED output accepted with the current SH1106 profile, following firmware fix f3ef33b.
+- Retain SDA=GPIO8, SCL=GPIO9, address 0x3C and current COM connection. No firmware changes or reflash needed.
+- Button single-press, hold/release and held-at-boot acceptance remain pending. M1 is not complete; hardware signing and testnet proof are still outstanding.
+- Validation: documentation-only update, diff reviewed; existing hardware/runtime evidence retained. Next action: user tests counter with individual presses and a sustained hold.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

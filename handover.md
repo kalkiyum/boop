@@ -12,11 +12,11 @@ User resumed hardware bring-up and authorized upload. SH1106 firmware uploaded s
 
 Diagnostics print to UART0 and connected native USB. Current SH1106 firmware is uploaded through COM `/dev/cu.usbmodem5D011208551`. Runtime: flash=16777216 bytes; PSRAM heap=8386279 bytes. Earlier five button events were seen, but deliberate single-press/hold validation remains pending.
 
-Detailed diagnostics now find OLED 0x3C on SDA=8/SCL=9 at 100 kHz and 10 kHz, with both idle lines high in 100 samples and no timeouts. Reversed pin mapping finds no device. The initial no-ACK condition changed; its physical cause is unknown. Once ACK appeared, U8g2 initialization hung. Releasing Wire before oled.begin fixed this: initialization and first-frame submission return, with repeated live heartbeats. See `firmware/diagnostics/2026-11-25-oled.txt`. User was asked to confirm visible text and button counter. Do not claim a visually working OLED until they confirm.
+Detailed diagnostics now find OLED 0x3C on SDA=8/SCL=9 at 100 kHz and 10 kHz, with both idle lines high in 100 samples and no timeouts. Reversed pin mapping finds no device. The initial no-ACK condition changed; its physical cause is unknown. Once ACK appeared, U8g2 initialization hung. Releasing Wire before oled.begin fixed this: initialization and first-frame submission return, with repeated live heartbeats. See `firmware/diagnostics/2026-11-25-oled.txt`. User confirmed on November 25: “I tested screen is working now.” The SH1106 profile works with this panel; retain it. Button counter and hold/release acceptance still need confirmation.
 
 Fixed overly strict PSRAM equality warning: Arduino reports usable heap, not physical capacity. Startup bus diagnostics plus serial `d` probe only GPIO8/9; diagnostic mode pauses button polling and is not payment firmware. Both display profiles are built; only SH1106 uploaded.
 
-Next: user visual/button confirmation, hold/release and absent-OLED acceptance, then device signing and testnet proof. If visible output remains blank/garbled despite ACK, try SSD1306. No signatures or payments. M1 remains incomplete.
+Next: button counter, hold/release and absent-OLED acceptance, then device signing and testnet proof. Keep current working SH1106 firmware; no driver swap needed. No signatures or payments. M1 remains incomplete.
 
 ## Repository and starting commands
 
@@ -43,9 +43,9 @@ Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2a
 - `packages/protocol/src/signing.ts`: deterministic permission bytes/digest, not Concordium transaction signing.
 - `packages/protocol/test/policy.test.ts`: 12 passing tests including software Ed25519 tamper rejection.
 - `scripts/demo.ts`: six policy scenarios; no network or hardware effects.
-- Type checking and 12 protocol tests passed in the foundation session; protocol code is unchanged. Both OLED firmware profiles now compile successfully (20,428 bytes static RAM, 293,169 bytes application flash each). Firmware CI added; hosted CI results not yet verified. Initial USB enumeration found only Bluetooth ports; November 25 upload succeeded as described above. Physical checks remain pending.
+- Type checking and 12 protocol tests passed in the foundation session; protocol code is unchanged. Both current OLED firmware profiles compile successfully (20,780 bytes static RAM, 313,957 bytes application flash each). Firmware CI added; hosted CI results not yet verified. Initial USB enumeration found only Bluetooth ports; November 25 upload succeeded as described above. User confirmed visible screen operation; remaining button acceptance checks are pending.
 
-OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. SH1106 has been flashed; runtime and physical acceptance checks remain pending. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
+OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. SH1106 has been flashed; runtime diagnostics and user-confirmed visible screen operation pass. Button acceptance remains pending. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
 
 ## Next tasks in order
 

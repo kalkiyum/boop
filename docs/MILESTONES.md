@@ -13,7 +13,8 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Implement OLED/button bring-up firmware with selectable display drivers.
 - [x] Upload SH1106 firmware to ESP32-S3; esptool verified written segments on November 25. Physical acceptance remains pending.
 - [x] Capture hardware memory/COM diagnostics and OLED 0x3C acknowledgment on GPIO8/9; initialization and first-frame call complete.
-- [ ] Verify visible OLED profile/output and physical button acceptance on hardware.
+- [x] Verify visible OLED output with SH1106 profile — user confirmed screen works November 25.
+- [ ] Verify button counter increments once per press, holds do not repeat, and held-at-boot requires release.
 - [ ] Display a request and read a physical button.
 - [ ] Generate a device-held key and verify a device signature on the host.
 - [ ] Confirm testnet account, SDK version, node access and registry deployment.

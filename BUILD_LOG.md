@@ -77,6 +77,15 @@ Append dated session entries here. This file records implementation history and 
 - Current evidence: 12 protocol tests passed and both firmware profiles compiled. No hardware flash or physical test performed. No additional tests required for this documentation-only update.
 - No unattended task or reminder scheduled. Next session begins when the user resumes. Daily push routine remains in effect.
 
+## November 25, 2026 — First physical firmware upload
+
+- User resumed and authorized flashing the connected ESP32. Uploaded `boop-sh1106` through `/dev/cu.usbmodem5D011208551` (USB bridge 1A86:55D3).
+- Validation: PlatformIO upload SUCCESS; esptool detected ESP32-S3 revision v0.2 with embedded 8 MB PSRAM, verified hashes for every written segment, then reset the board. Application size unchanged: 293,169 bytes.
+- Runtime flash/PSRAM diagnostics, I2C discovery, readable screen and button behavior are not yet verified. Current firmware uses native USB CDC, while the connected cable is on the USB-to-serial bridge.
+- Asked user to move cable to native USB/OTG and report screen/button behavior. M1 remains incomplete. No key generation, signatures or payments.
+- Next: capture native USB diagnostics and complete physical acceptance checks; try SSD1306 only if needed after checking wiring/address.
+- Delivery: documentation update on `plan-boop-build-6f2ad749`; verify delivery through Git history and remote HEAD.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

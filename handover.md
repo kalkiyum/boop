@@ -1,25 +1,18 @@
 # Boop handover
 
-Updated November 24, 2026. For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
+Updated November 25, 2026. For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
 
 ## Objective and current position
 
 Build a testnet hardware supervisor for AI agent spending in seven days. The product is Boop, previously Leash. Checkpoint submitted; ESP32, OLED, speaker and button available. M1 is in progress. The implemented code is a local protocol foundation, not a working hardware wallet or blockchain integration.
 
-## Paused until tomorrow — November 25, 2026
+## Resumed — November 25, 2026
 
-User requested stopping today and carrying all remaining tasks into tomorrow. Do not continue implementation or flash hardware until the user resumes. Latest firmware delivery is commit `99fd797`; both display variants compile, but physical testing has not happened.
+User resumed hardware bring-up and authorized upload. SH1106 firmware uploaded successfully through `/dev/cu.usbmodem5D011208551` (USB VID:PID 1A86:55D3). Esptool detected ESP32-S3 revision v0.2 with embedded 8 MB PSRAM; all written segments passed hash verification and the board reset. This is upload evidence, not proof of runtime memory or visible display/button operation.
 
-Tomorrow's order:
+The connected port is a USB-to-serial bridge. Current firmware sends diagnostics over native USB CDC. User was asked to move the cable to USB/OTG and report display/button behavior. Runtime diagnostics, physical display/button checks and actual flash capacity remain pending. No signing or payments were performed.
 
-1. Wire OLED and tactile button using `firmware/README.md`, connect native USB, and identify the actual serial port.
-2. Flash the selected OLED profile; verify readable display, one count per button press, and 16 MB flash / 8 MB PSRAM diagnostics. Record results.
-3. Implement device-held key generation and physically confirmed signing; verify the signature on the host.
-4. Confirm testnet account and existing agent, then prove the real payment/signing integration.
-5. Proceed to M2 only after M1 acceptance gates pass. All other unfinished tasks remain in `docs/MILESTONES.md`.
-6. Update the build log/handover and push completed work at session end.
-
-No reminder or background execution is scheduled. The seven-day deadline is unchanged; reassess timing when work resumes rather than marking unfinished M1 tasks complete.
+Next: enumerate native USB, capture boot memory/I2C diagnostics, confirm readable display and one count per press (including hold/release behavior). Use SSD1306 profile if correct wiring/address but SH1106 output is blank or shifted. Then implement hardware signing and testnet proof. M1 remains incomplete.
 
 ## Repository and starting commands
 
@@ -46,9 +39,9 @@ Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2a
 - `packages/protocol/src/signing.ts`: deterministic permission bytes/digest, not Concordium transaction signing.
 - `packages/protocol/test/policy.test.ts`: 12 passing tests including software Ed25519 tamper rejection.
 - `scripts/demo.ts`: six policy scenarios; no network or hardware effects.
-- Type checking and 12 protocol tests passed in the foundation session; protocol code is unchanged. Both OLED firmware profiles now compile successfully (20,428 bytes static RAM, 293,169 bytes application flash each). Firmware CI added; hosted CI results not yet verified. USB enumeration found only Bluetooth ports, so upload and physical checks remain pending.
+- Type checking and 12 protocol tests passed in the foundation session; protocol code is unchanged. Both OLED firmware profiles now compile successfully (20,428 bytes static RAM, 293,169 bytes application flash each). Firmware CI added; hosted CI results not yet verified. Initial USB enumeration found only Bluetooth ports; November 25 upload succeeded as described above. Physical checks remain pending.
 
-OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. It has not been flashed or physically tested. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
+OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. SH1106 has been flashed; runtime and physical acceptance checks remain pending. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter, real device signature or testnet transaction exists yet. Do not report these as completed.
 
 ## Next tasks in order
 

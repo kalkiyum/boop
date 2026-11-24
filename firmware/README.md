@@ -47,7 +47,7 @@ The display is listed as SH1106 or SSD1306. The default profile selects SH1106, 
 
 ## Physical acceptance checks
 
-- Serial reports 16777216 flash bytes. `ESP.getPsramSize()` reports usable PSRAM heap, which can be slightly below 8388608 bytes; the current exact-equality warning is overly strict (observed 8386279 bytes on the detected 8 MB module). Correct that warning in the next firmware update.
+- Serial reports 16777216 flash bytes. `ESP.getPsramSize()` reports usable PSRAM heap, which can be slightly below 8388608 bytes; observed 8386279 bytes on the detected 8 MB module. The diagnostic accepts a 7–8 MiB usable heap as a sanity range, not a physical capacity measurement.
 - Exactly one expected OLED address appears; the selected profile displays legible text.
 - OLED shows BOOP, a 0.05 CCD demo payment, and “No payment or signing”.
 - Each tactile button press increments the OLED and serial counter once.
@@ -61,3 +61,11 @@ Until these checks run on the device, M1 hardware bring-up is unverified. Device
 
 - [PlatformIO ESP32-S3 board configuration](https://docs.platformio.org/en/latest/boards/espressif32/esp32-s3-devkitc-1.html)
 - [U8g2 display constructors](https://github.com/olikraus/u8g2/wiki/u8g2setupcpp)
+
+## Bus diagnostics
+
+Startup samples GPIO8/9 with internal pull-ups and probes non-reserved I2C addresses at 100 kHz and 10 kHz, with normal and reversed SDA/SCL assignments. It restores SDA=8/SCL=9 afterward. Send `d` through either serial port to repeat; reset after correcting wiring to initialize the display. This briefly pauses button handling; it is bring-up firmware only. No other pins are probed or driven.
+
+A high pin reading cannot prove jumper continuity or OLED supply voltage. An address ACK establishes communication at that moment, not visible panel operation. No device ACK is different from a display-driver mismatch.
+
+The scanner releases Wire before U8g2 initialization: U8g2 configures GPIOs before calling Wire.begin, so leaving the previous bus initialized prevented correct pin routing in the tested setup. The November 25 capture in `diagnostics/2026-11-25-oled.txt` shows address 0x3C, completed initialization and live heartbeats after this fix. Visual confirmation remains required.

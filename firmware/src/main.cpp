@@ -52,6 +52,53 @@ void drawScreen() {
   oled.sendBuffer();
 }
 
+// Address-only probes on the two OLED pins; never drive unrelated GPIOs.
+void diagnoseOledBus() {
+  Wire.end();
+  pinMode(SDA_PIN, INPUT_PULLUP);
+  pinMode(SCL_PIN, INPUT_PULLUP);
+  delay(10);
+  unsigned sdaHigh = 0, sclHigh = 0;
+  for (unsigned i = 0; i < 100; ++i) {
+    sdaHigh += digitalRead(SDA_PIN) == HIGH;
+    sclHigh += digitalRead(SCL_PIN) == HIGH;
+    delay(1);
+  }
+  logPrintf("Idle with internal pullups: GPIO8 HIGH=%u/100 GPIO9 HIGH=%u/100 button=%d\n",
+            sdaHigh, sclHigh, digitalRead(BUTTON_PIN));
+  logLine("HIGH does not prove jumper continuity or OLED power.");
+  for (unsigned reversed = 0; reversed < 2; ++reversed) {
+    for (uint32_t hz : {100000UL, 10000UL}) {
+      const uint8_t sda = reversed ? SCL_PIN : SDA_PIN;
+      const uint8_t scl = reversed ? SDA_PIN : SCL_PIN;
+      if (!Wire.begin(sda, scl, hz)) {
+        logLine("I2C controller initialization failed");
+        Wire.end();
+        continue;
+      }
+      Wire.setTimeOut(20);
+      unsigned ack = 0, nack = 0, timeout = 0, other = 0;
+      for (uint8_t address = 0x08; address <= 0x77; ++address) {
+        Wire.beginTransmission(address);
+        const uint8_t result = Wire.endTransmission();
+        if (result == 0) {
+          ++ack;
+          logPrintf("ACK SDA=%u SCL=%u Hz=%lu address=0x%02X\n", sda, scl,
+                    static_cast<unsigned long>(hz), address);
+        } else if (result == 2) ++nack;
+        else if (result == 5) ++timeout;
+        else ++other;
+      }
+      logPrintf("Scan SDA=%u SCL=%u Hz=%lu: ACK=%u NACK=%u timeout=%u other=%u\n",
+                sda, scl, static_cast<unsigned long>(hz), ack, nack, timeout, other);
+      Wire.end();
+    }
+  }
+  logLine("Diagnostic complete; restoring SDA=8 SCL=9. Send d to repeat; reset after fixing wiring.");
+  Wire.begin(SDA_PIN, SCL_PIN, 100000);
+  Wire.setTimeOut(50);
+}
+
 void setup() {
   Serial0.begin(115200);
   Serial.begin(115200);
@@ -64,19 +111,20 @@ void setup() {
   lastChange = millis();
 
   logPrintf("Boop bring-up; controller=%s; no signing or payments\n", CONTROLLER);
-  logPrintf("Flash=%lu bytes PSRAM=%lu bytes\n",
+  logPrintf("Flash=%lu bytes PSRAM_heap=%lu bytes\n",
                 static_cast<unsigned long>(ESP.getFlashChipSize()),
                 static_cast<unsigned long>(ESP.getPsramSize()));
-  if (ESP.getFlashChipSize() != 16UL * 1024 * 1024 || ESP.getPsramSize() != 8UL * 1024 * 1024) {
-    logLine("Memory differs from N16R8 expectation; inspect before adding signing.");
+  if (ESP.getFlashChipSize() != 16UL * 1024 * 1024 || ESP.getPsramSize() < 7UL * 1024 * 1024 || ESP.getPsramSize() > 8UL * 1024 * 1024) {
+    logLine("Unexpected flash capacity or PSRAM heap range; inspect before adding signing.");
   }
 
+  diagnoseOledBus();
   Wire.begin(SDA_PIN, SCL_PIN);
   Wire.setClock(100000);
   Wire.setTimeOut(50);
   uint8_t detectedAddress = 0;
   unsigned candidates = 0;
-  for (uint8_t address = 1; address < 127; ++address) {
+  for (uint8_t address = 0x08; address <= 0x77; ++address) {
     Wire.beginTransmission(address);
     if (Wire.endTransmission() == 0) {
       logPrintf("I2C device at 0x%02X\n", address);
@@ -86,12 +134,19 @@ void setup() {
       }
     }
   }
+  logPrintf("Display scan complete: candidates=%u\n", candidates);
   if (candidates == 1) {
     // U8g2 takes the 8-bit address; the scanner reports a 7-bit address.
     oled.setI2CAddress(detectedAddress << 1);
     oled.setBusClock(100000);
+    // U8g2 configures GPIOs before Wire.begin; release the scanner bus first
+    // so begin reinstalls the hardware pin routing after that GPIO setup.
+    Wire.end();
+    logLine("Starting OLED initialization");
     oled.begin();
+    logLine("OLED initialization returned");
     displayReady = true;
+    logLine("Drawing first frame");
     drawScreen();
     logLine("Display initialized; visually confirm text. Address does not identify controller.");
   } else {
@@ -100,6 +155,8 @@ void setup() {
 }
 
 void loop() {
+  if (Serial0.available() && Serial0.read() == 'd') diagnoseOledBus();
+  if (Serial.available() && Serial.read() == 'd') diagnoseOledBus();
   const uint32_t now = millis();
   const bool sampled = digitalRead(BUTTON_PIN) == LOW;
   if (sampled != rawPressed) {

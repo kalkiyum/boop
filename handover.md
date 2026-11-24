@@ -10,11 +10,13 @@ Build a testnet hardware supervisor for AI agent spending in seven days. The pro
 
 User resumed hardware bring-up and authorized upload. SH1106 firmware uploaded successfully through `/dev/cu.usbmodem5D011208551` (USB VID:PID 1A86:55D3). Esptool detected ESP32-S3 revision v0.2 with embedded 8 MB PSRAM; all written segments passed hash verification and the board reset. This is upload evidence, not proof of runtime memory or visible display/button operation.
 
-Diagnostics now print to UART0 and connected native USB. Updated SH1106 firmware uploaded and runs through `/dev/cu.usbmodem5D011208551`. Runtime reports flash=16777216 bytes and PSRAM heap=8386279 bytes. Five button events observed; deliberate press/hold validation remains pending. I2C scan found no devices, so OLED initialization is disabled. User reports blank screen and was asked to disconnect power, check VCC=3V3/GND/SDA=8/SCL=9 and reconnect. Do not switch OLED drivers until the device acknowledges I2C.
+Diagnostics print to UART0 and connected native USB. Current SH1106 firmware is uploaded through COM `/dev/cu.usbmodem5D011208551`. Runtime: flash=16777216 bytes; PSRAM heap=8386279 bytes. Earlier five button events were seen, but deliberate single-press/hold validation remains pending.
 
-Both updated display profiles compile. Current exact PSRAM equality warning is overly strict: local Arduino `Esp.cpp` shows `getPsramSize()` returns heap size, not physical chip capacity. Correct this diagnostic next; esptool identified 8 MB embedded PSRAM. No device signatures or payments.
+Detailed diagnostics now find OLED 0x3C on SDA=8/SCL=9 at 100 kHz and 10 kHz, with both idle lines high in 100 samples and no timeouts. Reversed pin mapping finds no device. The initial no-ACK condition changed; its physical cause is unknown. Once ACK appeared, U8g2 initialization hung. Releasing Wire before oled.begin fixed this: initialization and first-frame submission return, with repeated live heartbeats. See `firmware/diagnostics/2026-11-25-oled.txt`. User was asked to confirm visible text and button counter. Do not claim a visually working OLED until they confirm.
 
-Next: after user checks wiring, reset/capture I2C scan; validate visible output and deliberate button behavior, correct memory warning, then hardware signing/testnet work. M1 remains incomplete.
+Fixed overly strict PSRAM equality warning: Arduino reports usable heap, not physical capacity. Startup bus diagnostics plus serial `d` probe only GPIO8/9; diagnostic mode pauses button polling and is not payment firmware. Both display profiles are built; only SH1106 uploaded.
+
+Next: user visual/button confirmation, hold/release and absent-OLED acceptance, then device signing and testnet proof. If visible output remains blank/garbled despite ACK, try SSD1306. No signatures or payments. M1 remains incomplete.
 
 ## Repository and starting commands
 

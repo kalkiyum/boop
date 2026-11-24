@@ -12,7 +12,8 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] User reconfirmed ESP32-S3 N16R8, tactile buttons and jumper wires; proceed with this board.
 - [x] Implement OLED/button bring-up firmware with selectable display drivers.
 - [x] Upload SH1106 firmware to ESP32-S3; esptool verified written segments on November 25. Physical acceptance remains pending.
-- [ ] Verify OLED profile, physical wiring, memory diagnostics and USB port on hardware.
+- [x] Capture hardware memory/COM diagnostics and OLED 0x3C acknowledgment on GPIO8/9; initialization and first-frame call complete.
+- [ ] Verify visible OLED profile/output and physical button acceptance on hardware.
 - [ ] Display a request and read a physical button.
 - [ ] Generate a device-held key and verify a device signature on the host.
 - [ ] Confirm testnet account, SDK version, node access and registry deployment.

@@ -94,6 +94,15 @@ Append dated session entries here. This file records implementation history and 
 - Local Arduino implementation confirms getPsramSize returns usable heap. Existing exact 8 MB equality warning is overly strict; correct next firmware update. Physical PSRAM was identified as 8 MB by esptool.
 - Next: repeat scan after wiring correction, validate screen/button behavior, correct memory diagnostic. No settlement/signing changes. Commit/push current development branch after diff review.
 
+## November 25, 2026 — Detailed I2C diagnosis and initialization fix
+
+- User confirmed COM connection and requested pin diagnostics. Added GPIO8/9 idle sampling, address-only scans at 100 kHz/10 kHz with normal/reversed assignments, and serial `d` repeat. Unrelated GPIOs are not driven.
+- OLED now ACKs at 0x3C on SDA8/SCL9 at both speeds, no timeouts; both idle lines HIGH 100/100 samples. Reversed mapping gets no ACK. Earlier no-device condition changed; physical cause is unknown.
+- Found runtime hang in oled.begin after a successful scan. Local U8g2 GPIO setup runs before Wire.begin; releasing the previously initialized Wire bus before oled.begin resolved the hang. Initialization, first-frame submission and heartbeats now complete on physical hardware. SH1106 upload verified.
+- Fixed misleading exact-8-MB PSRAM warning: getPsramSize reports usable heap; observed 8386279 bytes, physical esptool detection 8 MB. Flash reports 16777216 bytes.
+- Saved actual serial capture in firmware/diagnostics/2026-11-25-oled.txt. Visual display confirmation and deliberate button/hold tests remain pending; user asked via chat. No signatures/payments.
+- Validation: SH1106 build/upload/runtime checked; rebuild SSD1306 and diff review before commit. Next: visual confirmation, button acceptance, then hardware signing.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

@@ -110,6 +110,12 @@ Append dated session entries here. This file records implementation history and 
 - Button single-press, hold/release and held-at-boot acceptance remain pending. M1 is not complete; hardware signing and testnet proof are still outstanding.
 - Validation: documentation-only update, diff reviewed; existing hardware/runtime evidence retained. Next action: user tests counter with individual presses and a sustained hold.
 
+## November 25, 2026 — Button acceptance confirmed
+
+- User answered “Yes, it is working now” after the three-step single-press, three-second hold and release/repress test. Recorded these basic button checks as passed, along with demo request display and physical button input.
+- Held-at-boot and absent-OLED edge checks were not part of that user test and remain unverified. M1 remains in progress; no hardware signature or testnet payment yet.
+- Documentation-only change; diff checked. No firmware change/reflash needed. Next implementation: device-held signing with physical approval and host verification; preserve current working wiring/profile.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

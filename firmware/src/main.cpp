@@ -1,6 +1,20 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <U8g2lib.h>
+#include <stdarg.h>
+
+// Keep diagnostics accessible through either board USB connector.
+void logPrintf(const char *format, ...) {
+  char message[256];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(message, sizeof(message), format, args);
+  va_end(args);
+  Serial0.print(message);
+  if (Serial) Serial.print(message);
+}
+
+void logLine(const char *message) { logPrintf("%s\n", message); }
 
 // GPIO numbers, not physical header positions. This is bring-up only.
 constexpr uint8_t SDA_PIN = 8;
@@ -39,6 +53,7 @@ void drawScreen() {
 }
 
 void setup() {
+  Serial0.begin(115200);
   Serial.begin(115200);
   // Never wait indefinitely for a serial monitor; the display works standalone.
   delay(1200);
@@ -48,12 +63,12 @@ void setup() {
   armed = !rawPressed; // A button held at boot must be released before counting.
   lastChange = millis();
 
-  Serial.printf("Boop bring-up; controller=%s; no signing or payments\n", CONTROLLER);
-  Serial.printf("Flash=%lu bytes PSRAM=%lu bytes\n",
+  logPrintf("Boop bring-up; controller=%s; no signing or payments\n", CONTROLLER);
+  logPrintf("Flash=%lu bytes PSRAM=%lu bytes\n",
                 static_cast<unsigned long>(ESP.getFlashChipSize()),
                 static_cast<unsigned long>(ESP.getPsramSize()));
   if (ESP.getFlashChipSize() != 16UL * 1024 * 1024 || ESP.getPsramSize() != 8UL * 1024 * 1024) {
-    Serial.println("Memory differs from N16R8 expectation; inspect before adding signing.");
+    logLine("Memory differs from N16R8 expectation; inspect before adding signing.");
   }
 
   Wire.begin(SDA_PIN, SCL_PIN);
@@ -64,7 +79,7 @@ void setup() {
   for (uint8_t address = 1; address < 127; ++address) {
     Wire.beginTransmission(address);
     if (Wire.endTransmission() == 0) {
-      Serial.printf("I2C device at 0x%02X\n", address);
+      logPrintf("I2C device at 0x%02X\n", address);
       if (address == 0x3C || address == 0x3D) {
         detectedAddress = address;
         ++candidates;
@@ -78,9 +93,9 @@ void setup() {
     oled.begin();
     displayReady = true;
     drawScreen();
-    Serial.println("Display initialized; visually confirm text. Address does not identify controller.");
+    logLine("Display initialized; visually confirm text. Address does not identify controller.");
   } else {
-    Serial.println("Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.");
+    logLine("Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.");
   }
 }
 
@@ -97,13 +112,13 @@ void loop() {
     else if (armed) {
       armed = false;
       ++presses;
-      Serial.printf("button_pressed count=%lu (test only)\n", static_cast<unsigned long>(presses));
+      logPrintf("button_pressed count=%lu (test only)\n", static_cast<unsigned long>(presses));
       drawScreen();
     }
   }
   if (static_cast<uint32_t>(now - lastHeartbeat) >= 5000) {
     lastHeartbeat = now;
-    Serial.printf("boop_alive controller=%s display_initialized=%d presses=%lu\n",
+    logPrintf("boop_alive controller=%s display_initialized=%d presses=%lu\n",
                   CONTROLLER, displayReady, static_cast<unsigned long>(presses));
   }
   delay(1);

@@ -10,9 +10,11 @@ Build a testnet hardware supervisor for AI agent spending in seven days. The pro
 
 User resumed hardware bring-up and authorized upload. SH1106 firmware uploaded successfully through `/dev/cu.usbmodem5D011208551` (USB VID:PID 1A86:55D3). Esptool detected ESP32-S3 revision v0.2 with embedded 8 MB PSRAM; all written segments passed hash verification and the board reset. This is upload evidence, not proof of runtime memory or visible display/button operation.
 
-The connected port is a USB-to-serial bridge. Current firmware sends diagnostics over native USB CDC. User was asked to move the cable to USB/OTG and report display/button behavior. Runtime diagnostics, physical display/button checks and actual flash capacity remain pending. No signing or payments were performed.
+Diagnostics now print to UART0 and connected native USB. Updated SH1106 firmware uploaded and runs through `/dev/cu.usbmodem5D011208551`. Runtime reports flash=16777216 bytes and PSRAM heap=8386279 bytes. Five button events observed; deliberate press/hold validation remains pending. I2C scan found no devices, so OLED initialization is disabled. User reports blank screen and was asked to disconnect power, check VCC=3V3/GND/SDA=8/SCL=9 and reconnect. Do not switch OLED drivers until the device acknowledges I2C.
 
-Next: enumerate native USB, capture boot memory/I2C diagnostics, confirm readable display and one count per press (including hold/release behavior). Use SSD1306 profile if correct wiring/address but SH1106 output is blank or shifted. Then implement hardware signing and testnet proof. M1 remains incomplete.
+Both updated display profiles compile. Current exact PSRAM equality warning is overly strict: local Arduino `Esp.cpp` shows `getPsramSize()` returns heap size, not physical chip capacity. Correct this diagnostic next; esptool identified 8 MB embedded PSRAM. No device signatures or payments.
+
+Next: after user checks wiring, reset/capture I2C scan; validate visible output and deliberate button behavior, correct memory warning, then hardware signing/testnet work. M1 remains incomplete.
 
 ## Repository and starting commands
 

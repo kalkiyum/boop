@@ -86,6 +86,14 @@ Append dated session entries here. This file records implementation history and 
 - Next: capture native USB diagnostics and complete physical acceptance checks; try SSD1306 only if needed after checking wiring/address.
 - Delivery: documentation update on `plan-boop-build-6f2ad749`; verify delivery through Git history and remote HEAD.
 
+## November 25, 2026 — Blank OLED diagnosis
+
+- User reported blank OLED. Verified boot from flash; added diagnostics on UART0 as well as connected native USB, avoiding dependence on moving cables.
+- Both display profiles compile. Updated SH1106 upload passed all hash checks. Runtime: flash=16777216 bytes, PSRAM heap=8386279 bytes, regular heartbeat, five button events. No I2C devices acknowledged; OLED remains disabled. This does not prove deliberate single-press/hold behavior or working display.
+- Asked user to disconnect power and recheck OLED VCC=3V3, GND, SDA=GPIO8, SCL=GPIO9, then reconnect. Driver swap deferred until I2C acknowledgment exists.
+- Local Arduino implementation confirms getPsramSize returns usable heap. Existing exact 8 MB equality warning is overly strict; correct next firmware update. Physical PSRAM was identified as 8 MB by esptool.
+- Next: repeat scan after wiring correction, validate screen/button behavior, correct memory diagnostic. No settlement/signing changes. Commit/push current development branch after diff review.
+
 ## Future session entry template
 
 Copy this structure for the next session; leave earlier entries intact.

@@ -32,7 +32,7 @@ The board preset defaults to N8 without PSRAM, so `platformio.ini` explicitly ov
 
 ## Flash and monitor
 
-Connect a data-capable USB cable to the board's native USB connector (often labeled USB/OTG). This build enables native USB CDC. If using a separate USB-to-UART connector to upload, serial diagnostics still appear on native USB with this build configuration.
+Connect a data-capable USB cable to the board's native USB connector (often labeled USB/OTG). This build enables native USB CDC. Diagnostics now print on the USB-to-UART connector too; native USB receives them when connected. Either connector can be used for monitoring.
 
 Identify the actual serial port with `pio device list`, then substitute its path below; `SERIAL_PORT` is a placeholder, not a real device:
 
@@ -47,7 +47,7 @@ The display is listed as SH1106 or SSD1306. The default profile selects SH1106, 
 
 ## Physical acceptance checks
 
-- Serial reports 16777216 flash bytes and 8388608 PSRAM bytes.
+- Serial reports 16777216 flash bytes. `ESP.getPsramSize()` reports usable PSRAM heap, which can be slightly below 8388608 bytes; the current exact-equality warning is overly strict (observed 8386279 bytes on the detected 8 MB module). Correct that warning in the next firmware update.
 - Exactly one expected OLED address appears; the selected profile displays legible text.
 - OLED shows BOOP, a 0.05 CCD demo payment, and “No payment or signing”.
 - Each tactile button press increments the OLED and serial counter once.

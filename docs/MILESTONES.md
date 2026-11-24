@@ -19,7 +19,9 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Display a demo request and read a physical button — hardware diagnostics and user confirmation.
 - [x] Implement device-only test key generation/NVS storage, fixed demo signing with fresh physical approval, and host verifier.
 - [x] Verify a captured ESP32 signature on the host, reject a changed challenge, and confirm public key survives reset; public proof retained November 25.
-- [ ] Confirm deliberate user approval of matching OLED content and pass an untouched expiry test. Two test runs observed button events; user confirmation of those presses is pending.
+- [x] Confirm observed signing button events were user presses — user confirmed November 25.
+- [ ] Confirm matching OLED content before a deliberate signing press.
+- [x] Pass an untouched 60-second expiry test — physical serial capture November 25; no signature, same public key after reset.
 - [ ] Confirm testnet account, SDK version, node access and registry deployment.
 - [ ] Execute a real paid request and document settlement/signing requirements.
 

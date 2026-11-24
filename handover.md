@@ -14,7 +14,7 @@ Diagnostics print to UART0 and connected native USB. Current SH1106 firmware is 
 
 Detailed diagnostics now find OLED 0x3C on SDA=8/SCL=9 at 100 kHz and 10 kHz, with both idle lines high in 100 samples and no timeouts. Reversed pin mapping finds no device. The initial no-ACK condition changed; its physical cause is unknown. Once ACK appeared, U8g2 initialization hung. Releasing Wire before oled.begin fixed this: initialization and first-frame submission return, with repeated live heartbeats. See `firmware/diagnostics/2026-11-25-oled.txt`. User confirmed on November 25: “I tested screen is working now.” The SH1106 profile works with this panel; retain it. Button counter and hold/release behavior are now user-confirmed.
 
-Fixed overly strict PSRAM equality warning: Arduino reports usable heap, not physical capacity. Startup bus diagnostics plus serial `d` probe only GPIO8/9; diagnostic mode pauses button polling and is not payment firmware. Both display profiles are built; only SH1106 uploaded.
+Fixed overly strict PSRAM equality warning: Arduino reports usable heap, not physical capacity. Startup bus diagnostics probe only GPIO8/9; runtime `d` was removed in signing firmware. Both display profiles are built; only SH1106 uploaded.
 
 ## Current signing increment — November 25
 
@@ -22,7 +22,7 @@ Fixed demo-signing firmware is built for both display profiles and uploaded to S
 
 Host command: `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`. Check matching challenge prefix on OLED, release and press GPIO4 within 60 seconds. Optional final argument pins a recorded public key. Fixed tuple/domain is documented in firmware/README.md; this signature cannot be treated as transaction authorization. Replay persistence/owner binding are not implemented.
 
-Node 22: npm ci, check, all 15 tests and six-scenario demo pass. Both firmware profiles compile (21,324 bytes static RAM; 334,785 application bytes). Physical signature verified with Node and retained at firmware/diagnostics/2026-11-25-signing-proof.json; changed challenge rejected. Hardware reset preserved public key. Malformed, oversized, opaque-sign, busy and cancel commands behaved correctly. Both attempted unattended expiry runs were interrupted by button events/signatures (logs retained). User was asked whether they pressed; response pending. Do not mark unattended approval or deliberate matching-display acceptance passed. Held-at-boot and missing-display physical edge tests remain pending. M1 stays incomplete until physical signature proof and real testnet payment evidence exist.
+Node 22: npm ci, check, all 15 tests and six-scenario demo pass. Both firmware profiles compile (21,324 bytes static RAM; 334,785 application bytes). Physical signature verified with Node and retained at firmware/diagnostics/2026-11-25-signing-proof.json; changed challenge rejected. Hardware reset preserved public key. Malformed, oversized, opaque-sign, busy and cancel commands behaved correctly. Both attempted unattended expiry runs were interrupted by button events/signatures (logs retained). User confirmed both presses were theirs; the interrupted checks do not indicate unexplained GPIO activity. A subsequent untouched 60-second request expired without signing; malformed/overflow/busy/cancel checks and reset key persistence passed. Evidence: firmware/diagnostics/2026-11-25-signing-expiry-pass.txt. Matching-display acceptance remains pending. Held-at-boot and missing-display physical edge tests remain pending. M1 stays incomplete until physical signature proof and real testnet payment evidence exist.
 
 ## Repository and starting commands
 
@@ -55,7 +55,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 ## Next tasks in order
 
-1. Resolve pending user question: did they press during the unattended checks? If no, investigate GPIO4/button signal before further acceptance. Repeat untouched timeout and then deliberate physical signing with `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`; retain host-verified public proof and user confirmation of matching OLED content. Do not emulate the physical button from software.
+1. User confirmed the prior presses were intentional. Complete matching-display physical signing acceptance with `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`; retain host-verified public proof and user confirmation of matching OLED content. Do not emulate the physical button from software.
 2. Complete held-at-boot/held-at-arrival and missing-display physical edge tests. Current working wiring: OLED SDA8/SCL9, GPIO4 button to GND, COM USB connection. Do not ask again for board purchase/photos.
 3. Confirm whether a Concordium testnet account exists and identify the agent/framework to integrate. Request public details only, never private keys or seed phrases.
 4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.

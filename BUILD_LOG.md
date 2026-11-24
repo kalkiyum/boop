@@ -140,3 +140,10 @@ Git branch and delivery status (verify with Git):
 - Captured signature independently verifies under exported device public key; changed challenge fails. Public proof at firmware/diagnostics/2026-11-25-signing-proof.json. Device reset preserves public key 304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b. This is a public test identity, never a funded account. No private material recorded.
 - Device left reset/idle with no pending request and no open serial session. M1 remains in progress: deliberate visible-request approval, untouched expiry, held-at-boot/display-disconnect edge checks and actual testnet integration remain.
 - Next: resolve whether observed button events were intentional; if not, diagnose GPIO4. Then repeat physical acceptance. Testnet account/agent framework public details remain needed. Commit/push current development branch after diff review; remote HEAD verification is authoritative.
+
+## November 25, 2026 — Intentional presses confirmed; untouched expiry passes
+
+- User confirmed the presses during both earlier interrupted runs were theirs. Recorded this clarification without rewriting historical failed-run evidence. Matching OLED request content was not explicitly confirmed and remains a separate acceptance item.
+- Re-ran physical serial boundary checks with instructions to leave the button untouched. The 60-second request expired without a signature. Malformed challenge, uppercase input, embedded NUL, oversized line, opaque sign command, busy replacement and cancellation checks passed. Public key stayed identical after hardware reset.
+- Retained complete output in firmware/diagnostics/2026-11-25-signing-expiry-pass.txt; updated milestone checklist, public proof provenance and handover. No firmware or executable source changed; diff checked. Existing 15-test/build results remain applicable.
+- Device reset and serial session closed. Next: matching-display approval, remaining held-button/missing-display edge checks, then testnet integration. M1 remains incomplete; no funds moved. Commit and push this evidence update on plan-boop-build-6f2ad749 and verify remote HEAD.

@@ -240,3 +240,16 @@ Git branch and delivery status (verify with Git):
 - Next: finish the physical OLED matching check and find a reviewable
   enrollment flow for a separate testnet account. Updated milestone and
   handover. Commit and push to the development branch feeding PR #1.
+
+## November 27, 2026 — Physical signing challenge after reconnection
+
+- User confirmed the board was connected. Verified that the COM bridge was
+  present and ran the signing demo with the recorded ESP32 public key pinned.
+- Sent the user challenge code `bbcd715f` with the expected OLED amount and
+  recipient. The device returned a valid signature and the host rejected a
+  changed challenge. Retained the public proof. Visual confirmation is pending,
+  so the matching-display gate stays open.
+- Node 22 clean install, type check, 19 tests and policy demo passed. Firmware
+  unchanged and serial port released. This challenge did not submit a payment.
+- Next: capture the user's OLED confirmation and coordinate the held-button and
+  missing-display checks. Update the development branch feeding PR #1.

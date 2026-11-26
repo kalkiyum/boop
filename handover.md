@@ -55,7 +55,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 ## Next tasks in order
 
-1. User confirmed the prior presses were intentional. Complete matching-display physical signing acceptance with `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`; retain host-verified public proof and user confirmation of matching OLED content. Do not emulate the physical button from software.
+1. Record the user's OLED confirmation for the November 27 challenge `bbcd715f`. The host has verified and retained the signature. If the user did not see the exact code, amount and recipient before pressing, run a fresh `npm run hardware:demo -- /dev/cu.usbmodem5D011208551` and coordinate the visual check.
 2. Complete held-at-boot/held-at-arrival and missing-display physical edge tests. Current working wiring: OLED SDA8/SCL9, GPIO4 button to GND, COM USB connection. Do not ask again for board purchase/photos.
 3. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker (see latest entry below). Identify the agent/framework to integrate.
 4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.
@@ -173,7 +173,7 @@ version no longer needs asking (2.12.2 found in both installed Chrome profiles);
 actual provider connection and enrollment remain unverified. Current branch
 plan-boop-build-6f2ad749 / PR #1; commit/push this fix and verify remote HEAD.
 
-## November 27 — Live wallet connection and finalized key check (latest)
+## November 27 — Live wallet connection and finalized key check
 
 User returned a successful browser checker JSON report. Testnet genesis and
 expected address matched. Recorded the supplied report in
@@ -203,3 +203,22 @@ OLED request code before the press. In parallel with remaining M1 checks,
 verify an enrollment path that presents the full new keys and threshold and uses
 a separate testnet account. Rehearse with synthetic keys before any account
 mutation, then verify the device candidate on the finalized chain.
+
+## November 27 — Physical signing challenge (latest)
+
+User reconnected the ESP32. The COM bridge enumerated at
+`/dev/cu.usbmodem5D011208551` (VID:PID 1A86:55D3). Started the hardware demo
+with its previously recorded public key pinned. The board accepted fresh
+challenge `bbcd715f` and returned a signature. The host verified it and rejected
+a changed challenge. Public proof is in
+`firmware/diagnostics/2026-11-27-display-challenge.json`.
+
+Asked the user to match the OLED code, demo amount and recipient before pressing.
+Visual confirmation remains pending. The serial session ended and the port is
+free. Firmware unchanged. Node 22 `npm ci`, `npm run check`, `npm test` (19 tests)
+and `npm run demo` passed. Branch `plan-boop-build-6f2ad749`, PR #1.
+
+Next: record the user's visual confirmation, then coordinate the held-button
+and missing-display checks. For held-at-boot, capture the press count with the
+button held through reset, then release and verify a new press counts once.
+Track payment-key enrollment separately in `docs/DEVICE_ENROLLMENT.md`.

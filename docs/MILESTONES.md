@@ -20,7 +20,7 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Implement device-only test key generation/NVS storage, fixed demo signing with fresh physical approval, and host verifier.
 - [x] Verify a captured ESP32 signature on the host, reject a changed challenge, and confirm public key survives reset; public proof retained November 25.
 - [x] Confirm observed signing button events were user presses — user confirmed November 25.
-- [ ] Confirm matching OLED content before a deliberate signing press.
+- [ ] Confirm matching OLED content before a deliberate signing press. The host verified the November 27 challenge `bbcd715f` against the pinned ESP32 key. Await the user's visual confirmation.
 - [x] Pass an untouched 60-second expiry test — physical serial capture November 25; no signature, same public key after reset.
 - [x] Pin SDK 12.0.3 and verify TLS testnet node access against the full genesis hash — live evidence November 25.
 - [x] Confirm user-supplied testnet account exists and is funded — finalized lookup November 27: 20,000 test CCD, next nonce 1. Account control/device binding is not proved by this read.

@@ -1,17 +1,19 @@
 import { AccountAddress, BlockHash } from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
 import { assertTestnet, TESTNET_HOST, TESTNET_PORT } from '../packages/concordium/src/network.js';
+import { checkTestnetRegistry, REGISTRY_SOURCE } from '../packages/concordium/src/testnet-registry.js';
 
 // Fixed testnet endpoint and TLS. No key loading, signing or submission methods.
 async function main(): Promise<void> {
   const [publicAddress, devicePublicKey, ...extra] = process.argv.slice(2);
-  if (extra.length || (devicePublicKey !== undefined && !publicAddress)) {
-    throw new Error('Usage: npm run testnet:check -- [public-account-address [device-public-key-hex]]');
+  const registry = publicAddress === '--registry';
+  if (extra.length || (devicePublicKey !== undefined && (!publicAddress || registry))) {
+    throw new Error('Usage: npm run testnet:check -- [--registry | public-account-address [device-public-key-hex]]');
   }
   if (devicePublicKey !== undefined && !/^[0-9a-f]{64}$/.test(devicePublicKey)) {
     throw new Error('Device public key must be 64 lowercase hexadecimal characters');
   }
-  const address = publicAddress === undefined ? undefined : AccountAddress.fromBase58(publicAddress);
+  const address = publicAddress === undefined || registry ? undefined : AccountAddress.fromBase58(publicAddress);
   const client = new ConcordiumGRPCNodeClient(TESTNET_HOST, TESTNET_PORT, credentials.createSsl(), { timeout: 15000 });
   const status = await client.getConsensusStatus();
   const genesis = BlockHash.toHexString(status.genesisBlock);
@@ -26,6 +28,12 @@ async function main(): Promise<void> {
     protocolVersion: status.protocolVersion.toString(),
     accountChecked: false, transactionSubmitted: false,
   };
+  if (registry) {
+    report.registry = {
+      deploymentSource: REGISTRY_SOURCE,
+      contracts: await checkTestnetRegistry(client, status.lastFinalizedBlock),
+    };
+  }
   if (address) {
     // Read the same finalized block as the report, not a moving best block.
     const account = await client.getAccountInfo(address, status.lastFinalizedBlock);

@@ -29,7 +29,7 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Verify the installed browser extension connects to Boop and selects the expected testnet account. User supplied the live connection report on November 27.
 - [x] Read finalized account signing keys and thresholds. The funded account has one wallet key at credential 0/key 0 and the ESP32 candidate is absent.
 - [ ] Enroll device payment key through a verified wallet flow and prove finalized account key/threshold binding.
-- [ ] Confirm testnet registry deployment.
+- [x] Confirm testnet registry deployment. At finalized height 51332536, CIS-8004 `<12802,0>` and CIS-8 `<12801,0>` matched Concordium's published module references and returned direct CIS-0 support. See `docs/evidence/2026-11-27-testnet-registry.json`.
 - [ ] Execute a real paid request and document settlement/signing requirements.
 
 Exit: OLED/button work, host verifies a hardware signature, and a real testnet payment has an explorer link. A software signature alone does not satisfy this milestone.
@@ -112,5 +112,4 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 1. Verify that a missing OLED blocks demo signing.
 2. Verify device key enrollment on a separate testnet account.
-3. Confirm the registry deployment on testnet.
-4. Execute a real paid request and retain the finalized transaction and explorer link.
+3. Execute a real paid request and retain the finalized transaction and explorer link.

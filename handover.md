@@ -57,7 +57,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 1. Check that a missing OLED blocks signing. Current wiring is OLED SDA8/SCL9 and GPIO4 button to GND, with USB connected to COM.
 2. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker. Identify the agent framework to integrate.
-3. Validate SDK, testnet node, registry and facilitator details from official sources. Prove an actual testnet payment and the exact device transaction-signing path.
+3. Implement device-side reconstruction against the sponsored CCD vector. Verify a testnet facilitator with an explicit fee payer and prove an actual x402 payment.
 4. Complete M1 gates, then signed Merkle bundles in M2. Keep the hardware demo identity separate from payment keys.
 
 ## Security and product decisions
@@ -222,7 +222,7 @@ capture the press count with the button held through reset, then release and
 verify a new press counts once.
 Track payment-key enrollment separately in `docs/DEVICE_ENROLLMENT.md`.
 
-## November 27 — OLED confirmation and held-button acceptance (latest)
+## November 27 — OLED confirmation and held-button acceptance
 
 User confirmed they matched the OLED code, amount and recipient before pressing
 for challenge `bbcd715f`. Closed that M1 acceptance item and updated the public
@@ -244,3 +244,33 @@ Firmware unchanged. Node 22 type check, 19 tests and the policy demo passed.
 Active branch `plan-boop-build-6f2ad749`, PR #1. M1 remains in progress. The
 missing OLED check, device key enrollment, testnet registry confirmation and
 paid request settlement remain open.
+
+## November 27 — Testnet registry and sponsored CCD vector (latest)
+
+M1's testnet registry gate passed. Concordium's hosted registry MCP
+`contract_info` lookup yielded CIS-8004 `<12802,0>` and CIS-8 `<12801,0>`.
+`npm run testnet:check -- --registry` verified both module references and
+direct CIS-0 support against the pinned TLS testnet node at finalized height
+51332536. Evidence in `docs/evidence/2026-11-27-testnet-registry.json`.
+
+The x402 v2 exact spec uses a V1 CCD transfer with a named fee sponsor.
+Added an offline SDK cross-check for its unsigned header, payload and signing
+digest in `packages/concordium/test/sponsored-ccd.test.ts`. The default x402
+facilitator did not advertise Concordium in a live capability check. Find a
+testnet sponsor or configure the reference implementation with a dedicated
+sponsor signer. Sources and trust boundaries are in `docs/INTEGRATIONS.md`.
+
+Node 22 npm ci, type check, 20 tests, policy demo, registry live query and
+invalid registry argument rejection passed. Firmware unchanged. No device
+payment signing, account enrollment, agent registration or settlement.
+
+Branch `plan-boop-build-6f2ad749`, PR #1. Remaining M1 gates are missing OLED,
+separate testnet device enrollment and a finalized paid request. User has been
+asked to power off USB, remove OLED SDA GPIO8 and SCL GPIO9, and reconnect USB.
+Wait for confirmation before reset or serial commands. The local test harness
+`/tmp/boop-oled-check-2026-11-27.py` accepts port, `missing` or `restored`, and the
+pinned demo public key. It verifies a fresh boot, scan and heartbeat. In
+`missing` mode it also sends a fresh demo request and expects `BOOP_ERROR
+unavailable` with no pending request or signature. Capture a passing trace in
+`firmware/diagnostics/`, then have the user restore the wires with USB unplugged
+and verify address 0x3C and visible OLED output.

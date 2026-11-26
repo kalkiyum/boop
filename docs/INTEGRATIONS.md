@@ -1,6 +1,6 @@
 # Concordium integration research
 
-Updated November 25, 2026. Read-only testnet node access is verified; contract deployments, account onboarding and payment payloads still require validation during M1. Never copy mainnet addresses into testnet configuration.
+Updated November 27, 2026. Read-only testnet node access and registry deployment are verified. Device enrollment and paid request settlement remain open during M1.
 
 ## Registry
 
@@ -9,16 +9,47 @@ The registry uses CIS-8004. Agent Cards are hosted documents whose raw-byte hash
 - [Registry reference](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/index.html)
 - [Registration guide](https://docs.concordium.com/en/mainnet/how-to/integrations/agent-registry.html)
 
-Implementation gates: obtain the testnet deployment, choose native accounts first, register and resolve a real agent, verify exact card bytes, and establish the device key's owner binding. Confirm how ownership changes/revocation invalidate cached authorization.
+Concordium's hosted registry MCP `contract_info` tool returned the testnet
+CIS-8004 instance `<12802,0>` and CIS-8 instance `<12801,0>`. The read-only
+`npm run testnet:check -- --registry` command checks each contract name and
+module reference against that deployment and calls `supports` at the same
+finalized block on the genesis-pinned testnet node. Both checks passed at
+height 51332536. [Deployment source](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/mcp-service.html),
+[CIS-0 specification](https://proposals.concordium.com/CIS/cis-0.html),
+[retained testnet report](evidence/2026-11-27-testnet-registry.json).
+
+Registration remains M3 work. Use a native account first, register and resolve
+a real agent, verify exact card bytes, and verify the owner binding. Confirm how
+ownership changes and revocation affect cached authorization.
 
 ## Payments
 
-The official overview describes a paid HTTP request, a CCD transaction, a transaction-hash payment payload and facilitator verification before returning content. Treat this as a documented flow, not proof that a particular SDK version or hosted facilitator supports our hardware signer.
+Boop targets the x402 v2 `exact` scheme for native test CCD. The client signs
+a Concordium V1 transfer naming the facilitator's fee payer as sponsor. The
+seller sends the partially signed transaction to the facilitator, which
+verifies it, adds the sponsor signature and awaits successful finalization.
+[Pinned x402 scheme](https://github.com/x402-foundation/x402/blob/c10069506f429ca1f729ffc38392fc2527a8f934/specs/schemes/exact/scheme_exact_concordium.md),
+[reference implementation](https://github.com/x402-foundation/x402/tree/c10069506f429ca1f729ffc38392fc2527a8f934/typescript/packages/mechanisms/concordium).
 
 - [Concordium x402 integration](https://docs.concordium.com/en/mainnet/how-to/integrations/x402-integration.html)
 - [Concordium JavaScript SDK source](https://github.com/Concordium/concordium-node-sdk-js)
 
-Implementation gates: pin and test the SDK, verify current x402 scheme and payload headers, locate a usable testnet facilitator or implement the documented verification path, determine the exact transaction bytes the ESP32 must sign, and verify settlement recipient/amount/asset/request binding. Do not substitute an ordinary transfer and claim a complete x402 integration.
+The offline vector in `packages/concordium/test/sponsored-ccd.test.ts` verifies
+the SDK's V1 header, transfer payload and signing digest for a synthetic
+50,000 microCCD payment. The device must reconstruct these bytes after checking
+sender, sponsor, recipient, amount, nonce, expiry and energy. The wire digest
+has no genesis field, so Boop must constrain the signer to an independently
+verified testnet-only enrollment and trusted testnet state. The hold and OLED
+demo tests exercise a separate signature format.
+[Protocol update 10](https://proposals.concordium.com/updates/P10.html).
+
+The default x402 facilitator's live `/supported` response on November 27
+advertised no Concordium network. Locate a testnet facilitator that explicitly
+advertises this network and a fee payer, or run the reference facilitator with
+a dedicated testnet sponsor. Its signer interface accepts a separate account
+signer. Verify a successful finalized transfer including sponsor, sender,
+recipient, asset and amount, and bind each transaction to a single paid request
+before releasing content. [Capability endpoint](https://x402.org/facilitator/supported).
 
 ## Audit
 
@@ -44,4 +75,4 @@ Sources: [official node endpoint](https://docs.concordium.com/en/mainnet/tutoria
 
 Dependency audit: npm reports two moderate findings through the SDK's `uuid@8.3.2` dependency ([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq), buffer bounds in UUID generation when a caller provides a buffer). This preflight does not call UUID generation. No forced downgrade or untested major override was applied; reassess before expanding SDK use.
 
-Next integration gates: proof of account control, device payment-key enrollment distinct from the demo key, exact transaction reconstruction and fee/nonce/expiry enforcement, usable testnet registry deployment, and verified x402 settlement. Never import an owner's root key into a host file.
+Next integration gates: proof of account control, device payment-key enrollment distinct from the demo key, exact transaction reconstruction and fee/nonce/expiry enforcement, and verified x402 settlement. Never import an owner's root key into a host file.

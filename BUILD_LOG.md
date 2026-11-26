@@ -278,3 +278,21 @@ Git branch and delivery status (verify with Git):
   OLED, device key enrollment, testnet registry and finalized paid request.
 - Documentation only. Reviewed the diff and the retained serial trace. Next
   test is a demo request with the OLED disconnected, then restore the wiring.
+
+## November 27, 2026 — Testnet registry proof and sponsored CCD wire vector
+
+- Confirmed official testnet contracts CIS-8004 `<12802,0>` and CIS-8
+  `<12801,0>`. Added `npm run testnet:check -- --registry` to compare names,
+  module references and directly supported standards at one finalized block.
+  Live proof passed at height 51332536 and closes the registry deployment gate.
+- Verified the x402 v2 exact scheme uses native CCD in a V1 sponsored transfer.
+  Added an offline SDK vector for the transaction header, payload and digest.
+  The default x402 facilitator capability endpoint advertised no Concordium
+  network. A testnet fee payer and facilitator are still needed.
+- Node 22 npm ci, check, 20 tests, policy demo, live registry check and invalid
+  registry argument rejection passed. Firmware unchanged. No transaction
+  submitted and no account changed. Updated checklist and handover for PR #1.
+- Prepared the disconnected OLED serial check and asked for the two signal
+  jumpers to be removed with USB unplugged. Run the check after the user
+  confirms. Milestone 1 also needs separate device enrollment and a finalized
+  paid request.

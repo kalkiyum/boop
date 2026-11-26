@@ -46,11 +46,12 @@ Expiry stops cooperating sellers from accepting stale permissions; it does not f
 
 ```sh
 npm run testnet:check
+npm run testnet:check -- --registry
 npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS
 npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS DEVICE_PUBLIC_KEY_HEX
 ```
 
-The first command checks network identity and finalized block access. The optional public address adds a finalized balance and nonce lookup. With a device public key, the report also shows credential key matches and signing thresholds. See `docs/INTEGRATIONS.md` for retained evidence and remaining integration gates.
+The first command checks network identity and finalized block access. Use `--registry` to verify the CIS-8004 and CIS-8 deployment at that finalized block. The optional public address adds a finalized balance and nonce lookup. With a device public key, the report also shows credential key matches and signing thresholds. See `docs/INTEGRATIONS.md` for retained evidence and remaining integration gates.
 
 ### Browser wallet connection check
 

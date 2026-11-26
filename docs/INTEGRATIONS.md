@@ -27,7 +27,7 @@ Select a supported transaction/contract recording mechanism after testing SDK ac
 ## Known inputs still needed
 
 - ESP32-S3 N16R8 and MAX98357A now confirmed; user reconfirmed the board, tactile buttons and jumpers. SH1106 OLED, GPIO8/9 wiring, GPIO4 button and COM USB port are confirmed. See `firmware/HARDWARE.md`.
-- Public testnet account and status of identity onboarding.
+- User testnet account supplied and found funded November 27; account control/device key binding still needs proof.
 - Existing agent framework/repository for the first live integration.
 
 ## Repository
@@ -38,10 +38,10 @@ Confirmed shared origin: `git@kalki:kalkiyum/boop.git` (`kalkiyum/boop` on GitHu
 
 Pinned `@concordium/web-sdk@12.0.3`. `npm run testnet:check` uses the SDK Node gRPC client with TLS at `grpc.testnet.concordium.com:20000`, a 15-second RPC timeout and a 40-second overall process bound. It rejects any genesis hash other than the pinned full testnet hash before any account lookup. Optional public account lookup uses the same finalized block as the report. No signing, key loading or submission is implemented.
 
-Live evidence: `docs/evidence/2026-11-25-testnet-node.json`. Node returned protocol version 10, finalized height 51246015 and the expected genesis hash. Timestamp is UTC; filename/session date is India time. This proves node access, not account onboarding, payment settlement or registry availability. Optional user account lookup is still awaiting a public address.
+Live evidence: `docs/evidence/2026-11-25-testnet-node.json`. Node returned protocol version 10, finalized height 51246015 and the expected genesis hash. Timestamp is UTC; filename/session date is India time. This proves node access, not account onboarding, payment settlement or registry availability. Optional account lookup was exercised successfully November 27; see docs/evidence/2026-11-27-testnet-account.json.
 
 Sources: [official node endpoint](https://docs.concordium.com/en/mainnet/tutorials/setup-env.html), [official SDK](https://github.com/Concordium/concordium-node-sdk-js), [network identifiers](https://docs.concordium.com/en/mainnet/technical-reference/caip-identifiers.html), [full testnet genesis hash](https://namespaces.chainagnostic.org/ccd/caip2).
 
 Dependency audit: npm reports two moderate findings through the SDK's `uuid@8.3.2` dependency ([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq), buffer bounds in UUID generation when a caller provides a buffer). This preflight does not call UUID generation. No forced downgrade or untested major override was applied; reassess before expanding SDK use.
 
-Next integration gates: public user testnet account, device payment-key enrollment distinct from the demo key, exact transaction reconstruction and fee/nonce/expiry enforcement, usable testnet registry deployment, and verified x402 settlement. Never import an owner's root key into a host file.
+Next integration gates: proof of account control, device payment-key enrollment distinct from the demo key, exact transaction reconstruction and fee/nonce/expiry enforcement, usable testnet registry deployment, and verified x402 settlement. Never import an owner's root key into a host file.

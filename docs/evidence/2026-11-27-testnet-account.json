@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-11-26T19:31:21.699Z",
+  "sdk": "@concordium/web-sdk@12.0.3",
+  "endpoint": "grpc.testnet.concordium.com:20000",
+  "tls": true,
+  "network": "testnet",
+  "genesis": "4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796",
+  "finalizedBlock": "b62113dff2e37a45bed54583af8abb9cec919562afad0ceee4d0b19186edf5f5",
+  "finalizedHeight": "51331422",
+  "protocolVersion": "10",
+  "accountChecked": true,
+  "transactionSubmitted": false,
+  "account": {
+    "address": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+    "balanceMicroCCD": "20000000000",
+    "nextNonce": "1"
+  }
+}

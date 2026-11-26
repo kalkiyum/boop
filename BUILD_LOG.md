@@ -156,3 +156,11 @@ Git branch and delivery status (verify with Git):
 - Updated stale README/handover hardware status and split M1 node access from pending account/registry gates. Public user account and agent framework details requested, still pending. Remaining physical matching-display/held-button/missing-display checks remain open.
 - User requested auto-compaction; local configuration already has a 300000-token automatic compaction threshold. Read official OpenAI configuration documentation; no setting change or claim of live runtime reconfiguration.
 - Next: public account check/onboarding, device payment-key enrollment design and real transaction encoding, then settlement/registry proof. Push current branch and update PR description to include node preflight; verify remote HEAD.
+
+## November 27, 2026 — Funded user testnet account verified
+
+- User supplied public address 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj. Ran the existing read-only testnet CLI successfully against the pinned-genesis TLS node.
+- Finalized height 51331422: balance 20000000000 microCCD (20,000 test CCD), next nonce 1. Captured public evidence in docs/evidence/2026-11-27-testnet-account.json; timestamp is UTC, filename uses India session date.
+- Marked account existence/funding gate passed; registry and payment gates remain open. A public read does not prove account control or bind the browser-wallet account to the device. No transactions, key changes or private-key access.
+- Updated milestones, integration notes and handover. Validation: successful live CLI exit and diff check; executable code/firmware unchanged, so no repeated build/unit run.
+- Next: remaining physical acceptance, device payment-key enrollment design and exact transaction validation, then real testnet settlement/paid-request proof. Commit/push evidence on existing development branch feeding PR #1; verify remote HEAD.

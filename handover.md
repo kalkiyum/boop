@@ -1,6 +1,6 @@
 # Boop handover
 
-Updated November 25, 2026. For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
+Updated November 27, 2026. For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
 
 ## Objective and current position
 
@@ -57,7 +57,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 1. User confirmed the prior presses were intentional. Complete matching-display physical signing acceptance with `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`; retain host-verified public proof and user confirmation of matching OLED content. Do not emulate the physical button from software.
 2. Complete held-at-boot/held-at-arrival and missing-display physical edge tests. Current working wiring: OLED SDA8/SCL9, GPIO4 button to GND, COM USB connection. Do not ask again for board purchase/photos.
-3. Confirm whether a Concordium testnet account exists and identify the agent/framework to integrate. Request public details only, never private keys or seed phrases.
+3. Testnet account is now confirmed and funded (see latest verification below). Plan device payment-key enrollment separately from this browser-wallet account and the demo key. Identify the agent/framework to integrate; request public details only.
 4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.
 5. Complete M1 gates, then signed Merkle bundles in M2. Current hardware-demo identity must never be funded or mistaken for a payment key.
 
@@ -89,8 +89,14 @@ To start Claude Code, open this worktree and say: “Read CLAUDE.md and handover
 
 ## Read-only testnet increment and context continuity
 
-`npm run testnet:check` now connects to the official testnet endpoint with TLS, checks the full pinned genesis hash and reports finalized block data. SDK 12.0.3 is pinned. Optional public account argument reads balance/nonce at that finalized block. Live node evidence: docs/evidence/2026-11-25-testnet-node.json. No user account supplied yet, no payment or registry proof. User was asked for only a public testnet account address and existing agent framework/start-fresh preference; response pending.
+`npm run testnet:check` now connects to the official testnet endpoint with TLS, checks the full pinned genesis hash and reports finalized block data. SDK 12.0.3 is pinned. Optional public account argument reads balance/nonce at that finalized block. Live node evidence: docs/evidence/2026-11-25-testnet-node.json. User supplied a public account on November 27; verification is recorded below. No payment or registry proof. Agent framework/start-fresh preference remains unspecified.
 
-Checks: Node 22 npm ci/check/test/demo pass (16 tests). npm audit has two moderate findings via SDK uuid dependency; details in docs/INTEGRATIONS.md. Next: obtain public account/onboarding status, complete remaining hardware acceptance, and design device payment-key enrollment/transaction encoding without reusing the demo key.
+Checks: Node 22 npm ci/check/test/demo pass (16 tests). npm audit has two moderate findings via SDK uuid dependency; details in docs/INTEGRATIONS.md. Next: complete remaining hardware acceptance and design device payment-key enrollment/transaction encoding without reusing the demo key or exporting browser-wallet private keys.
 
 User requested automatic context compaction. Local ~/.codex/config.toml already sets model_auto_compact_token_limit=300000; no setting changed. Active-session loaded configuration is not exposed by available tools. Keep this handover and BUILD_LOG updated across compaction; compaction does not remove usage/rate limits.
+
+## November 27 — User testnet account verified
+
+Public address: `4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj`. Existing read-only CLI verified the pinned testnet genesis, fetched account at finalized height 51331422 and reported 20000000000 microCCD (20,000 test CCD), next nonce 1. Evidence: `docs/evidence/2026-11-27-testnet-account.json`. Evidence timestamp is UTC (November 26); session date is India time (November 27).
+
+No transaction, account-key update, signature of ownership, or device enrollment was performed. This public account is not automatically controlled by the ESP32. Next implementation needs a separate device payment-key enrollment path and exact transaction validation; never fund/reuse the existing hardware-demo key. M1 still lacks actual paid-request/settlement and registry evidence. No firmware/source changes this session; live account query and documentation diff checked. Continue on `plan-boop-build-6f2ad749`, PR #1.

@@ -11,7 +11,8 @@
     "test": "tsx --test packages/protocol/test/*.test.ts packages/concordium/test/*.test.ts",
     "demo": "tsx scripts/demo.ts",
     "hardware:demo": "tsx scripts/hardware-demo.ts",
-    "testnet:check": "tsx scripts/testnet-check.ts"
+    "testnet:check": "tsx scripts/testnet-check.ts",
+    "wallet:check": "tsx scripts/wallet-check.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

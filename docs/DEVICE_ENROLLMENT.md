@@ -23,9 +23,9 @@ show and verify its fingerprint on-device. NVS is unencrypted; testnet only.
 
 ## Enrollment investigation and required gates
 
-1. Identify the user's wallet application and verify its supported credential/key
-   operations. This is the immediate outstanding user input. SDK support alone
-   does not establish support in the wallet's transaction approval interface.
+1. User confirmed the Concordium browser extension. Verify the installed version
+   and its supported credential/key operations. SDK support alone does not
+   establish support in the wallet transaction approval interface.
 2. Prefer a separate disposable testnet account. Keep identity secrets and
    existing signing keys inside the user's wallet. Do not request exports or
    load a root key on the host to work around missing wallet functionality.
@@ -54,3 +54,37 @@ show and verify its fingerprint on-device. NVS is unencrypted; testnet only.
 No account keys, thresholds or funds were changed in this increment. Contract
 vaults remain outside the agreed MVP; if the wallet cannot enroll an external
 key without export, report that blocker and revisit the design explicitly.
+
+## Browser extension investigation and connection check
+
+User confirmed browser extension November 27. Reviewed official repository main
+at commit `4b9868b188206e7171a53ce2142d154d3beba1ea` (package version 2.12.2,
+SDK dependency ^12.0.2). Installed user version is still unknown.
+
+- Public WalletApi lists UpdateCredentials, but does not explicitly overload
+  sendTransaction for UpdateCredentialKeys. These are different transaction types.
+- Compatibility code includes UpdateCredentialKeysInput in its input union and
+  delegates serialization to the SDK handler. Payload parsing delegates to the
+  SDK too; the current UI has a generic payload display fallback. This suggests
+  a possible runtime route, not verified installed-wallet support. Do not claim
+  the extension either supports or categorically forbids external-key enrollment.
+- No credential/key-update request has been sent to the user's extension.
+
+Pinned official source:
+[API](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet-api-helpers/src/wallet-api-types.ts),
+[compatibility](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet/src/wallet-api/compatibility.ts),
+[payload parser](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet/src/shared/utils/payload-helpers.ts).
+
+Run `npm run wallet:check`, then open http://127.0.0.1:8787 in the browser with
+the extension. Unlock, select Testnet, connect the known funded account. The
+page checks the exact genesis and expected account, and invalidates results on
+account/network/disconnection events. If a connection event interrupts the first
+check, run it again. Copy the public JSON result back to the assistant and report
+the extension version from the browser's extension details page.
+
+The server serves only static files/configuration on loopback, accepts GET only,
+checks Host, and has no wallet-report upload, signing or transaction endpoint.
+The page requests connection only and does not request private information.
+Successful connection is not a cryptographic ownership proof or key enrollment.
+Actual extension interaction remains user validation; automated provider tests
+are explicitly mocks. Device firmware unchanged.

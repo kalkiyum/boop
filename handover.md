@@ -129,3 +129,31 @@ confirmation and finalized key/threshold verification before funding. Then exact
 transaction parsing/signing and durable replay/budget state. Remaining physical
 matching-display/held-button/missing-OLED checks still pending. Active branch
 plan-boop-build-6f2ad749, PR #1; commit/push this increment and verify remote HEAD.
+
+## November 27 — Browser extension confirmed; read-only connection page
+
+User confirmed browser extension. Added `npm run wallet:check`, serving only on
+127.0.0.1:8787. Node process was left running for user connection (exec session
+92027; inspect listener before starting another). Static page checks pinned
+testnet genesis and the previously verified account, clears stale results on
+wallet events. No signing, account mutation or report upload endpoint. User must
+open page in extension browser, connect and return public result + installed
+extension version. Actual wallet interaction is not yet tested.
+
+Official repository inspected at 4b9868b188206e7171a53ce2142d154d3beba1ea:
+UpdateCredentialKeys lacks an explicit public API overload, but generic runtime
+SDK serialization/parsing suggests a potential route. Neither support nor lack
+of support is established for the user's installed version. Details and pinned
+sources in docs/DEVICE_ENROLLMENT.md. Do not replace it with UpdateCredentials or
+force a key-changing transaction as a capability probe.
+
+Validation: Node22 check/test/demo pass (18 tests, including mocked wallet
+wrong-network/account rejection and change-event invalidation); JS syntax check
+and live HTTP routes/CSP/POST/foreign Host rejection pass. Initial fetch-based
+Host test failed because fetch did not send the overridden Host; raw node:http
+confirmed server rejection. Firmware unchanged, no new flash/build needed.
+
+Next: collect actual extension result/version, prepare reviewable enrollment
+only if supported, and verify device fingerprint and finalized key/threshold
+binding. No payment or enrollment yet. Continue plan-boop-build-6f2ad749, PR #1;
+push this increment and verify remote HEAD.

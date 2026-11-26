@@ -50,3 +50,11 @@ npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS
 ```
 
 The first command checks network identity and finalized block access. The optional address adds a finalized account balance/nonce lookup; use only a public address. This command never loads a private key, signs or submits a transaction. See `docs/INTEGRATIONS.md` for retained evidence and remaining integration gates.
+
+### Browser wallet connection check
+
+Run `npm run wallet:check` and open http://127.0.0.1:8787 in the browser with
+Concordium Wallet installed. Unlock it, select Testnet and connect the previously
+verified public account. This local diagnostic requests connection only, never a
+signature or transaction. Account/key enrollment is still pending; see
+[device enrollment](docs/DEVICE_ENROLLMENT.md).

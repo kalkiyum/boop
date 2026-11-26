@@ -184,3 +184,21 @@ Git branch and delivery status (verify with Git):
   visibility after reflash and prior physical edge checks remain pending. M1
   remains incomplete. Next: verified wallet enrollment flow, then device
   transaction validation/signing. Update PR #1 via current branch commit/push.
+
+## November 27, 2026 — Browser wallet connection diagnostic
+
+- User confirmed browser extension. Inspected official source at pinned commit
+  4b9868b188206e7171a53ce2142d154d3beba1ea. Public API does not explicitly list
+  UpdateCredentialKeys; generic SDK delegation suggests possible runtime support,
+  still unverified in installed wallet. Recorded exact source links and limits.
+- Added loopback-only wallet:check page for connection, pinned-genesis and expected
+  account checking. No signing/payment/account-change endpoint; wallet changes
+  clear results. Left server at http://127.0.0.1:8787 for user interaction.
+- Validation: Node22 check/test/demo pass, 18 tests including mocked provider
+  rejection/invalidation. JS syntax and live static route/CSP/POST tests pass.
+  Fetch Host-override assertion failed; raw HTTP test confirmed 403 rejection.
+  No actual extension interaction claimed. Firmware unchanged.
+- Next user action: open page in extension browser, select Testnet, connect,
+  return public result and installed extension version. Enrollment still pending;
+  no device/account control change or funds moved. Updated milestone/handover;
+  commit/push current development branch feeding PR #1.

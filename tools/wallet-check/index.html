@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boop wallet connection check</title>
+<link rel="stylesheet" href="/style.css">
+<main>
+  <h1>Connect your testnet wallet</h1>
+  <p>This checks your Concordium browser extension’s network and selected public account. It requests connection access only—no signatures, payments or key changes.</p>
+  <ol><li>Unlock the extension and select <strong>Testnet</strong>.</li><li>Click Connect and approve connection to your funded testnet account.</li><li>Check the result below.</li></ol>
+  <button id="connect" type="button">Connect and check</button>
+  <p id="status" role="status">Ready. Keep your recovery phrase and private keys in your wallet.</p>
+  <pre id="result"></pre>
+  <p>This does not enroll the ESP32 or prove ownership by signature.</p>
+</main>
+<script type="module" src="/app.js"></script>
+</html>

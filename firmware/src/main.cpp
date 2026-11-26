@@ -4,6 +4,7 @@
 #include <stdarg.h>
 #include <Preferences.h>
 #include <Ed25519.h>
+#include <SHA256.h>
 #include <esp_system.h>
 #include <bootloader_random.h>
 
@@ -46,10 +47,30 @@ uint32_t lastHeartbeat = 0;
 // Test identity only: never use this key for funds. NVS is not encrypted.
 uint8_t privateKey[32], publicKey[32];
 bool keyReady = false;
-// Unenrolled testnet payment candidate, isolated from the signing-demo identity.
-// No command can sign with this key in this firmware increment.
+// Testnet payment key, isolated from the signing-demo identity. Enrolled on
+// November 27 at credential 0/key 1 of the account below (1-of-2 with the
+// owner's wallet key). The seed is loaded from NVS only while signing.
 uint8_t paymentPublicKey[32];
 bool paymentKeyReady = false;
+
+// Device-enforced payment policy. The host cannot change these values.
+// Sender: testnet account 39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8.
+const uint8_t ENROLLED_SENDER[32] = {
+  0x1b,0x4b,0x7e,0x8d,0x59,0x51,0xf0,0x4c,0x5a,0x68,0x27,0xd1,0x04,0x47,0xb7,0x02,
+  0x6d,0x59,0x71,0x37,0x16,0xb6,0x70,0x47,0x67,0x0a,0x89,0x8e,0xa3,0x40,0x7f,0xb1};
+constexpr uint64_t MAX_PAYMENT_MICROCCD = 1000000; // 1 test CCD per payment.
+// Sponsored V1 simple transfer: 300 base + 2 signatures x 100 + 135 bytes.
+constexpr uint64_t PAYMENT_ENERGY = 635;
+constexpr uint32_t PAYMENT_PAYLOAD_SIZE = 41;
+
+enum class RequestKind { Demo, Payment };
+RequestKind requestKind = RequestKind::Demo;
+struct PaymentRequest {
+  uint8_t sponsor[32], recipient[32], digest[32];
+  uint64_t amount, nonce, expiry;
+  char recipientText[51], sponsorText[51], digestHex[65];
+} payment;
+uint64_t lastSignedNonce = 0;
 bool pending = false;
 bool requestReleased = false;
 uint32_t requestedAt = 0;
@@ -63,6 +84,89 @@ void hexEncode(const uint8_t *bytes, size_t size, char *out) {
     out[2*i+1] = hex[bytes[i] & 15];
   }
   out[2*size] = 0;
+}
+
+bool parseHex32(const char *text, uint8_t *out) {
+  for (size_t i = 0; i < 64; ++i) {
+    const char c = text[i];
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+  }
+  for (size_t i = 0; i < 32; ++i) {
+    auto nibble = [](char c) { return c <= '9' ? c - '0' : c - 'a' + 10; };
+    out[i] = (nibble(text[2*i]) << 4) | nibble(text[2*i+1]);
+  }
+  return true;
+}
+
+// Strict decimal u64: digits only, no leading zero, no overflow.
+bool parseU64(const char *text, size_t length, uint64_t &out) {
+  if (length == 0 || length > 20 || (length > 1 && text[0] == '0')) return false;
+  out = 0;
+  for (size_t i = 0; i < length; ++i) {
+    if (text[i] < '0' || text[i] > '9') return false;
+    const uint64_t digit = text[i] - '0';
+    if (out > (UINT64_MAX - digit) / 10) return false;
+    out = out * 10 + digit;
+  }
+  return true;
+}
+
+void sha256(const uint8_t *data, size_t size, uint8_t *out) {
+  SHA256 hash;
+  hash.update(data, size);
+  hash.finalize(out, 32);
+}
+
+// Concordium account address text: Base58Check of version 1 and 32 bytes.
+void accountToBase58(const uint8_t *account, char *out) {
+  uint8_t data[37];
+  data[0] = 1;
+  memcpy(data + 1, account, 32);
+  uint8_t check[32];
+  sha256(data, 33, check);
+  sha256(check, 32, check);
+  memcpy(data + 33, check, 4);
+  const char *alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  uint8_t digits[60] = {};
+  size_t count = 0;
+  for (size_t i = 0; i < sizeof(data); ++i) {
+    uint32_t carry = data[i];
+    for (size_t j = 0; j < count; ++j) {
+      carry += static_cast<uint32_t>(digits[j]) << 8;
+      digits[j] = carry % 58;
+      carry /= 58;
+    }
+    while (carry) { digits[count++] = carry % 58; carry /= 58; }
+  }
+  size_t length = 0;
+  for (size_t i = 0; i < sizeof(data) && data[i] == 0; ++i) out[length++] = '1';
+  while (count) out[length++] = alphabet[digits[--count]];
+  out[length] = 0;
+}
+
+void putU64(uint8_t *out, uint64_t value) {
+  for (int i = 7; i >= 0; --i) { out[i] = value & 0xff; value >>= 8; }
+}
+
+// Rebuild the exact V1 sponsored-transfer header and payload, then hash with
+// the 32-byte version prefix. Matches packages/concordium/test/sponsored-ccd.
+void paymentDigest(PaymentRequest &request) {
+  uint8_t message[32 + 94 + 41] = {};
+  message[31] = 1;
+  uint8_t *header = message + 32;
+  header[0] = 0x00; header[1] = 0x01; // Sponsor present.
+  memcpy(header + 2, ENROLLED_SENDER, 32);
+  putU64(header + 34, request.nonce);
+  putU64(header + 42, PAYMENT_ENERGY);
+  header[50] = 0; header[51] = 0; header[52] = 0; header[53] = PAYMENT_PAYLOAD_SIZE;
+  putU64(header + 54, request.expiry);
+  memcpy(header + 62, request.sponsor, 32);
+  uint8_t *body = header + 94;
+  body[0] = 0x03; // Transfer.
+  memcpy(body + 1, request.recipient, 32);
+  putU64(body + 33, request.amount);
+  sha256(message, sizeof(message), request.digest);
+  hexEncode(request.digest, 32, request.digestHex);
 }
 
 bool loadOrCreateKey(const char *keyNamespace, uint8_t *secret, uint8_t *pub) {
@@ -96,12 +200,40 @@ void initializeKeys() {
   for (size_t i = 0; i < sizeof(paymentSecret); ++i) wipe[i] = 0;
   if (keyReady && paymentKeyReady && memcmp(publicKey, paymentPublicKey, 32) == 0)
     paymentKeyReady = false;
+  Preferences prefs;
+  if (prefs.begin("boop-pay-state", true)) {
+    lastSignedNonce = prefs.getULong64("nonce", 0);
+    prefs.end();
+  }
+}
+
+void drawPaymentScreen() {
+  char line[24];
+  oled.drawStr(0, 10, "BOOP PAY / TESTNET");
+  snprintf(line, sizeof(line), "%llu.%06llu CCD",
+           static_cast<unsigned long long>(payment.amount / 1000000),
+           static_cast<unsigned long long>(payment.amount % 1000000));
+  oled.drawStr(0, 22, line);
+  snprintf(line, sizeof(line), "To %.6s..%s", payment.recipientText,
+           payment.recipientText + strlen(payment.recipientText) - 4);
+  oled.drawStr(0, 34, line);
+  snprintf(line, sizeof(line), "Fee %.6s..%s", payment.sponsorText,
+           payment.sponsorText + strlen(payment.sponsorText) - 4);
+  oled.drawStr(0, 46, line);
+  if (pending) snprintf(line, sizeof(line), "Press: %.8s", payment.digestHex);
+  else snprintf(line, sizeof(line), "%s", signStatus);
+  oled.drawStr(0, 61, line);
 }
 
 void drawScreen() {
   if (!displayReady) return;
   oled.clearBuffer();
   oled.setFont(u8g2_font_6x10_tf);
+  if (requestKind == RequestKind::Payment) {
+    drawPaymentScreen();
+    oled.sendBuffer();
+    return;
+  }
   oled.drawStr(0, 10, "BOOP / SIGNING TEST");
   oled.drawStr(0, 22, "DEMO 0.05 CCD / TEST");
   oled.drawStr(0, 34, "To: data-service");
@@ -121,6 +253,38 @@ void cancelRequest(const char *reason) {
   drawScreen();
 }
 
+void approvePayment() {
+  pending = false; // Consume before signing: holds cannot sign twice.
+  if (payment.nonce <= lastSignedNonce) { cancelRequest("Nonce reused"); return; }
+  // Persist the nonce before signing so a reset cannot re-sign it.
+  Preferences prefs;
+  bool stored = prefs.begin("boop-pay-state", false) &&
+                prefs.putULong64("nonce", payment.nonce) == 8;
+  prefs.end();
+  if (!stored) { cancelRequest("Nonce store failed"); return; }
+  lastSignedNonce = payment.nonce;
+  uint8_t secret[32] = {}, derived[32] = {};
+  bool ready = false;
+  if (prefs.begin("boop-pay-test", true)) {
+    ready = prefs.getBytesLength("seed") == 32 && prefs.getBytes("seed", secret, 32) == 32;
+    prefs.end();
+  }
+  if (ready) {
+    Ed25519::derivePublicKey(derived, secret);
+    ready = memcmp(derived, paymentPublicKey, 32) == 0;
+  }
+  uint8_t signature[64];
+  if (ready) Ed25519::sign(signature, secret, paymentPublicKey, payment.digest, 32);
+  volatile uint8_t *wipe = secret;
+  for (size_t i = 0; i < sizeof(secret); ++i) wipe[i] = 0;
+  if (!ready) { cancelRequest("Payment key failed"); return; }
+  char encoded[129];
+  hexEncode(signature, sizeof(signature), encoded);
+  logPrintf("BOOP_PAYSIG %s %s\n", payment.digestHex, encoded);
+  signStatus = "Signed payment";
+  drawScreen();
+}
+
 void approveRequest() {
   if (!pending || !requestReleased || !keyReady || !displayReady) return;
   if (static_cast<uint32_t>(millis() - requestedAt) >= 60000) {
@@ -131,6 +295,10 @@ void approveRequest() {
   Wire.beginTransmission(displayAddress);
   if (Wire.endTransmission() != 0) {
     cancelRequest("Display unavailable");
+    return;
+  }
+  if (requestKind == RequestKind::Payment) {
+    approvePayment();
     return;
   }
   // Reconstruct the entire fixed demo message, never sign an opaque digest.
@@ -158,6 +326,47 @@ void handleCommand(const char *line) {
     char encoded[65];
     hexEncode(paymentPublicKey, sizeof(paymentPublicKey), encoded);
     logPrintf("BOOP_PAYMENT_KEY %s\n", encoded);
+  } else if (strncmp(line, "pay ", 4) == 0) {
+    // pay <sender> <sponsor> <recipient> <microCCD> <nonce> <expiry>
+    if (pending) { logLine("BOOP_ERROR busy"); return; }
+    if (!paymentKeyReady || !displayReady) { logLine("BOOP_ERROR unavailable"); return; }
+    const char *fields[6];
+    size_t lengths[6], count = 0;
+    for (const char *p = line + 4; *p && count < 7;) {
+      const char *end = strchr(p, ' ');
+      const size_t length = end ? static_cast<size_t>(end - p) : strlen(p);
+      if (count < 6) { fields[count] = p; lengths[count] = length; }
+      ++count;
+      if (!end) break;
+      p = end + 1;
+    }
+    PaymentRequest request = {};
+    uint8_t sender[32];
+    if (count != 6 || lengths[0] != 64 || lengths[1] != 64 || lengths[2] != 64 ||
+        !parseHex32(fields[0], sender) || !parseHex32(fields[1], request.sponsor) ||
+        !parseHex32(fields[2], request.recipient) ||
+        !parseU64(fields[3], lengths[3], request.amount) ||
+        !parseU64(fields[4], lengths[4], request.nonce) ||
+        !parseU64(fields[5], lengths[5], request.expiry)) {
+      logLine("BOOP_ERROR invalid_payment"); return;
+    }
+    if (memcmp(sender, ENROLLED_SENDER, 32) != 0) { logLine("BOOP_ERROR sender_not_enrolled"); return; }
+    if (request.amount == 0 || request.amount > MAX_PAYMENT_MICROCCD) { logLine("BOOP_ERROR amount_limit"); return; }
+    if (request.nonce <= lastSignedNonce) { logLine("BOOP_ERROR nonce_reused"); return; }
+    if (request.expiry == 0 || request.expiry > 0xffffffffULL) { logLine("BOOP_ERROR invalid_expiry"); return; }
+    if (!memcmp(request.sponsor, ENROLLED_SENDER, 32) || !memcmp(request.recipient, ENROLLED_SENDER, 32)) {
+      logLine("BOOP_ERROR self_reference"); return;
+    }
+    accountToBase58(request.recipient, request.recipientText);
+    accountToBase58(request.sponsor, request.sponsorText);
+    paymentDigest(request);
+    payment = request;
+    requestKind = RequestKind::Payment;
+    pending = true;
+    requestReleased = false;
+    requestedAt = millis();
+    drawScreen();
+    logPrintf("BOOP_PAY_PENDING %s %s %s\n", payment.digestHex, payment.recipientText, payment.sponsorText);
   } else if (strcmp(line, "cancel") == 0) {
     cancelRequest("Cancelled");
   } else if (strncmp(line, "demo ", 5) == 0) {
@@ -169,6 +378,7 @@ void handleCommand(const char *line) {
     if (pending) { logLine("BOOP_ERROR busy"); return; }
     if (!keyReady || !displayReady) { logLine("BOOP_ERROR unavailable"); return; }
     memcpy(challenge, nonce, 65);
+    requestKind = RequestKind::Demo;
     pending = true;
     requestReleased = false;
     requestedAt = millis();
@@ -180,10 +390,10 @@ void handleCommand(const char *line) {
 }
 
 // Separate bounded buffers prevent two USB interfaces combining commands.
-struct CommandBuffer { char data[80] = {}; size_t length = 0; bool overflow = false; };
+struct CommandBuffer { char data[320] = {}; size_t length = 0; bool overflow = false; };
 CommandBuffer uartCommand, usbCommand;
 void readCommands(Stream &port, CommandBuffer &buffer) {
-  unsigned budget = 80; // Keep button/expiry polling responsive under serial flooding.
+  unsigned budget = 96; // Keep button/expiry polling responsive under serial flooding.
   while (port.available() && budget--) {
     const char c = port.read();
     if (c == '\n') {
@@ -258,7 +468,7 @@ void setup() {
   armed = !rawPressed; // A button held at boot must be released before counting.
   lastChange = millis();
 
-  logPrintf("Boop demo signing; controller=%s; no payments\n", CONTROLLER);
+  logPrintf("Boop demo signing; controller=%s; testnet payments (max 1 CCD)\n", CONTROLLER);
   logPrintf("Flash=%lu bytes PSRAM_heap=%lu bytes\n",
                 static_cast<unsigned long>(ESP.getFlashChipSize()),
                 static_cast<unsigned long>(ESP.getPsramSize()));
@@ -268,7 +478,8 @@ void setup() {
 
   initializeKeys();
   logLine(keyReady ? "Test key ready (public export only)" : "Test key failed; signing disabled");
-  logLine(paymentKeyReady ? "Payment candidate ready; NOT enrolled; signing disabled" : "Payment candidate unavailable");
+  logLine(paymentKeyReady ? "Payment key ready; enrolled sender only; press to sign" : "Payment key unavailable");
+  logPrintf("Last signed payment nonce=%llu\n", static_cast<unsigned long long>(lastSignedNonce));
   diagnoseOledBus();
   Wire.begin(SDA_PIN, SCL_PIN);
   Wire.setClock(100000);

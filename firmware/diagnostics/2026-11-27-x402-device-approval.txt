@@ -1,0 +1,7 @@
+device: BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+device: BOOP_PAY_PENDING d19e8475c250ecd4ec34038d06e109526f589ef10e76ae71b6006e6dae671aac 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj
+
+>>> OLED shows 0.050000 CCD, To 4U4gvp..YNMj, Fee 4U4gvp..YNMj, code d19e8475. Check it, then press the button once.
+
+device: button_pressed count=1 (test only)
+device: BOOP_PAYSIG d19e8475c250ecd4ec34038d06e109526f589ef10e76ae71b6006e6dae671aac aa96aa940f88d3cdc6e086f7341d2450d51ad966b4179e996455c8b99b74e3ad176b309d43fae1fa14802dbd987bf194b8b91848c70d42f22f3bc509fcc0670d

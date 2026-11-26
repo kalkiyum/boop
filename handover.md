@@ -1,6 +1,6 @@
 # Boop handover
 
-Updated November 27, 2026. For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
+Updated November 27, 2026 (M1 complete). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
 
 ## Objective and current position
 
@@ -295,7 +295,7 @@ docs/DEVICE_ENROLLMENT.md) and a finalized paid x402 request with explorer link
 (needs a Concordium testnet sponsor/facilitator). The wallet checker listener on
 127.0.0.1:8787 (PID 8001) is still running from the Codex session.
 
-## November 27 — Enrollment tool and x402 plan (latest, Claude Code)
+## November 27 — Enrollment tool and x402 plan
 
 Restored OLED passed detection (trace committed); the user had not yet
 confirmed visible text when they said "go ahead" — still ask.
@@ -315,3 +315,28 @@ transfer (display recipient/amount/sponsor, fresh press, nonce/expiry checks),
 a host AccountSigner returning {0:{1:sig}}, local `@x402/concordium`
 facilitator with account B, local paid resource paying the main account, then
 one finalized paid request with explorer link to close M1.
+
+## November 27 — M1 COMPLETE: device-signed x402 payment (latest, Claude Code)
+
+Account A `39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8` has the ESP32
+key at credential 0/key 1 (tx ad987f1b…, 1-of-2 with wallet key 0). User-supplied
+raw sign keys live only in `~/boop-secrets/` (A.signkey, A.export, B.signkey;
+0600). B is the MAIN account `4U4g…YNMj` (user said disposable); used only as
+x402 fee sponsor. Never commit these files.
+
+Firmware now has `pay` (see firmware/README.md). Sender and 1 CCD cap are
+hard-coded; last signed nonce persists in NVS `boop-pay-state` (currently 2).
+`npm run x402:pay -- /dev/cu.usbmodem5D011208551` runs facilitator + 402
+resource + device-signing client end to end; the user must press within 60 s.
+`npm run testnet:tx -- HASH` reads a finalized outcome.
+
+Proof: tx 54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea,
+finalized height 51333594, 0.05 CCD A → main, sponsor fee 5.095712 CCD.
+Evidence in docs/evidence/2026-11-27-x402-*.json and firmware/diagnostics.
+
+Known limits to carry into M2+: not exclusive device custody; host holds A's
+wallet key; device has no clock (expiry enforced by chain/facilitator);
+sponsor = recipient; policy is firmware constants rather than a signed bundle.
+Next: M2 owner/device binding and signed Merkle permission bundle; get a
+dedicated sponsor account; then M3 real agent integration (agent framework
+still unspecified by user).

@@ -2,7 +2,7 @@
 
 Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan assumes one builder and prioritizes a working device-to-payment loop over presentation.
 
-## M1 Foundation and integration proof — Day 1 — In progress
+## M1 Foundation and integration proof — Day 1 — Complete (November 27)
 
 - [x] Establish Boop naming and local project structure.
 - [x] Define permission model and pure payment classification.
@@ -30,7 +30,7 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Read finalized account signing keys and thresholds. The funded account has one wallet key at credential 0/key 0 and the ESP32 candidate is absent.
 - [x] Enroll device payment key and prove finalized account key/threshold binding. Wallet 2.12.2 could not build the update, so the user-approved host tool added the ESP32 key at credential 0/key 1 (1-of-2 with wallet key 0) on throwaway account `39mPWD5…ZrgVi8`. Tx `ad987f1b…49f1` finalized successfully; independent finalized re-read at height 51333386 shows the key present. Evidence: `docs/evidence/2026-11-27-device-enrollment*.json`. Not exclusive device custody.
 - [x] Confirm testnet registry deployment. At finalized height 51332536, CIS-8004 `<12802,0>` and CIS-8 `<12801,0>` matched Concordium's published module references and returned direct CIS-0 support. See `docs/evidence/2026-11-27-testnet-registry.json`.
-- [ ] Execute a real paid request and document settlement/signing requirements.
+- [x] Execute a real paid request and document settlement/signing requirements. x402 v2 exact/CCD via the official `@x402/concordium@2.32.0` facilitator run locally (sponsor = main account): local resource returned 402, ESP32 rebuilt the V1 sponsored transfer, showed 0.05 CCD/recipient/fee payer on the OLED and signed after a user press (credential 0/key 1); facilitator verified, sponsored and settled. Tx [`54db5685…aeea`](https://ccdexplorer.io/testnet/transaction/54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea) finalized at height 51333594: sender `39mPWD5…ZrgVi8`, 50,000 microCCD to `4U4g…YNMj`, energy 635, fee 5.095712 CCD paid by sponsor. Evidence: `docs/evidence/2026-11-27-x402-*.json`, `firmware/diagnostics/2026-11-27-x402-device-approval.txt`, `firmware/diagnostics/2026-11-27-pay-negative.txt`.
 
 Exit: OLED/button work, host verifies a hardware signature, and a real testnet payment has an explorer link. A software signature alone does not satisfy this milestone.
 
@@ -110,6 +110,6 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. Implement ESP32 sponsored-transfer signing with on-screen recipient/amount/sponsor and a fresh press.
-2. Run a local `@x402/concordium` facilitator and paid resource.
+1. M1 complete. Start M2: owner/device binding and the signed Merkle permission bundle.
+2. Replace the device's hard-coded sender/cap with bundle-derived policy; add a dedicated sponsor account so the main account is not the fee payer.
 3. Execute a real paid request and retain the finalized transaction and explorer link.

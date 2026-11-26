@@ -13,6 +13,8 @@
     "hardware:demo": "tsx scripts/hardware-demo.ts",
     "testnet:check": "tsx scripts/testnet-check.ts",
     "enroll:device": "tsx scripts/enroll-device-key.ts",
+    "x402:pay": "tsx scripts/x402-paid-request.ts",
+    "testnet:tx": "tsx scripts/testnet-tx-check.ts",
     "wallet:check": "tsx scripts/wallet-check.ts"
   },
   "devDependencies": {
@@ -21,6 +23,8 @@
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@concordium/web-sdk": "12.0.3"
+    "@concordium/web-sdk": "12.0.3",
+    "@x402/concordium": "2.32.0",
+    "@x402/core": "2.32.0"
   }
 }

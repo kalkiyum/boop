@@ -352,3 +352,31 @@ Git branch and delivery status (verify with Git):
   next nonce 2, balance 19,992.143777 CCD. Closed the M1 enrollment item.
 - Next: ESP32 sponsored-transfer signing, local x402 facilitator and a paid
   request.
+
+## November 27, 2026 — Milestone 1 complete: device-signed x402 payment on testnet
+
+- Firmware: added the `pay` command. Hard-coded enrolled sender, 1 CCD cap,
+  persisted monotonic nonce, on-device V1 sponsored-transfer reconstruction
+  (energy 635), Base58Check display of recipient and fee payer, fresh-press
+  approval, seed loaded only while signing. Command buffer raised to 320.
+  Both profiles build (22,148 B RAM / 340,605 B flash); SH1106 flashed with
+  hash verification.
+- No-press hardware checks all passed: the device digest equals the SDK digest,
+  addresses decode correctly, and wrong sender, amount limits, leading zeros, reused nonce,
+  extra field, self-reference and old `payment-sign` are rejected, with no signature.
+- Installed `@x402/core` and `@x402/concordium` 2.32.0 (exact pins).
+  `npm run x402:pay` runs the official facilitator locally (sponsor key from
+  `~/boop-secrets/B.signkey`, the main account), a local 402 resource and a
+  client whose sender signature comes only from the ESP32. The host checks the
+  device digest and decoded accounts match before prompting, and verifies the
+  returned signature.
+- Live run: user pressed after matching the OLED (code `d19e8475`). Facilitator
+  verified, sponsored and settled tx
+  `54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea`; resource
+  returned 200 with the report. Independent `npm run testnet:tx` at finalized
+  height 51333594: sender A, 50,000 microCCD to the main account, energy 635,
+  sponsor paid 5.095712 CCD. Explorer:
+  https://ccdexplorer.io/testnet/transaction/54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea
+- M1 exit criteria met. Limits: 1-of-2 custody (wallet key still on account
+  A and on this host), sender/cap hard-coded in firmware, no device clock,
+  sponsor = recipient = main account. Next: M2 bundle work.

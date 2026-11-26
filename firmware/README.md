@@ -81,10 +81,11 @@ npm run hardware:demo -- /dev/cu.usbmodem5D011208551
 
 The host prints the public key and an eight-character code. Check the OLED shows the same code, DEMO 0.05 CCD and data-service, then release and press the GPIO4 button within 60 seconds. The host verifies the Ed25519 signature with Node crypto and checks a changed challenge fails. It prints a public proof record suitable for the diagnostics directory. A later run can pin the previously recorded public key as the final command argument. First contact is trust-on-first-use, not authenticated owner binding.
 
-The Python serial transport uses pyserial installed by PlatformIO. The Node host generates a fresh 32-byte challenge. Lines must use LF, printable ASCII, maximum 79 characters; separate bounded buffers are used for the two serial interfaces. Commands:
+The Python serial transport uses pyserial installed by PlatformIO. The Node host generates a fresh 32-byte challenge. Lines must use LF, printable ASCII, maximum 319 characters; separate bounded buffers are used for the two serial interfaces. Commands:
 
 - `key`: demo public key only.
-- `payment-key`: separate, unenrolled testnet payment candidate public key only; no payment signing.
+- `payment-key`: testnet payment public key (enrolled November 27 at credential 0/key 1 of `39mPWD5…ZrgVi8`).
+- `pay <sender> <sponsor> <recipient> <microCCD> <nonce> <expiry>`: account addresses as 64 lowercase hex (raw 32 bytes), decimals without leading zeros. The device rejects any sender other than the hard-coded enrolled account, amounts of 0 or above 1 CCD, a nonce not above the last signed nonce (persisted in NVS `boop-pay-state` before signing), self-references and malformed input. It rebuilds the V1 sponsored simple-transfer header and payload itself (energy 635 computed on-device), hashes it with the version-1 prefix, shows amount, Base58 recipient and fee payer and a digest code on the OLED, and emits `BOOP_PAY_PENDING <digest> <recipient> <sponsor>`. After a release and a fresh press within 60 seconds it loads the seed, signs the digest and emits `BOOP_PAYSIG <digest> <signature>`. The device has no clock, so expiry is enforced by the chain and facilitator, not the device. No-press checks: `scripts/hardware-pay-cases.ts` + `scripts/hardware-pay-check.py`.
 - `demo <64 lowercase hex characters>`: show the fixed demo; rejects malformed requests and replacement while busy.
 - `cancel`: discard pending request.
 

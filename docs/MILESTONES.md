@@ -28,7 +28,7 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Generate a separate testnet payment candidate on ESP32, export public key only, and verify reset persistence — November 27 evidence. Not enrolled; cannot sign payments.
 - [x] Verify the installed browser extension connects to Boop and selects the expected testnet account. User supplied the live connection report on November 27.
 - [x] Read finalized account signing keys and thresholds. The funded account has one wallet key at credential 0/key 0 and the ESP32 candidate is absent.
-- [ ] Enroll device payment key through a verified wallet flow and prove finalized account key/threshold binding.
+- [x] Enroll device payment key and prove finalized account key/threshold binding. Wallet 2.12.2 could not build the update, so the user-approved host tool added the ESP32 key at credential 0/key 1 (1-of-2 with wallet key 0) on throwaway account `39mPWD5…ZrgVi8`. Tx `ad987f1b…49f1` finalized successfully; independent finalized re-read at height 51333386 shows the key present. Evidence: `docs/evidence/2026-11-27-device-enrollment*.json`. Not exclusive device custody.
 - [x] Confirm testnet registry deployment. At finalized height 51332536, CIS-8004 `<12802,0>` and CIS-8 `<12801,0>` matched Concordium's published module references and returned direct CIS-0 support. See `docs/evidence/2026-11-27-testnet-registry.json`.
 - [ ] Execute a real paid request and document settlement/signing requirements.
 
@@ -110,6 +110,6 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. Get user confirmation of visible OLED output after the restore (detection passed).
-2. Enroll the device key on a separate throwaway testnet account with `npm run enroll:device` (tool ready; awaiting account export).
+1. Implement ESP32 sponsored-transfer signing with on-screen recipient/amount/sponsor and a fresh press.
+2. Run a local `@x402/concordium` facilitator and paid resource.
 3. Execute a real paid request and retain the finalized transaction and explorer link.

@@ -1,0 +1,43 @@
+{
+  "checkedAt": "2026-11-26T20:36:50.391Z",
+  "sdk": "@concordium/web-sdk@12.0.3",
+  "endpoint": "grpc.testnet.concordium.com:20000",
+  "tls": true,
+  "network": "testnet",
+  "genesis": "4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796",
+  "finalizedBlock": "f89ec103fdbfaf570af0107e8b2f2009d672044185f3f680048f2dcb0e0c3ddf",
+  "finalizedHeight": "51333386",
+  "protocolVersion": "10",
+  "accountChecked": true,
+  "transactionSubmitted": false,
+  "account": {
+    "address": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+    "balanceMicroCCD": "19992143777",
+    "nextNonce": "2"
+  },
+  "credentialCheck": {
+    "devicePublicKey": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466",
+    "deviceKeyStatus": "present",
+    "accountThreshold": 1,
+    "credentials": [
+      {
+        "credentialIndex": 0,
+        "threshold": 1,
+        "keys": [
+          {
+            "keyIndex": 0,
+            "scheme": "Ed25519",
+            "publicKey": "f287fa7f3416541287bafbafce81e7091fbfc28768d6cbf50fb8fb0dca504b16",
+            "matchesDevice": false
+          },
+          {
+            "keyIndex": 1,
+            "scheme": "Ed25519",
+            "publicKey": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466",
+            "matchesDevice": true
+          }
+        ]
+      }
+    ]
+  }
+}

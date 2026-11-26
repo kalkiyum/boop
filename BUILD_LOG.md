@@ -335,3 +335,20 @@ Git branch and delivery status (verify with Git):
 - Next: user creates and funds throwaway accounts A (device) and B (sponsor)
   via the faucet and exports their keys outside the repo; then dry-run and
   submit enrollment, followed by ESP32 sponsored-transfer signing.
+
+## November 27, 2026 — Device key enrolled on testnet
+
+- User confirmed the OLED shows text after restoring SDA/SCL.
+- User pasted raw sign keys for two accounts. Stored in `~/boop-secrets/`
+  (0700/0600, outside repo). Official wallet-proxy `keyAccounts` lookup by
+  public key: A = `39mPWD5…ZrgVi8` (new, 20,000 test CCD from faucet);
+  B = the main account `4U4g…YNMj`, not a new account. User stated B is
+  disposable; it will be used only as the x402 fee sponsor, never enrolled.
+- Reconfirmed the live device payment key over USB (`hardware-keys.py`).
+- Enrollment dry run (code `fd73723f`), then submit: tx
+  `ad987f1bb0e7d9e509b603a26156d8376c528c4bb4a33a11f0c96829171d49f1`
+  finalized with outcome success. Independent `testnet:check` at height
+  51333386: credential 0 = {0: wallet f287…, 1: device fce2…}, threshold 1,
+  next nonce 2, balance 19,992.143777 CCD. Closed the M1 enrollment item.
+- Next: ESP32 sponsored-transfer signing, local x402 facilitator and a paid
+  request.

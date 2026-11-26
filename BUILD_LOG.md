@@ -380,3 +380,7 @@ Git branch and delivery status (verify with Git):
 - M1 exit criteria met. Limits: 1-of-2 custody (wallet key still on account
   A and on this host), sender/cap hard-coded in firmware, no device clock,
   sponsor = recipient = main account. Next: M2 bundle work.
+- Automated security review of `09f86a3` flagged truncated recipient display,
+  request swap before press, and unbounded/hidden nonce in the `pay` command.
+  All judged valid (each requires a compromised host and a user press);
+  recorded with fixes in handover.md. Firmware unchanged so far.

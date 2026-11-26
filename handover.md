@@ -340,3 +340,17 @@ sponsor = recipient; policy is firmware constants rather than a signed bundle.
 Next: M2 owner/device binding and signed Merkle permission bundle; get a
 dedicated sponsor account; then M3 real agent integration (agent framework
 still unspecified by user).
+
+### Open security findings on the `pay` firmware (automated review, November 27)
+
+All three are valid and still need fixing. Each requires a compromised host plus a user press.
+1. Truncated recipient on OLED (`To 4U4gvp..YNMj`): a host could grind a
+   look-alike address. Fix: device payee allowlist (M2 bundle) and/or full
+   address paging before a press counts.
+2. Request swap: host can `cancel` + send a new `pay` milliseconds before the
+   press; release-then-press already satisfied. Fix: minimum on-screen time
+   (~2 s since last redraw) before release arms, lockout after cancel/replace.
+3. Unbounded nonce, not displayed: approving nonce near 2^64 locks signing
+   permanently; future-nonce signatures can be held (no device clock to bound
+   expiry). Fix: accept only lastSignedNonce < n <= lastSignedNonce + small
+   window, show nonce, physically confirmed reset path.

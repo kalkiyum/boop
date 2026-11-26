@@ -88,3 +88,16 @@ The page requests connection only and does not request private information.
 Successful connection is not a cryptographic ownership proof or key enrollment.
 Actual extension interaction remains user validation; automated provider tests
 are explicitly mocks. Device firmware unchanged.
+
+### Connection failure fixed
+
+Installed public Chrome extension manifests report 2.12.2. The initial checker
+CSP blocked WebAssembly used during provider startup. An isolated Chrome test
+with that installed public bundle reproduced API absence under script-src self
+and API presence with wasm-unsafe-eval added. General unsafe-eval stays blocked.
+Evidence: docs/evidence/2026-11-27-wallet-csp.json. The detector now waits up to
+five seconds for concordium#initialized; timeout suggests checking site access.
+Reload the page after the server restart. Actual connected-wallet acceptance
+is pending; this isolated probe does not exercise account access or enrollment.
+
+[Chrome documents that MAIN-world injection uses the page CSP](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts).

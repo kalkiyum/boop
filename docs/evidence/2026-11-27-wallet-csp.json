@@ -1,0 +1,11 @@
+{
+  "walletVersion": "2.12.2",
+  "apiBundleSha256": "4fd78204dd4f164702478d00e14682324b03e6d22a4d67d34450fa30b006b024",
+  "method": "Installed public inject.js loaded as external script in isolated headless Chrome profiles; no wallet storage, secrets or signed-in profile used.",
+  "oldPolicy": "default-src 'none'; script-src 'self'",
+  "oldResult": "<html><head></head><body>PROVIDER_MISSING</body></html>",
+  "fixedPolicy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'",
+  "fixedResult": "<html><head></head><body>PROVIDER_READY</body></html>",
+  "actualWalletConnectionVerified": false,
+  "transactionSubmitted": false
+}

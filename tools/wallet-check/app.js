@@ -8,6 +8,28 @@ function invalidate() {
   result.textContent = '';
   status.textContent = 'Wallet account or network changed. Run the check again.';
 }
+function detectProvider(timeout = 5000) {
+  if (window.concordium) return Promise.resolve(window.concordium);
+  return new Promise((resolve, reject) => {
+    let timer;
+    const cleanup = () => {
+      clearTimeout(timer);
+      window.removeEventListener('concordium#initialized', ready);
+    };
+    const ready = () => {
+      if (!window.concordium) return;
+      cleanup();
+      resolve(window.concordium);
+    };
+    window.addEventListener('concordium#initialized', ready);
+    timer = setTimeout(() => {
+      cleanup();
+      if (window.concordium) resolve(window.concordium);
+      else reject(new Error('Wallet API not detected. Allow Concordium Wallet access to this site in Chrome extension settings, then reload this page.'));
+    }, timeout);
+    ready();
+  });
+}
 connect.addEventListener('click', async () => {
   const current = ++generation;
   connect.disabled = true;
@@ -17,8 +39,7 @@ connect.addEventListener('click', async () => {
     const response = await fetch('/config.json');
     if (!response.ok) throw new Error('Local configuration could not be loaded.');
     const config = await response.json();
-    const provider = window.concordium;
-    if (!provider) throw new Error('Concordium extension not detected. Open this page in its browser, unlock it and reload.');
+    const provider = await detectProvider();
     if (observedProvider !== provider) {
       provider.on('accountChanged', invalidate);
       provider.on('accountDisconnected', invalidate);

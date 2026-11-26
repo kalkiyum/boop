@@ -202,3 +202,19 @@ Git branch and delivery status (verify with Git):
   return public result and installed extension version. Enrollment still pending;
   no device/account control change or funds moved. Updated milestone/handover;
   commit/push current development branch feeding PR #1.
+
+## November 27, 2026 — Fix browser API detection
+
+- User screenshot showed wallet open but checker missing its API. Inspected only
+  installed public extension manifests/code (2.12.2), no wallet storage/secrets.
+- Reproduced with actual public inject.js in isolated headless Chrome profiles:
+  original CSP gives PROVIDER_MISSING, wasm-unsafe-eval gives PROVIDER_READY.
+  Retained public bundle hash and results in docs/evidence/2026-11-27-wallet-csp.json.
+- Allowed WebAssembly compilation in script-src while retaining the prohibition
+  on general unsafe-eval; added a bounded initialization-event wait with listener
+  cleanup and actionable site-access error. No transaction code added.
+- Node22 check/test/demo pass (19 tests, including delayed injection). Live server
+  returns corrected CSP. Restarted checker on 127.0.0.1:8787; stopped scratch
+  probe server. Actual wallet connection still needs user reload and confirmation.
+- Next: user refreshes page and connects; then continue enrollment investigation.
+  Updated continuity files; commit/push fix to current branch/PR #1.

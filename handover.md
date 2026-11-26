@@ -157,3 +157,18 @@ Next: collect actual extension result/version, prepare reviewable enrollment
 only if supported, and verify device fingerprint and finalized key/threshold
 binding. No payment or enrollment yet. Continue plan-boop-build-6f2ad749, PR #1;
 push this increment and verify remote HEAD.
+
+## November 27 — Browser API CSP fix (latest)
+
+User screenshot showed extension open but window.concordium absent. Installed
+public extension manifests show 2.12.2. Original page CSP blocked the bundle's
+WebAssembly initialization; reproduced in isolated headless Chrome using public
+inject.js only, with before/after evidence in docs/evidence/2026-11-27-wallet-csp.json.
+Added wasm-unsafe-eval (not general unsafe-eval) and five-second provider/event
+wait. 19 tests/check/demo pass, live response header verified. Checker restarted
+on 127.0.0.1:8787 (exec session 20746); old server/probe server stopped. No wallet
+storage accessed, signed-in browser attachment, account change or signature.
+Next user step: reload page, Connect and check, return public result. Extension
+version no longer needs asking (2.12.2 found in both installed Chrome profiles);
+actual provider connection and enrollment remain unverified. Current branch
+plan-boop-build-6f2ad749 / PR #1; commit/push this fix and verify remote HEAD.

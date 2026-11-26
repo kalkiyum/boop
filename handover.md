@@ -55,11 +55,10 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 ## Next tasks in order
 
-1. Record the user's OLED confirmation for the November 27 challenge `bbcd715f`. The host has verified and retained the signature. If the user did not see the exact code, amount and recipient before pressing, run a fresh `npm run hardware:demo -- /dev/cu.usbmodem5D011208551` and coordinate the visual check.
-2. Complete held-at-boot/held-at-arrival and missing-display physical edge tests. Current working wiring: OLED SDA8/SCL9, GPIO4 button to GND, COM USB connection. Do not ask again for board purchase/photos.
-3. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker (see latest entry below). Identify the agent/framework to integrate.
-4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.
-5. Complete M1 gates, then signed Merkle bundles in M2. Current hardware-demo identity must never be funded or mistaken for a payment key.
+1. Record the user's confirmation that they held GPIO4 through reset and request arrival for challenge `70c3161f`. The corresponding serial sequence and signature are verified. Then check that a missing OLED blocks signing. Current wiring is OLED SDA8/SCL9 and GPIO4 button to GND, with USB connected to COM.
+2. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker. Identify the agent framework to integrate.
+3. Validate SDK, testnet node, registry and facilitator details from official sources. Prove an actual testnet payment and the exact device transaction-signing path.
+4. Complete M1 gates, then signed Merkle bundles in M2. Keep the hardware demo identity separate from payment keys.
 
 ## Security and product decisions
 
@@ -204,7 +203,7 @@ verify an enrollment path that presents the full new keys and threshold and uses
 a separate testnet account. Rehearse with synthetic keys before any account
 mutation, then verify the device candidate on the finalized chain.
 
-## November 27 — Physical signing challenge (latest)
+## November 27 — Physical signing challenge
 
 User reconnected the ESP32. The COM bridge enumerated at
 `/dev/cu.usbmodem5D011208551` (VID:PID 1A86:55D3). Started the hardware demo
@@ -213,12 +212,35 @@ challenge `bbcd715f` and returned a signature. The host verified it and rejected
 a changed challenge. Public proof is in
 `firmware/diagnostics/2026-11-27-display-challenge.json`.
 
-Asked the user to match the OLED code, demo amount and recipient before pressing.
-Visual confirmation remains pending. The serial session ended and the port is
-free. Firmware unchanged. Node 22 `npm ci`, `npm run check`, `npm test` (19 tests)
-and `npm run demo` passed. Branch `plan-boop-build-6f2ad749`, PR #1.
+The user confirmed they matched the OLED code, demo amount and recipient before
+pressing. This passes the visual acceptance check. Node 22 `npm ci`,
+`npm run check`, `npm test` (19 tests) and `npm run demo` passed. Branch
+`plan-boop-build-6f2ad749`, PR #1.
 
-Next: record the user's visual confirmation, then coordinate the held-button
-and missing-display checks. For held-at-boot, capture the press count with the
-button held through reset, then release and verify a new press counts once.
+Next: coordinate the held-button and missing-display checks. For held-at-boot,
+capture the press count with the button held through reset, then release and
+verify a new press counts once.
 Track payment-key enrollment separately in `docs/DEVICE_ENROLLMENT.md`.
+
+## November 27 — OLED confirmation and held-button serial trace (latest)
+
+User confirmed they matched the OLED code, amount and recipient before pressing
+for challenge `bbcd715f`. Closed that M1 acceptance item and updated the public
+proof. For the next challenge, asked the user to hold the external GPIO4 button.
+When the board logged a press, the host reset it over the COM bridge and sent
+challenge `70c3161f`. Two heartbeats showed zero presses with the request
+pending. After the release and fresh-press instruction, the board logged count
+1 and emitted a valid signature. Verification against a changed challenge
+failed as expected. Raw trace: `firmware/diagnostics/2026-11-27-held-button.txt`.
+
+The trace does not report the raw input state at boot. Leave the held-button
+gate open until the user confirms they held through reset and request arrival,
+released and pressed again. Serial port is free. Before the missing-OLED check,
+have the user unplug USB, disconnect the OLED SDA and SCL wires, then reconnect
+USB. Check that the startup scan finds no OLED and a demo request returns
+`unavailable`. Unplug USB before restoring SDA to GPIO8 and SCL to GPIO9, then
+confirm I2C detection again.
+
+Firmware unchanged. Node 22 type check, 19 tests and the policy demo passed.
+Active branch `plan-boop-build-6f2ad749`, PR #1. Device enrollment and paid
+request settlement remain open.

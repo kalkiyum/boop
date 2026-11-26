@@ -253,3 +253,18 @@ Git branch and delivery status (verify with Git):
   unchanged and serial port released. This challenge did not submit a payment.
 - Next: capture the user's OLED confirmation and coordinate the held-button and
   missing-display checks. Update the development branch feeding PR #1.
+
+## November 27, 2026 — OLED visual acceptance and held-button test
+
+- User confirmed matching OLED text before pressing for challenge `bbcd715f`.
+  Closed that acceptance item and updated the retained signature proof.
+- Prompted the user to hold GPIO4 and reset the board when the hold began.
+  Challenge `70c3161f` stayed pending with two zero-press heartbeats. After the
+  release instruction, the board counted one press and signed. Verified the
+  signature against the pinned public key and rejected a changed challenge.
+  Retained the raw serial trace. Await user confirmation of the hold through
+  reset and request arrival before closing the held-button gate.
+- Node 22 type check, 19 tests and the policy demo passed. Firmware unchanged.
+  Serial port released. No transaction submitted.
+- Next: capture the hold confirmation, then check that the missing OLED blocks
+  signing. Updated handover and milestone checklist for PR #1.

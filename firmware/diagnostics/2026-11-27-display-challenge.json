@@ -9,5 +9,6 @@
     "amountLine": "DEMO 0.05 CCD / TEST",
     "recipientLine": "To: data-service"
   },
+  "userConfirmedDisplayMatchBeforePress": true,
   "transactionSubmitted": false
 }

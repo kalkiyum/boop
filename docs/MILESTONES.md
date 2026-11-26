@@ -15,13 +15,14 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Capture hardware memory/COM diagnostics and OLED 0x3C acknowledgment on GPIO8/9; initialization and first-frame call complete.
 - [x] Verify visible OLED output with SH1106 profile — user confirmed screen works November 25.
 - [x] Verify button counter increments once per press, holds do not repeat, and release/repress increments again — user confirmed November 25.
-- [ ] Verify a button held at boot requires release before counting.
+- [ ] Verify a button held at boot requires release before counting. The November 27 serial trace shows zero presses after reset and one valid signature after the fresh-press prompt. Await confirmation that the button stayed held through reset and request arrival.
 - [x] Display a demo request and read a physical button — hardware diagnostics and user confirmation.
 - [x] Implement device-only test key generation/NVS storage, fixed demo signing with fresh physical approval, and host verifier.
 - [x] Verify a captured ESP32 signature on the host, reject a changed challenge, and confirm public key survives reset; public proof retained November 25.
 - [x] Confirm observed signing button events were user presses — user confirmed November 25.
-- [ ] Confirm matching OLED content before a deliberate signing press. The host verified the November 27 challenge `bbcd715f` against the pinned ESP32 key. Await the user's visual confirmation.
+- [x] Confirm matching OLED content before a deliberate signing press. For challenge `bbcd715f`, the user confirmed matching code, demo amount and recipient, and the host verified the resulting ESP32 signature.
 - [x] Pass an untouched 60-second expiry test — physical serial capture November 25; no signature, same public key after reset.
+- [ ] Verify that a missing OLED blocks demo signing.
 - [x] Pin SDK 12.0.3 and verify TLS testnet node access against the full genesis hash — live evidence November 25.
 - [x] Confirm user-supplied testnet account exists and is funded — finalized lookup November 27: 20,000 test CCD, next nonce 1. Account control/device binding is not proved by this read.
 - [x] Generate a separate testnet payment candidate on ESP32, export public key only, and verify reset persistence — November 27 evidence. Not enrolled; cannot sign payments.

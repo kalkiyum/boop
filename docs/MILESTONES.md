@@ -110,6 +110,6 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. Restore OLED SDA/SCL with USB unplugged; rerun `scripts/hardware-oled-check.py ... restored` and confirm visible output.
-2. Verify device key enrollment on a separate testnet account.
+1. Get user confirmation of visible OLED output after the restore (detection passed).
+2. Enroll the device key on a separate throwaway testnet account with `npm run enroll:device` (tool ready; awaiting account export).
 3. Execute a real paid request and retain the finalized transaction and explorer link.

@@ -10,3 +10,7 @@ coverage/
 *.pem
 *.key
 data/
+# Wallet exports contain signing keys; keep them outside the repo.
+*.export
+*wallet-export*.json
+secrets/

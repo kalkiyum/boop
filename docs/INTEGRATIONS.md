@@ -51,6 +51,16 @@ signer. Verify a successful finalized transfer including sponsor, sender,
 recipient, asset and amount, and bind each transaction to a single paid request
 before releasing content. [Capability endpoint](https://x402.org/facilitator/supported).
 
+The official `@x402/concordium@2.32.0` npm package (deps `@x402/core`,
+`@concordium/web-sdk ^12`) provides client, server and facilitator for the
+exact sponsored-CCD scheme; its facilitator verifies nine rules, adds the
+sponsor signature and waits for finalization. User approved running it locally
+with a dedicated throwaway sponsor account whose exported key stays on this
+host. Plan: facilitator (sponsor account) + local paid resource (payTo = main
+account) + client whose sender signature comes from the ESP32 key at
+credential 0/key 1 via a custom `AccountSigner`. Package inspected from an
+isolated `npm pack` only; not yet installed.
+
 ## Audit
 
 Select a supported transaction/contract recording mechanism after testing SDK access. Preserve audit content locally, record anchoring retries, and retain Merkle proofs if batches are used. No assumed explorer write API. Indexer reads are evidence of observed chain state, not a signing authority.

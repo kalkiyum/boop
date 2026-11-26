@@ -317,3 +317,21 @@ Git branch and delivery status (verify with Git):
   on reversed pins, OLED init and first frame returned, `display_initialized=1`,
   demo key unchanged. Trace `firmware/diagnostics/2026-11-27-oled-restored.txt`.
   Visible output awaits user confirmation.
+
+## November 27, 2026 — Device key enrollment tool and x402 facilitator plan
+
+- User approved exporting keys of throwaway testnet accounts only, to work
+  around wallet 2.12.2's broken key update and to run a local x402 sponsor.
+- Added `packages/concordium/src/enrollment.ts` and `npm run enroll:device`:
+  pinned device key, protected main account, export key self-check, on-chain
+  layout check, 1-of-2 plan (wallet key 0 + device key 1), dry-run review with
+  confirmation code, finalized re-read after submit. SDK 12.0.3's new builder
+  rejects UpdateCredentialKeys, so the legacy format is used.
+- Five new offline tests (25 total) pass on Node 22 with type check. Negative
+  CLI runs (main account, wrong device key, missing code) and a live dry run
+  against a nonexistent account failed closed. No account changed.
+- Inspected `@x402/concordium@2.32.0` via isolated `npm pack`: it provides the
+  facilitator/server/client for sponsored CCD. Not installed yet.
+- Next: user creates and funds throwaway accounts A (device) and B (sponsor)
+  via the faucet and exports their keys outside the repo; then dry-run and
+  submit enrollment, followed by ESP32 sponsored-transfer signing.

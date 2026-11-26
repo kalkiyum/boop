@@ -70,6 +70,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 - Persistent reservations and request IDs must handle retries, concurrency, restarts and uncertain settlement.
 - Software test keys are not hardware custody; ESP32 is not a secure element.
 - No voice, offline pools, wearable, mainnet or contract vault in initial scope.
+- November 27: user approved exporting keys of separate throwaway testnet accounts only (device account, facilitator sponsor). Main funded account keys never leave the wallet.
 
 ## Documents and source material
 
@@ -293,3 +294,24 @@ enrollment (wallet 2.12.2 UpdateCredentialKeys blocker, see
 docs/DEVICE_ENROLLMENT.md) and a finalized paid x402 request with explorer link
 (needs a Concordium testnet sponsor/facilitator). The wallet checker listener on
 127.0.0.1:8787 (PID 8001) is still running from the Codex session.
+
+## November 27 — Enrollment tool and x402 plan (latest, Claude Code)
+
+Restored OLED passed detection (trace committed); the user had not yet
+confirmed visible text when they said "go ahead" — still ask.
+User approved the throwaway-account route. Added `npm run enroll:device`
+(see docs/DEVICE_ENROLLMENT.md "Approved route"). 25 tests pass on Node 22.
+Not yet run against a real account.
+
+Waiting on the user to: create two new accounts in the browser wallet
+(A = device account, B = facilitator sponsor), use Activity → Request CCD on
+each, export each account's private key to a folder outside the repo, and
+send the paths. Then: run `.venv/bin/python scripts/hardware-keys.py` to
+reconfirm the live device key, dry-run enrollment for A, show the user the
+review, submit with its code, retain evidence in docs/evidence/.
+
+After enrollment: firmware command to reconstruct and sign the V1 sponsored
+transfer (display recipient/amount/sponsor, fresh press, nonce/expiry checks),
+a host AccountSigner returning {0:{1:sig}}, local `@x402/concordium`
+facilitator with account B, local paid resource paying the main account, then
+one finalized paid request with explorer link to close M1.

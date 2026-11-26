@@ -126,3 +126,31 @@ inside the wallet and lets the owner review the full replacement keys and
 threshold. Exercise proposed encoding with synthetic keys before involving a
 separate disposable testnet account. The funded wallet remains available for
 later testnet funding once there is a verified device account.
+
+## Approved route: throwaway account and host-side key update (November 27)
+
+The user approved exporting the key of a separate throwaway testnet account
+(never the main funded account `4U4g…YNMj`) so the host can submit the key
+update that wallet 2.12.2 cannot build. `npm run enroll:device -- EXPORT_PATH
+DEVICE_PUBLIC_KEY_HEX` (`scripts/enroll-device-key.ts`,
+`packages/concordium/src/enrollment.ts`):
+
+- Refuses non-testnet exports, the protected main account, an export whose sign
+  key does not derive its verify key, and any device key other than the pinned
+  payment candidate in `firmware/diagnostics/2026-11-27-payment-key.json`.
+- Requires the on-chain credential 0 to hold exactly the exported key, then
+  plans credential 0 = {0: wallet key, 1: device key}, threshold 1. This is
+  device binding with wallet fallback (1-of-2), not exclusive device custody;
+  rotating to device-only is a later, separate decision.
+- Dry run prints the full keys, thresholds, nonce, energy, fee estimate and
+  signing digest, and a confirmation code. `--submit CODE` signs with the
+  export, submits on the genesis-pinned node, waits for finalization and re-reads
+  the credential at the finalized block. The signing key is never printed.
+- Supplies `currentNumberOfCredentials`, the field wallet 2.12.2 drops. Uses the
+  SDK legacy transaction format because the 12.0.3 builder rejects type 13.
+
+Offline tests cover RFC 8032 key derivation, refusal cases, exact payload bytes
+and energy. A live dry run against a nonexistent account failed closed. Gate 4
+(on-device fingerprint confirmation) is not yet implemented; the device key is
+pinned to the reset-tested candidate instead. Keep exports outside the repo
+(`.gitignore` also blocks `*.export`, `*wallet-export*.json`, `secrets/`).

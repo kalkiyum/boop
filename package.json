@@ -12,6 +12,7 @@
     "demo": "tsx scripts/demo.ts",
     "hardware:demo": "tsx scripts/hardware-demo.ts",
     "testnet:check": "tsx scripts/testnet-check.ts",
+    "enroll:device": "tsx scripts/enroll-device-key.ts",
     "wallet:check": "tsx scripts/wallet-check.ts"
   },
   "devDependencies": {

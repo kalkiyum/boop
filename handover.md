@@ -55,7 +55,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 ## Next tasks in order
 
-1. Check that a missing OLED blocks signing. Current wiring is OLED SDA8/SCL9 and GPIO4 button to GND, with USB connected to COM.
+1. Missing-OLED gate passed November 27. Restore OLED SDA8/SCL9 with USB unplugged and confirm with `scripts/hardware-oled-check.py ... restored` plus visible output.
 2. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker. Identify the agent framework to integrate.
 3. Implement device-side reconstruction against the sponsored CCD vector. Verify a testnet facilitator with an explicit fee payer and prove an actual x402 payment.
 4. Complete M1 gates, then signed Merkle bundles in M2. Keep the hardware demo identity separate from payment keys.
@@ -245,7 +245,7 @@ Active branch `plan-boop-build-6f2ad749`, PR #1. M1 remains in progress. The
 missing OLED check, device key enrollment, testnet registry confirmation and
 paid request settlement remain open.
 
-## November 27 — Testnet registry and sponsored CCD vector (latest)
+## November 27 — Testnet registry and sponsored CCD vector
 
 M1's testnet registry gate passed. Concordium's hosted registry MCP
 `contract_info` lookup yielded CIS-8004 `<12802,0>` and CIS-8 `<12801,0>`.
@@ -274,3 +274,22 @@ pinned demo public key. It verifies a fresh boot, scan and heartbeat. In
 unavailable` with no pending request or signature. Capture a passing trace in
 `firmware/diagnostics/`, then have the user restore the wires with USB unplugged
 and verify address 0x3C and visible OLED output.
+
+## November 27 — Missing OLED blocks signing (latest, Claude Code)
+
+Codex hit its usage limit right after the user confirmed the jumpers were
+removed; Claude Code took over at `559f92e`. The harness is now committed as
+`scripts/hardware-oled-check.py` (run with the worktree `.venv/bin/python`,
+which has pyserial; system python3 does not). `missing` mode passed: no I2C ACK
+on any scan, `display_initialized=0`, fresh demo request rejected with
+`BOOP_ERROR unavailable`, no pending/signature, pinned demo key
+`304b4049…361b` unchanged. Trace `firmware/diagnostics/2026-11-27-oled-missing.txt`.
+M1 missing-OLED item closed.
+
+Board currently runs with OLED SDA/SCL disconnected. Next: user unplugs USB,
+restores SDA→GPIO8 and SCL→GPIO9, reconnects; run `restored` mode and get user
+confirmation of visible output. Remaining M1 gates: separate testnet device
+enrollment (wallet 2.12.2 UpdateCredentialKeys blocker, see
+docs/DEVICE_ENROLLMENT.md) and a finalized paid x402 request with explorer link
+(needs a Concordium testnet sponsor/facilitator). The wallet checker listener on
+127.0.0.1:8787 (PID 8001) is still running from the Codex session.

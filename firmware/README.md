@@ -114,6 +114,15 @@ Read public keys, reject unsupported commands and verify both survive a reset:
 .venv/bin/python scripts/hardware-keys.py /dev/cu.usbmodem5D011208551
 ```
 
+Missing/restored OLED regression (pass the pinned demo public key). `missing`
+expects no I2C ACK, `display_initialized=0` and `BOOP_ERROR unavailable` for a
+fresh demo request; `restored` expects ACK at 0x3C and an initialized display:
+
+```sh
+.venv/bin/python scripts/hardware-oled-check.py /dev/cu.usbmodem5D011208551 missing DEMO_PUBLIC_KEY_HEX
+.venv/bin/python scripts/hardware-oled-check.py /dev/cu.usbmodem5D011208551 restored DEMO_PUBLIC_KEY_HEX
+```
+
 This resets the board and cancels any pending demo. Close other serial tools first.
 The candidate is **not an account address**, is not enrolled and cannot sign
 transactions in this firmware. Do not send funds to it. Account enrollment,

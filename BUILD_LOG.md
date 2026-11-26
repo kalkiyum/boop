@@ -296,3 +296,19 @@ Git branch and delivery status (verify with Git):
   jumpers to be removed with USB unplugged. Run the check after the user
   confirms. Milestone 1 also needs separate device enrollment and a finalized
   paid request.
+
+## November 27, 2026 — Missing OLED blocks signing (Claude Code takeover)
+
+- Codex reached its usage limit after the user confirmed the OLED SDA/SCL
+  jumpers were removed. Claude Code resumed from repository state on
+  `plan-boop-build-6f2ad749` at `559f92e`; PR #1 CI (protocol, firmware) green.
+- Ran the bounded harness, now kept as `scripts/hardware-oled-check.py`, in
+  `missing` mode with the pinned demo key. Fresh POWERON boot; all four scans
+  (SDA8/SCL9 and reversed, 100 kHz and 10 kHz) returned ACK=0 NACK=112;
+  `display_initialized=0`. A fresh demo request returned `BOOP_ERROR unavailable`
+  with no pending request or signature; demo key unchanged. Trace:
+  `firmware/diagnostics/2026-11-27-oled-missing.txt`. Closed the M1 item.
+- Firmware unchanged; no transaction submitted, no account changed.
+- Next: user unplugs USB and restores SDA→GPIO8, SCL→GPIO9; run `restored` mode
+  and confirm visible OLED output. Then separate-account device enrollment and a
+  finalized paid request remain for M1.

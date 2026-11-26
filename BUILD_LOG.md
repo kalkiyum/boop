@@ -218,3 +218,25 @@ Git branch and delivery status (verify with Git):
   probe server. Actual wallet connection still needs user reload and confirmation.
 - Next: user refreshes page and connects; then continue enrollment investigation.
   Updated continuity files; commit/push fix to current branch/PR #1.
+
+## November 27, 2026 — Live wallet connection and account key check
+
+- User supplied the successful browser connection report. It shows the pinned
+  testnet genesis and expected funded account. Retained the report and checked
+  off the browser connection gate. Device enrollment and settlement stay open.
+- Extended the existing read-only testnet command to compare a supplied public
+  key against finalized account credentials. At block height 51332164, the
+  20,000 test CCD account contained one wallet key at credential 0/key 0 with
+  both thresholds set to 1. The ESP32 key was absent. Public evidence retained.
+- Confirmed release 2.12.2 pins SDK 12.0.2. An offline payload round trip with that
+  SDK preserved the new key values but dropped the credential count. Fee
+  calculation threw until the count was restored. Release source shows the
+  prompt uses that calculation and renders the keys object as `[object Object]`.
+  This blocks using that wallet prompt for device enrollment. No key change,
+  wallet signature or transaction was requested.
+- Node 22 npm ci/check/test/demo passed (19 tests). Validated live absent and
+  present comparisons using the device candidate and known wallet public key
+  respectively. Malformed key input was rejected. Firmware unchanged.
+- Next: finish the physical OLED matching check and find a reviewable
+  enrollment flow for a separate testnet account. Updated milestone and
+  handover. Commit and push to the development branch feeding PR #1.

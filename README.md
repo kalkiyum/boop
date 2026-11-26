@@ -32,7 +32,7 @@ The demo only classifies payment scenarios. It does not connect to a device, mov
 
 ## Current status
 
-Milestone 1 is in progress. OLED/button operation, a host-verified device demo signature, untouched expiry and key persistence have physical evidence. The read-only testnet check connects over TLS and validates the pinned genesis hash. Matching-display and remaining hardware edge acceptance, user account verification, settlement, registry registration, Merkle bundles, persistent reservations, coordinator and dashboard remain unfinished.
+Milestone 1 is in progress. OLED/button operation, a host-verified device demo signature, untouched expiry and key persistence have physical evidence. The read-only testnet check connects over TLS and validates the pinned genesis hash. The funded account and live browser extension connection are verified. Matching-display and remaining hardware edge acceptance, device enrollment, settlement, registry registration, Merkle bundles, persistent reservations, coordinator and dashboard remain unfinished.
 
 The policy evaluator is a pure function, not a payment authorization system. Its caller must verify the signed lease and recipient identity, atomically reserve funds, prevent replay, and obtain the required device authorization before settlement. See the architecture document before wiring it to money.
 
@@ -47,9 +47,10 @@ Expiry stops cooperating sellers from accepting stale permissions; it does not f
 ```sh
 npm run testnet:check
 npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS
+npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS DEVICE_PUBLIC_KEY_HEX
 ```
 
-The first command checks network identity and finalized block access. The optional address adds a finalized account balance/nonce lookup; use only a public address. This command never loads a private key, signs or submits a transaction. See `docs/INTEGRATIONS.md` for retained evidence and remaining integration gates.
+The first command checks network identity and finalized block access. The optional public address adds a finalized balance and nonce lookup. With a device public key, the report also shows credential key matches and signing thresholds. See `docs/INTEGRATIONS.md` for retained evidence and remaining integration gates.
 
 ### Browser wallet connection check
 

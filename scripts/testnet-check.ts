@@ -4,8 +4,14 @@ import { assertTestnet, TESTNET_HOST, TESTNET_PORT } from '../packages/concordiu
 
 // Fixed testnet endpoint and TLS. No key loading, signing or submission methods.
 async function main(): Promise<void> {
-  if (process.argv.length > 3) throw new Error('Usage: npm run testnet:check -- [public-account-address]');
-  const address = process.argv[2] ? AccountAddress.fromBase58(process.argv[2]) : undefined;
+  const [publicAddress, devicePublicKey, ...extra] = process.argv.slice(2);
+  if (extra.length || (devicePublicKey !== undefined && !publicAddress)) {
+    throw new Error('Usage: npm run testnet:check -- [public-account-address [device-public-key-hex]]');
+  }
+  if (devicePublicKey !== undefined && !/^[0-9a-f]{64}$/.test(devicePublicKey)) {
+    throw new Error('Device public key must be 64 lowercase hexadecimal characters');
+  }
+  const address = publicAddress === undefined ? undefined : AccountAddress.fromBase58(publicAddress);
   const client = new ConcordiumGRPCNodeClient(TESTNET_HOST, TESTNET_PORT, credentials.createSsl(), { timeout: 15000 });
   const status = await client.getConsensusStatus();
   const genesis = BlockHash.toHexString(status.genesisBlock);
@@ -29,6 +35,34 @@ async function main(): Promise<void> {
       balanceMicroCCD: account.accountAmount.microCcdAmount.toString(),
       nextNonce: account.accountNonce.toString(),
     };
+    if (devicePublicKey !== undefined) {
+      const credentials = Object.entries(account.accountCredentials).map(([index, credential]) => {
+        const { threshold, keys } = credential.value.contents.credentialPublicKeys;
+        return {
+          credentialIndex: Number(index),
+          threshold,
+          keys: Object.entries(keys).map(([keyIndex, key]) => ({
+            keyIndex: Number(keyIndex),
+            scheme: key?.schemeId ?? null,
+            publicKey: key?.verifyKey ?? null,
+            matchesDevice: key?.schemeId === 'Ed25519' && key.verifyKey === devicePublicKey,
+          })),
+        };
+      });
+      const keys = credentials.flatMap((credential) => credential.keys);
+      let deviceKeyStatus = 'absent';
+      if (keys.some((key) => key.matchesDevice)) {
+        deviceKeyStatus = 'present';
+      } else if (keys.length === 0 || keys.some((key) => key.scheme !== 'Ed25519')) {
+        deviceKeyStatus = 'unknown';
+      }
+      report.credentialCheck = {
+        devicePublicKey,
+        deviceKeyStatus,
+        accountThreshold: account.accountThreshold,
+        credentials,
+      };
+    }
   }
   console.log(JSON.stringify(report, null, 2));
 }

@@ -27,7 +27,7 @@ Select a supported transaction/contract recording mechanism after testing SDK ac
 ## Known inputs still needed
 
 - ESP32-S3 N16R8 and MAX98357A now confirmed; user reconfirmed the board, tactile buttons and jumpers. SH1106 OLED, GPIO8/9 wiring, GPIO4 button and COM USB port are confirmed. See `firmware/HARDWARE.md`.
-- User testnet account supplied and found funded November 27; account control/device key binding still needs proof.
+- Funded testnet account and browser extension connection verified November 27. Finalized account keys were read and the ESP32 key is absent. See `docs/DEVICE_ENROLLMENT.md` for the enrollment blocker and evidence.
 - Existing agent framework/repository for the first live integration.
 
 ## Repository

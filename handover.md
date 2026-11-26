@@ -57,7 +57,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 1. User confirmed the prior presses were intentional. Complete matching-display physical signing acceptance with `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`; retain host-verified public proof and user confirmation of matching OLED content. Do not emulate the physical button from software.
 2. Complete held-at-boot/held-at-arrival and missing-display physical edge tests. Current working wiring: OLED SDA8/SCL9, GPIO4 button to GND, COM USB connection. Do not ask again for board purchase/photos.
-3. Testnet account is now confirmed and funded (see latest verification below). Plan device payment-key enrollment separately from this browser-wallet account and the demo key. Identify the agent/framework to integrate; request public details only.
+3. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker (see latest entry below). Identify the agent/framework to integrate.
 4. Validate SDK/testnet node/registry/facilitator details from official sources; prove an actual testnet payment and the exact device transaction-signing path.
 5. Complete M1 gates, then signed Merkle bundles in M2. Current hardware-demo identity must never be funded or mistaken for a payment key.
 
@@ -158,7 +158,7 @@ only if supported, and verify device fingerprint and finalized key/threshold
 binding. No payment or enrollment yet. Continue plan-boop-build-6f2ad749, PR #1;
 push this increment and verify remote HEAD.
 
-## November 27 — Browser API CSP fix (latest)
+## November 27 — Browser API CSP fix
 
 User screenshot showed extension open but window.concordium absent. Installed
 public extension manifests show 2.12.2. Original page CSP blocked the bundle's
@@ -172,3 +172,34 @@ Next user step: reload page, Connect and check, return public result. Extension
 version no longer needs asking (2.12.2 found in both installed Chrome profiles);
 actual provider connection and enrollment remain unverified. Current branch
 plan-boop-build-6f2ad749 / PR #1; commit/push this fix and verify remote HEAD.
+
+## November 27 — Live wallet connection and finalized key check (latest)
+
+User returned a successful browser checker JSON report. Testnet genesis and
+expected address matched. Recorded the supplied report in
+`docs/evidence/2026-11-27-wallet-connection.json`. Browser connection acceptance
+passes. Ownership signature and device enrollment are still open.
+
+`npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS DEVICE_PUBLIC_KEY_HEX`
+now reports finalized account and credential thresholds and public key matches.
+The live check found one wallet key at credential 0/key 0 and the device key
+absent. Balance was 20,000 test CCD and next nonce 1 at height 51332164.
+See `docs/evidence/2026-11-27-wallet-credential-check.json`.
+
+The exact wallet release 2.12.2 locks SDK 12.0.2. Its SDK round trip drops the
+credential count needed for fee calculation. Reproduced the `TypeError` offline
+with a synthetic payload and confirmed the calculation works when the count is
+restored. The wallet's generic prompt also displays the replacement keys as
+`[object Object]`. See `docs/DEVICE_ENROLLMENT.md` for pinned source and details.
+No wallet mutation or payment was attempted.
+
+Node 22 npm ci/check/test/demo passed (19 tests). Live positive and negative
+public key comparisons and malformed key rejection passed. Firmware unchanged.
+Branch `plan-boop-build-6f2ad749`, PR #1. The previous checker listener remains
+at 127.0.0.1:8787. No further browser action required for connection acceptance.
+
+Next: with the user at the board, run the existing hardware demo and confirm the
+OLED request code before the press. In parallel with remaining M1 checks,
+verify an enrollment path that presents the full new keys and threshold and uses
+a separate testnet account. Rehearse with synthetic keys before any account
+mutation, then verify the device candidate on the finalized chain.

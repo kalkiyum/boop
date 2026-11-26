@@ -57,37 +57,43 @@ key without export, report that blocker and revisit the design explicitly.
 
 ## Browser extension investigation and connection check
 
-User confirmed browser extension November 27. Reviewed official repository main
-at commit `4b9868b188206e7171a53ce2142d154d3beba1ea` (package version 2.12.2,
-SDK dependency ^12.0.2). Installed user version is still unknown.
+The installed Chrome extension is 2.12.2 and the official release tag resolves
+to commit `4b9868b188206e7171a53ce2142d154d3beba1ea`. The release lockfile pins
+the wallet SDK to 12.0.2.
 
 - Public WalletApi lists UpdateCredentials, but does not explicitly overload
   sendTransaction for UpdateCredentialKeys. These are different transaction types.
-- Compatibility code includes UpdateCredentialKeysInput in its input union and
-  delegates serialization to the SDK handler. Payload parsing delegates to the
-  SDK too; the current UI has a generic payload display fallback. This suggests
-  a possible runtime route, not verified installed-wallet support. Do not claim
-  the extension either supports or categorically forbids external-key enrollment.
-- No credential/key-update request has been sent to the user's extension.
+- The compatibility code and payload parser delegate to SDK JSON conversion.
+  An offline test with SDK 12.0.2 preserved the replacement keys but lost
+  `currentNumberOfCredentials`. Calling `getEnergyCost` on the parsed payload
+  threw a `TypeError`. Restoring the count made the same fixture calculate
+  energy successfully. The release prompt calls this cost function directly
+  on the parsed payload when chain parameters are available.
+- The prompt's generic payload renderer calls `toString()` on the replacement
+  keys object. It renders `[object Object]`, so the owner cannot review the
+  public keys and threshold in that prompt. These findings block using this
+  route for Boop enrollment. No key-update request was sent to the extension.
 
 Pinned official source:
 [API](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet-api-helpers/src/wallet-api-types.ts),
 [compatibility](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet/src/wallet-api/compatibility.ts),
-[payload parser](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet/src/shared/utils/payload-helpers.ts).
+[payload parser](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet/src/shared/utils/payload-helpers.ts),
+[transaction prompt](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet/src/popup/popupX/pages/prompts/SendTransaction/SendTransaction.tsx),
+[payload renderer](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/packages/browser-wallet/src/popup/popupX/pages/prompts/SendTransaction/DisplayTransactionPayload.tsx),
+[dependency lockfile](https://github.com/Concordium/concordium-browser-wallet/blob/4b9868b188206e7171a53ce2142d154d3beba1ea/yarn.lock).
 
 Run `npm run wallet:check`, then open http://127.0.0.1:8787 in the browser with
 the extension. Unlock, select Testnet, connect the known funded account. The
 page checks the exact genesis and expected account, and invalidates results on
 account/network/disconnection events. If a connection event interrupts the first
-check, run it again. Copy the public JSON result back to the assistant and report
-the extension version from the browser's extension details page.
+check, run it again. The report can be copied for the build log.
 
 The server serves only static files/configuration on loopback, accepts GET only,
 checks Host, and has no wallet-report upload, signing or transaction endpoint.
 The page requests connection only and does not request private information.
-Successful connection is not a cryptographic ownership proof or key enrollment.
-Actual extension interaction remains user validation; automated provider tests
-are explicitly mocks. Device firmware unchanged.
+The user returned a successful report on November 27. It verifies the installed
+wallet connection and account selection. The evidence records ownership signature,
+device enrollment and transaction submission as false.
 
 ### Connection failure fixed
 
@@ -97,7 +103,26 @@ with that installed public bundle reproduced API absence under script-src self
 and API presence with wasm-unsafe-eval added. General unsafe-eval stays blocked.
 Evidence: docs/evidence/2026-11-27-wallet-csp.json. The detector now waits up to
 five seconds for concordium#initialized; timeout suggests checking site access.
-Reload the page after the server restart. Actual connected-wallet acceptance
-is pending; this isolated probe does not exercise account access or enrollment.
+The user subsequently connected successfully. Their report is retained at
+`docs/evidence/2026-11-27-wallet-connection.json`.
 
 [Chrome documents that MAIN-world injection uses the page CSP](https://developer.chrome.com/docs/extensions/develop/concepts/content-scripts).
+
+## Finalized credential check
+
+Run `npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS DEVICE_PUBLIC_KEY_HEX`
+to inspect the credential and key indices, public signing keys and thresholds at
+the same finalized block as the balance lookup. A matching key reports `present`.
+Review the complete account and credential thresholds before drawing any custody
+conclusion.
+
+At finalized height 51332164, the funded testnet account had one credential
+with one wallet key at index 0. The account and credential thresholds were 1.
+The ESP32 candidate was absent. See
+`docs/evidence/2026-11-27-wallet-credential-check.json`.
+
+Next, verify an account creation or update flow that keeps existing wallet keys
+inside the wallet and lets the owner review the full replacement keys and
+threshold. Exercise proposed encoding with synthetic keys before involving a
+separate disposable testnet account. The funded wallet remains available for
+later testnet funding once there is a verified device account.

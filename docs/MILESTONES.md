@@ -25,7 +25,8 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Pin SDK 12.0.3 and verify TLS testnet node access against the full genesis hash — live evidence November 25.
 - [x] Confirm user-supplied testnet account exists and is funded — finalized lookup November 27: 20,000 test CCD, next nonce 1. Account control/device binding is not proved by this read.
 - [x] Generate a separate testnet payment candidate on ESP32, export public key only, and verify reset persistence — November 27 evidence. Not enrolled; cannot sign payments.
-- [x] Identify browser-extension wallet and implement a read-only local account/network connection checker; installed-wallet acceptance pending.
+- [x] Verify the installed browser extension connects to Boop and selects the expected testnet account. User supplied the live connection report on November 27.
+- [x] Read finalized account signing keys and thresholds. The funded account has one wallet key at credential 0/key 0 and the ESP32 candidate is absent.
 - [ ] Enroll device payment key through a verified wallet flow and prove finalized account key/threshold binding.
 - [ ] Confirm testnet registry deployment.
 - [ ] Execute a real paid request and document settlement/signing requirements.

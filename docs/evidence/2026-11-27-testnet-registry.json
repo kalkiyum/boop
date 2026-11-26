@@ -1,0 +1,39 @@
+{
+  "checkedAt": "2026-11-26T20:08:29.681Z",
+  "sdk": "@concordium/web-sdk@12.0.3",
+  "endpoint": "grpc.testnet.concordium.com:20000",
+  "tls": true,
+  "network": "testnet",
+  "genesis": "4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796",
+  "finalizedBlock": "0b7f90c59d0723711180b9f31a1128b0fae95d62bf19130531c821d089debcbc",
+  "finalizedHeight": "51332536",
+  "protocolVersion": "10",
+  "accountChecked": false,
+  "transactionSubmitted": false,
+  "registry": {
+    "deploymentSource": "https://agent-registry-mcp.concordium.com/mcp",
+    "contracts": [
+      {
+        "name": "CIS-8004",
+        "index": 12802,
+        "subindex": 0,
+        "sourceModule": "0e57473715d1c2a364fa626b8783688db32b7fac9d0e2fc97043da91e1a7d3eb",
+        "supportedStandards": [
+          "CIS-0",
+          "CIS-2",
+          "CIS-8004"
+        ]
+      },
+      {
+        "name": "CIS-8",
+        "index": 12801,
+        "subindex": 0,
+        "sourceModule": "3236c12fade1b559935906df2e0e43a372234eac5d40599d6e6cb12cdd6b9afd",
+        "supportedStandards": [
+          "CIS-0",
+          "CIS-8"
+        ]
+      }
+    ]
+  }
+}

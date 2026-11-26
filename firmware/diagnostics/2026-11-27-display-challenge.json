@@ -1,0 +1,14 @@
+{
+  "type": "hardware-demo-proof",
+  "publicKey": "304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b",
+  "challenge": "bbcd715fcd5cfd4b46f4e8d6783915dec93c303de5f11998789c6162458abced",
+  "signature": "3ee058175f693bc2d8ae7dc4c40ec9137563209a24ae0fb0ec2cac319e1087e0c97f17ce89e92413ae1c55e8a4a2cdf8b432c4e9faf2edce8aeebbd11f4c7900",
+  "source": "Live COM serial exchange with a pinned device public key. The host verified the signature and rejected a changed challenge.",
+  "expectedDisplay": {
+    "approvalCode": "bbcd715f",
+    "amountLine": "DEMO 0.05 CCD / TEST",
+    "recipientLine": "To: data-service"
+  },
+  "userConfirmedDisplayMatchBeforePress": true,
+  "transactionSubmitted": false
+}

@@ -1,0 +1,115 @@
+# Boop seven day build milestones
+
+Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan assumes one builder and prioritizes a working device-to-payment loop over presentation.
+
+## M1 Foundation and integration proof — Day 1 — Complete (November 27)
+
+- [x] Establish Boop naming and local project structure.
+- [x] Define permission model and pure payment classification.
+- [x] Add deterministic signing bytes and software signature tampering tests.
+- [x] Add type checking, local demo, and CI configuration.
+- [x] Record ESP32-S3 N16R8, MAX98357A, 4 Ω 3 W speaker, INMP441 and 128×64 I2C OLED inventory.
+- [x] User reconfirmed ESP32-S3 N16R8, tactile buttons and jumper wires; proceed with this board.
+- [x] Implement OLED/button bring-up firmware with selectable display drivers.
+- [x] Upload SH1106 firmware to ESP32-S3. Esptool verified the written segments on November 25.
+- [x] Capture hardware memory/COM diagnostics and OLED 0x3C acknowledgment on GPIO8/9; initialization and first-frame call complete.
+- [x] Verify visible OLED output with SH1106 profile — user confirmed screen works November 25.
+- [x] Verify button counter increments once per press, holds do not repeat, and release/repress increments again — user confirmed November 25.
+- [x] Verify a button held at boot requires release before counting. The user confirmed holding through reset until prompted to release. The November 27 serial trace for `70c3161f` shows zero presses with the challenge pending and one valid signature after the fresh press.
+- [x] Display a demo request and read a physical button — hardware diagnostics and user confirmation.
+- [x] Implement device-only test key generation/NVS storage, fixed demo signing with fresh physical approval, and host verifier.
+- [x] Verify a captured ESP32 signature on the host, reject a changed challenge, and confirm public key survives reset; public proof retained November 25.
+- [x] Confirm observed signing button events were user presses — user confirmed November 25.
+- [x] Confirm matching OLED content before a deliberate signing press. For challenge `bbcd715f`, the user confirmed matching code, demo amount and recipient, and the host verified the resulting ESP32 signature.
+- [x] Pass an untouched 60-second expiry test — physical serial capture November 25; no signature, same public key after reset.
+- [x] Verify that a missing OLED blocks demo signing. On November 27 with SDA/SCL disconnected, all four bus scans found no ACK, `display_initialized=0`, and a fresh demo request returned `BOOP_ERROR unavailable` with no pending request or signature. Trace: `firmware/diagnostics/2026-11-27-oled-missing.txt`.
+- [x] Pin SDK 12.0.3 and verify TLS testnet node access against the full genesis hash — live evidence November 25.
+- [x] Confirm user-supplied testnet account exists and is funded — finalized lookup November 27: 20,000 test CCD, next nonce 1. Account control/device binding is not proved by this read.
+- [x] Generate a separate testnet payment candidate on ESP32, export public key only, and verify reset persistence — November 27 evidence. Not enrolled; cannot sign payments.
+- [x] Verify the installed browser extension connects to Boop and selects the expected testnet account. User supplied the live connection report on November 27.
+- [x] Read finalized account signing keys and thresholds. The funded account has one wallet key at credential 0/key 0 and the ESP32 candidate is absent.
+- [x] Enroll device payment key and prove finalized account key/threshold binding. Wallet 2.12.2 could not build the update, so the user-approved host tool added the ESP32 key at credential 0/key 1 (1-of-2 with wallet key 0) on throwaway account `39mPWD5…ZrgVi8`. Tx `ad987f1b…49f1` finalized successfully; independent finalized re-read at height 51333386 shows the key present. Evidence: `docs/evidence/2026-11-27-device-enrollment*.json`. Not exclusive device custody.
+- [x] Confirm testnet registry deployment. At finalized height 51332536, CIS-8004 `<12802,0>` and CIS-8 `<12801,0>` matched Concordium's published module references and returned direct CIS-0 support. See `docs/evidence/2026-11-27-testnet-registry.json`.
+- [x] Execute a real paid request and document settlement/signing requirements. x402 v2 exact/CCD via the official `@x402/concordium@2.32.0` facilitator run locally (sponsor = main account): local resource returned 402, ESP32 rebuilt the V1 sponsored transfer, showed 0.05 CCD/recipient/fee payer on the OLED and signed after a user press (credential 0/key 1); facilitator verified, sponsored and settled. Tx [`54db5685…aeea`](https://ccdexplorer.io/testnet/transaction/54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea) finalized at height 51333594: sender `39mPWD5…ZrgVi8`, 50,000 microCCD to `4U4g…YNMj`, energy 635, fee 5.095712 CCD paid by sponsor. Evidence: `docs/evidence/2026-11-27-x402-*.json`, `firmware/diagnostics/2026-11-27-x402-device-approval.txt`, `firmware/diagnostics/2026-11-27-pay-negative.txt`.
+
+Exit: OLED/button work, host verifies a hardware signature, and a real testnet payment has an explorer link. A software signature alone does not satisfy this milestone.
+
+## M2 Daily permission bundle — Day 2
+
+- [ ] Bind the device public key to the verified owner.
+- [ ] Build Merkle tree/proofs over canonical permission leaves, reject duplicate agents.
+- [ ] Sign versioned bundle envelope: domain, network, owner/device binding, root, issue/expiry, epoch and total budget.
+- [ ] Device validates entries against root and displays aggregate budget and changed limits before confirmation.
+- [ ] Persist active epoch and reject old bundles after renewal/restart.
+- [ ] Publish bundle commitment on testnet and verify signatures/proofs at seller.
+
+Exit: physical confirmation activates a bundle; modified proof, expired lease and superseded bundle are rejected. Never let the host supply an unchecked summary beside an opaque root.
+
+## M3 One real purchase — Day 3
+
+- [ ] Connect an existing agent to one paid data/API service.
+- [ ] Register agent identities and verify Agent Card integrity.
+- [ ] Validate permissions before sending payment.
+- [ ] Implement x402 request, settlement verification and service delivery.
+- [ ] Top up each unattended wallet to a balance cap, never blindly add a full allowance.
+- [ ] Persist funding idempotency and account for fees and pending transfers.
+
+Exit: a real agent buys a service on testnet; an expired agent is refused. No simulated transaction hashes. If this slips, cut UI polish, agent count and Wi-Fi extras first.
+
+## M4 Device controlled spending — Day 4
+
+- [ ] Device validates and signs the actual main-wallet payment bytes.
+- [ ] Implement supervised countdown, physical veto and explicit approval.
+- [ ] Persist request IDs, spending reservations and account transaction nonce handling.
+- [ ] Enforce both per-agent and fleet-wide caps on the device.
+- [ ] Recheck expiry, payee, limits and connectivity before signing.
+- [ ] Decline large payments while offline; no offline pool.
+
+Exit: supervised payment settles, veto does not, duplicate delivery cannot cause a second spend. A generic approval signature without settlement enforcement is insufficient.
+
+## M5 Fleet view and evidence — Day 5
+
+- [ ] Build minimal fleet, request details and audit views.
+- [ ] Separate submitted, confirmed, failed and unknown settlement states.
+- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable.
+- [ ] Add reconnect reconciliation and grouped routine notifications.
+- [ ] Persist decisions and anchor individual records or batch commitments on-chain.
+- [ ] Provide retained audit records and proofs if batching; show unanchored state honestly.
+
+Exit: UI matches device and settlement state; recorded decisions have verifiable chain evidence. Simulated agents must be labeled.
+
+## M6 Attack and recovery verification — Day 6
+
+- [ ] Test changed recipient, amount, asset and network.
+- [ ] Test stale lease, replayed approval and concurrent budget exhaustion.
+- [ ] Test device restart, USB/Wi-Fi disconnect and lost settlement response.
+- [ ] Ensure uncertain settlement retains its budget reservation until reconciled.
+- [ ] Demonstrate malicious agent behavior with deterministic replay for filming.
+- [ ] Document remaining trust in chain APIs, firmware and pre-funded wallets.
+
+Exit: repeatable attack demo; no duplicate settlement or budget bypass through retries/restarts.
+
+## M7 Reproducible demo and submission — Day 7
+
+- [ ] Freeze features and run a clean-install rehearsal.
+- [ ] Record a video of at most three minutes.
+- [ ] Finish hardware setup, environment configuration and demo instructions.
+- [ ] Prepare project description, explorer evidence and mainnet roadmap.
+- [ ] Confirm repository remote and publish authorized source without secrets.
+- [ ] Check submission contents and links.
+
+Exit: another builder can reproduce the demonstrated flow; submission package is ready. No claim of production key security or 500 live agents.
+
+## Scope decisions
+
+No voice approval, offline pool, wearable, mainnet, vault, full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
+
+## Carryover for November 25
+
+User requested pausing on November 24. Resume with OLED/button wiring, USB connection and physical firmware validation, then hardware signing and testnet proof. M1 remains incomplete; M2 depends on its exit gates. Remaining milestones are unchanged.
+
+## Immediate next tasks
+
+1. M1 complete. Start M2: owner/device binding and the signed Merkle permission bundle.
+2. Replace the device's hard-coded sender/cap with bundle-derived policy; add a dedicated sponsor account so the main account is not the fee payer.
+3. Execute a real paid request and retain the finalized transaction and explorer link.

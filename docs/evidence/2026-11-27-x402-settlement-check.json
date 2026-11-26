@@ -1,0 +1,29 @@
+{
+  "checkedAt": "2026-11-26T20:44:03.984Z",
+  "network": "testnet",
+  "transactionHash": "54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea",
+  "finalizedBlock": "236f6063c744a2e7c60b148176446dab7524e1be818b840822226edbfa54e161",
+  "blockHeight": "51333594",
+  "blockSlotTime": "2026-11-26T20:43:42.936Z",
+  "summary": {
+    "index": "0",
+    "energyCost": {
+      "value": "635",
+      "__type": "ccd_energy"
+    },
+    "hash": "54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea",
+    "type": "accountTransaction",
+    "cost": "0",
+    "sender": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+    "sponsor": {
+      "cost": "5095712",
+      "sponsor": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+    },
+    "transactionType": "transfer",
+    "transfer": {
+      "tag": "Transferred",
+      "amount": "50000",
+      "to": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+    }
+  }
+}

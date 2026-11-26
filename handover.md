@@ -1,0 +1,342 @@
+# Boop handover
+
+Updated November 27, 2026 (M1 complete). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first.
+
+## Objective and current position
+
+Build a testnet hardware supervisor for AI agent spending in seven days. The product is Boop, previously Leash. Checkpoint submitted; ESP32, OLED, speaker and button available. M1 is in progress. The implemented code is a local protocol foundation, not a working hardware wallet or blockchain integration.
+
+## Resumed — November 25, 2026
+
+User resumed hardware bring-up and authorized upload. SH1106 firmware uploaded successfully through `/dev/cu.usbmodem5D011208551` (USB VID:PID 1A86:55D3). Esptool detected ESP32-S3 revision v0.2 with embedded 8 MB PSRAM; all written segments passed hash verification and the board reset. This is upload evidence, not proof of runtime memory or visible display/button operation.
+
+Diagnostics print to UART0 and connected native USB. Current SH1106 firmware is uploaded through COM `/dev/cu.usbmodem5D011208551`. Runtime: flash=16777216 bytes; PSRAM heap=8386279 bytes. Earlier five button events were seen. User now confirms single-press, three-second hold without repeating, and release/repress behavior work.
+
+Detailed diagnostics now find OLED 0x3C on SDA=8/SCL=9 at 100 kHz and 10 kHz, with both idle lines high in 100 samples and no timeouts. Reversed pin mapping finds no device. The initial no-ACK condition changed; its physical cause is unknown. Once ACK appeared, U8g2 initialization hung. Releasing Wire before oled.begin fixed this: initialization and first-frame submission return, with repeated live heartbeats. See `firmware/diagnostics/2026-11-25-oled.txt`. User confirmed on November 25: “I tested screen is working now.” The SH1106 profile works with this panel; retain it. Button counter and hold/release behavior are now user-confirmed.
+
+Fixed overly strict PSRAM equality warning: Arduino reports usable heap, not physical capacity. Startup bus diagnostics probe only GPIO8/9; runtime `d` was removed in signing firmware. Both display profiles are built; only SH1106 uploaded.
+
+## Current signing increment — November 25
+
+Fixed demo-signing firmware is built for both display profiles and uploaded to SH1106 through the working COM port. A test-only Ed25519 seed is generated on-device using an enabled early-boot hardware entropy source and persisted in unencrypted NVS (`boop-demo`). No private key export path, payment, RF/audio or eFuse changes. Public key is available using `key`.
+
+Host command: `npm run hardware:demo -- /dev/cu.usbmodem5D011208551`. Check matching challenge prefix on OLED, release and press GPIO4 within 60 seconds. Optional final argument pins a recorded public key. Fixed tuple/domain is documented in firmware/README.md; this signature cannot be treated as transaction authorization. Replay persistence/owner binding are not implemented.
+
+Node 22: npm ci, check, all 15 tests and six-scenario demo pass. Both firmware profiles compile (21,324 bytes static RAM; 334,785 application bytes). Physical signature verified with Node and retained at firmware/diagnostics/2026-11-25-signing-proof.json; changed challenge rejected. Hardware reset preserved public key. Malformed, oversized, opaque-sign, busy and cancel commands behaved correctly. Both attempted unattended expiry runs were interrupted by button events/signatures (logs retained). User confirmed both presses were theirs; the interrupted checks do not indicate unexplained GPIO activity. A subsequent untouched 60-second request expired without signing; malformed/overflow/busy/cancel checks and reset key persistence passed. Evidence: firmware/diagnostics/2026-11-25-signing-expiry-pass.txt. Matching-display acceptance remains pending. Held-at-boot and missing-display physical edge tests remain pending. M1 stays incomplete until remaining physical acceptance and real testnet payment evidence exist.
+
+## Repository and starting commands
+
+Origin: `git@kalki:kalkiyum/boop.git` (GitHub `kalkiyum/boop`). Main checkout: `/Users/mac/Public/freelance/hackathon/boop`.
+
+Continue in the existing linked worktree; do not try to check out its branch in the main checkout while it is already attached here:
+
+```sh
+cd /Users/mac/.paradev/worktrees/boop/start-project-tell-understand-6f2ad749
+git status --short --branch
+git log -5 --oneline
+git remote -v
+npm ci
+npm run check
+npm test
+npm run demo
+```
+
+Active branch: `plan-boop-build-6f2ad749`, tracking `origin/plan-boop-build-6f2ad749`. Foundation commit `9b19d4e` was successfully pushed on November 24, 2026. Determine subsequent delivery state from `git status -sb`, `git log` and `git ls-remote --heads origin plan-boop-build-6f2ad749`. PR #1 is open against main: https://github.com/kalkiyum/boop/pull/1. Main did not exist; created it at the original empty initial commit d1c6cc2 so the PR reviews all Boop work. No merge requested or performed; GitHub default branch remains the development branch.
+
+## Implemented and checked
+
+- `packages/protocol/src/policy.ts`: draft permission and request types, amount validation, auto/supervised/explicit/blocked classification.
+- `packages/protocol/src/signing.ts`: deterministic permission bytes/digest, not Concordium transaction signing.
+- `packages/protocol/test/policy.test.ts`: 12 passing tests including software Ed25519 tamper rejection.
+- `scripts/demo.ts`: six policy scenarios; no network or hardware effects.
+- Current Node checks pass with 16 tests. Both firmware profiles previously compiled successfully (21,324 bytes static RAM, 334,785 application bytes each), with no firmware changes in this increment. GitHub Actions on the pre-integration commits passed; inspect PR checks for the latest push. Initial USB enumeration found only Bluetooth ports; November 25 upload succeeded as described above. User confirmed visible screen operation; basic button acceptance passes; held-at-boot and absent-OLED edge checks remain pending.
+
+OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106 and SSD1306 PlatformIO profiles. SH1106 has been flashed; runtime diagnostics and user-confirmed visible screen operation pass. Single-press and hold/release acceptance passes; held-at-boot check remains pending. No coordinator, dashboard, Merkle tree, durable reservation engine, x402 adapter or testnet transaction exists yet. Device demo-signing implementation is described above; acceptance must be based on retained evidence. Do not report these as completed.
+
+## Next tasks in order
+
+1. Missing-OLED gate passed November 27. Restore OLED SDA8/SCL9 with USB unplugged and confirm with `scripts/hardware-oled-check.py ... restored` plus visible output.
+2. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker. Identify the agent framework to integrate.
+3. Implement device-side reconstruction against the sponsored CCD vector. Verify a testnet facilitator with an explicit fee payer and prove an actual x402 payment.
+4. Complete M1 gates, then signed Merkle bundles in M2. Keep the hardware demo identity separate from payment keys.
+
+## Security and product decisions
+
+- Agent wallet exposure is bounded by funding; lease expiry cannot freeze already-held funds.
+- Device governs the main wallet. Host/relay cannot authorize payments merely by reporting approval.
+- Policy context inputs are trusted enforcement state, never values supplied by an agent.
+- Daily cap is hard; explicit approval cannot override it or allow an out-of-scope payee.
+- Allowance renewal tops up to a cap, includes fees/pending amounts and prevents duplicate funding.
+- Persistent reservations and request IDs must handle retries, concurrency, restarts and uncertain settlement.
+- Software test keys are not hardware custody; ESP32 is not a secure element.
+- No voice, offline pools, wearable, mainnet or contract vault in initial scope.
+- November 27: user approved exporting keys of separate throwaway testnet accounts only (device account, facilitator sponsor). Main funded account keys never leave the wallet.
+
+## Documents and source material
+
+- `docs/MILESTONES.md`: seven-day acceptance checklist.
+- `docs/ARCHITECTURE.md`: trusted boundaries and protocol design.
+- `docs/INTEGRATIONS.md`: official Concordium references and unresolved checks.
+- `firmware/README.md`: bring-up requirements.
+- `BUILD_LOG.md`: historical session log; append new entries.
+- Original PRD, local host only: `/Users/mac/.paradev/host/7860a7c0-5c4f-4a4b-b307-9eadad8e1332/attachments/22bb3dcc-6cf7-42a5-904b-33f3fc1d8e93/22bb3dcc-6cf7-42a5-904b-33f3fc1d8e93.docx`. Repository documents capture the agreed MVP; the attachment is not required to run the foundation.
+
+## Daily delivery and assistant switching
+
+User explicitly authorized commits/pushes and requested daily delivery. Follow `AGENTS.md`: update milestones/log/handover, review files for secrets, run checks, commit and push the development branch, then verify remote HEAD. Never force-push. This is a session workflow, not an unattended scheduler.
+
+To start Claude Code, open this worktree and say: “Read CLAUDE.md and handover.md, inspect the current Git state, and continue Boop from the first unfinished M1 task. Keep the build log and handover current and push completed work.”
+
+## Read-only testnet increment and context continuity
+
+`npm run testnet:check` now connects to the official testnet endpoint with TLS, checks the full pinned genesis hash and reports finalized block data. SDK 12.0.3 is pinned. Optional public account argument reads balance/nonce at that finalized block. Live node evidence: docs/evidence/2026-11-25-testnet-node.json. User supplied a public account on November 27; verification is recorded below. No payment or registry proof. Agent framework/start-fresh preference remains unspecified.
+
+Checks: Node 22 npm ci/check/test/demo pass (16 tests). npm audit has two moderate findings via SDK uuid dependency; details in docs/INTEGRATIONS.md. Next: complete remaining hardware acceptance and design device payment-key enrollment/transaction encoding without reusing the demo key or exporting browser-wallet private keys.
+
+User requested automatic context compaction. Local ~/.codex/config.toml already sets model_auto_compact_token_limit=300000; no setting changed. Active-session loaded configuration is not exposed by available tools. Keep this handover and BUILD_LOG updated across compaction; compaction does not remove usage/rate limits.
+
+## November 27 — User testnet account verified
+
+Public address: `4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj`. Existing read-only CLI verified the pinned testnet genesis, fetched account at finalized height 51331422 and reported 20000000000 microCCD (20,000 test CCD), next nonce 1. Evidence: `docs/evidence/2026-11-27-testnet-account.json`. Evidence timestamp is UTC (November 26); session date is India time (November 27).
+
+No transaction, account-key update, signature of ownership, or device enrollment was performed. This public account is not automatically controlled by the ESP32. Next implementation needs a separate device payment-key enrollment path and exact transaction validation; never fund/reuse the existing hardware-demo key. M1 still lacks actual paid-request/settlement and registry evidence. No firmware/source changes this session; live account query and documentation diff checked. Continue on `plan-boop-build-6f2ad749`, PR #1.
+
+## November 27 — Reconnected board; separate payment candidate flashed
+
+User reconnected OLED GPIO8/9 and GPIO4 button and authorized proceeding.
+SH1106 firmware updated/uploaded with hash verification on the same COM port.
+`payment-key` exports a separate public candidate from `boop-pay-test` NVS;
+no payment-signing command. Original demo key unchanged. Temporary candidate seed
+wiped from RAM after derivation; unencrypted NVS/testnet restriction unchanged.
+
+Physical check `scripts/hardware-keys.py` passed: distinct keys, reset observed,
+both identities persisted, OLED 0x3C ACK, unsupported payment-sign/export commands
+rejected. Public evidence: firmware/diagnostics/2026-11-27-payment-key.json.
+Node22 npm ci/check/test/demo passed (16 tests); both firmware profiles compiled
+(21,356 static RAM / 335,189 application bytes). Prior SDK audit findings remain.
+No pending request or open serial monitor. Visible screen content after this
+flash has not been reconfirmed by the user; ACK is not visual proof.
+
+Important correction to prior conversational plan: a random device key alone
+cannot create a Concordium account. Credential deployment or an owner-approved
+key update is required. Read docs/DEVICE_ENROLLMENT.md. Asked user which wallet
+application holds their funded testnet account; answer pending. SDK includes
+UpdateCredentialKeys, but wallet-interface support remains unverified. No account
+changes, funding or payment. Do not request private-key/identity exports.
+
+Next: determine wallet flow; implement on-device enrollment fingerprint/context
+confirmation and finalized key/threshold verification before funding. Then exact
+transaction parsing/signing and durable replay/budget state. Remaining physical
+matching-display/held-button/missing-OLED checks still pending. Active branch
+plan-boop-build-6f2ad749, PR #1; commit/push this increment and verify remote HEAD.
+
+## November 27 — Browser extension confirmed; read-only connection page
+
+User confirmed browser extension. Added `npm run wallet:check`, serving only on
+127.0.0.1:8787. Node process was left running for user connection (exec session
+92027; inspect listener before starting another). Static page checks pinned
+testnet genesis and the previously verified account, clears stale results on
+wallet events. No signing, account mutation or report upload endpoint. User must
+open page in extension browser, connect and return public result + installed
+extension version. Actual wallet interaction is not yet tested.
+
+Official repository inspected at 4b9868b188206e7171a53ce2142d154d3beba1ea:
+UpdateCredentialKeys lacks an explicit public API overload, but generic runtime
+SDK serialization/parsing suggests a potential route. Neither support nor lack
+of support is established for the user's installed version. Details and pinned
+sources in docs/DEVICE_ENROLLMENT.md. Do not replace it with UpdateCredentials or
+force a key-changing transaction as a capability probe.
+
+Validation: Node22 check/test/demo pass (18 tests, including mocked wallet
+wrong-network/account rejection and change-event invalidation); JS syntax check
+and live HTTP routes/CSP/POST/foreign Host rejection pass. Initial fetch-based
+Host test failed because fetch did not send the overridden Host; raw node:http
+confirmed server rejection. Firmware unchanged, no new flash/build needed.
+
+Next: collect actual extension result/version, prepare reviewable enrollment
+only if supported, and verify device fingerprint and finalized key/threshold
+binding. No payment or enrollment yet. Continue plan-boop-build-6f2ad749, PR #1;
+push this increment and verify remote HEAD.
+
+## November 27 — Browser API CSP fix
+
+User screenshot showed extension open but window.concordium absent. Installed
+public extension manifests show 2.12.2. Original page CSP blocked the bundle's
+WebAssembly initialization; reproduced in isolated headless Chrome using public
+inject.js only, with before/after evidence in docs/evidence/2026-11-27-wallet-csp.json.
+Added wasm-unsafe-eval (not general unsafe-eval) and five-second provider/event
+wait. 19 tests/check/demo pass, live response header verified. Checker restarted
+on 127.0.0.1:8787 (exec session 20746); old server/probe server stopped. No wallet
+storage accessed, signed-in browser attachment, account change or signature.
+Next user step: reload page, Connect and check, return public result. Extension
+version no longer needs asking (2.12.2 found in both installed Chrome profiles);
+actual provider connection and enrollment remain unverified. Current branch
+plan-boop-build-6f2ad749 / PR #1; commit/push this fix and verify remote HEAD.
+
+## November 27 — Live wallet connection and finalized key check
+
+User returned a successful browser checker JSON report. Testnet genesis and
+expected address matched. Recorded the supplied report in
+`docs/evidence/2026-11-27-wallet-connection.json`. Browser connection acceptance
+passes. Ownership signature and device enrollment are still open.
+
+`npm run testnet:check -- PUBLIC_TESTNET_ACCOUNT_ADDRESS DEVICE_PUBLIC_KEY_HEX`
+now reports finalized account and credential thresholds and public key matches.
+The live check found one wallet key at credential 0/key 0 and the device key
+absent. Balance was 20,000 test CCD and next nonce 1 at height 51332164.
+See `docs/evidence/2026-11-27-wallet-credential-check.json`.
+
+The exact wallet release 2.12.2 locks SDK 12.0.2. Its SDK round trip drops the
+credential count needed for fee calculation. Reproduced the `TypeError` offline
+with a synthetic payload and confirmed the calculation works when the count is
+restored. The wallet's generic prompt also displays the replacement keys as
+`[object Object]`. See `docs/DEVICE_ENROLLMENT.md` for pinned source and details.
+No wallet mutation or payment was attempted.
+
+Node 22 npm ci/check/test/demo passed (19 tests). Live positive and negative
+public key comparisons and malformed key rejection passed. Firmware unchanged.
+Branch `plan-boop-build-6f2ad749`, PR #1. The previous checker listener remains
+at 127.0.0.1:8787. No further browser action required for connection acceptance.
+
+Next: with the user at the board, run the existing hardware demo and confirm the
+OLED request code before the press. In parallel with remaining M1 checks,
+verify an enrollment path that presents the full new keys and threshold and uses
+a separate testnet account. Rehearse with synthetic keys before any account
+mutation, then verify the device candidate on the finalized chain.
+
+## November 27 — Physical signing challenge
+
+User reconnected the ESP32. The COM bridge enumerated at
+`/dev/cu.usbmodem5D011208551` (VID:PID 1A86:55D3). Started the hardware demo
+with its previously recorded public key pinned. The board accepted fresh
+challenge `bbcd715f` and returned a signature. The host verified it and rejected
+a changed challenge. Public proof is in
+`firmware/diagnostics/2026-11-27-display-challenge.json`.
+
+The user confirmed they matched the OLED code, demo amount and recipient before
+pressing. This passes the visual acceptance check. Node 22 `npm ci`,
+`npm run check`, `npm test` (19 tests) and `npm run demo` passed. Branch
+`plan-boop-build-6f2ad749`, PR #1.
+
+Next: coordinate the held-button and missing-display checks. For held-at-boot,
+capture the press count with the button held through reset, then release and
+verify a new press counts once.
+Track payment-key enrollment separately in `docs/DEVICE_ENROLLMENT.md`.
+
+## November 27 — OLED confirmation and held-button acceptance
+
+User confirmed they matched the OLED code, amount and recipient before pressing
+for challenge `bbcd715f`. Closed that M1 acceptance item and updated the public
+proof. For the next challenge, asked the user to hold the external GPIO4 button.
+When the board logged a press, the host reset it over the COM bridge and sent
+challenge `70c3161f`. Two heartbeats showed zero presses with the request
+pending. After the release and fresh-press instruction, the board logged count
+1 and emitted a valid signature. Verification against a changed challenge
+failed as expected. Raw trace: `firmware/diagnostics/2026-11-27-held-button.txt`.
+
+The user confirmed holding through reset until the release prompt, then
+releasing and pressing once again. This closes the held-button gate. Serial
+port is free. Before the missing-OLED check, have the user unplug USB,
+disconnect the OLED SDA and SCL wires, then reconnect USB. Check that the
+startup scan finds no OLED and a demo request returns `unavailable`. Unplug USB
+before restoring SDA to GPIO8 and SCL to GPIO9, then confirm I2C detection again.
+
+Firmware unchanged. Node 22 type check, 19 tests and the policy demo passed.
+Active branch `plan-boop-build-6f2ad749`, PR #1. M1 remains in progress. The
+missing OLED check, device key enrollment, testnet registry confirmation and
+paid request settlement remain open.
+
+## November 27 — Testnet registry and sponsored CCD vector
+
+M1's testnet registry gate passed. Concordium's hosted registry MCP
+`contract_info` lookup yielded CIS-8004 `<12802,0>` and CIS-8 `<12801,0>`.
+`npm run testnet:check -- --registry` verified both module references and
+direct CIS-0 support against the pinned TLS testnet node at finalized height
+51332536. Evidence in `docs/evidence/2026-11-27-testnet-registry.json`.
+
+The x402 v2 exact spec uses a V1 CCD transfer with a named fee sponsor.
+Added an offline SDK cross-check for its unsigned header, payload and signing
+digest in `packages/concordium/test/sponsored-ccd.test.ts`. The default x402
+facilitator did not advertise Concordium in a live capability check. Find a
+testnet sponsor or configure the reference implementation with a dedicated
+sponsor signer. Sources and trust boundaries are in `docs/INTEGRATIONS.md`.
+
+Node 22 npm ci, type check, 20 tests, policy demo, registry live query and
+invalid registry argument rejection passed. Firmware unchanged. No device
+payment signing, account enrollment, agent registration or settlement.
+
+Branch `plan-boop-build-6f2ad749`, PR #1. Remaining M1 gates are missing OLED,
+separate testnet device enrollment and a finalized paid request. User has been
+asked to power off USB, remove OLED SDA GPIO8 and SCL GPIO9, and reconnect USB.
+Wait for confirmation before reset or serial commands. The local test harness
+`/tmp/boop-oled-check-2026-11-27.py` accepts port, `missing` or `restored`, and the
+pinned demo public key. It verifies a fresh boot, scan and heartbeat. In
+`missing` mode it also sends a fresh demo request and expects `BOOP_ERROR
+unavailable` with no pending request or signature. Capture a passing trace in
+`firmware/diagnostics/`, then have the user restore the wires with USB unplugged
+and verify address 0x3C and visible OLED output.
+
+## November 27 — Missing OLED blocks signing (latest, Claude Code)
+
+Codex hit its usage limit right after the user confirmed the jumpers were
+removed; Claude Code took over at `559f92e`. The harness is now committed as
+`scripts/hardware-oled-check.py` (run with the worktree `.venv/bin/python`,
+which has pyserial; system python3 does not). `missing` mode passed: no I2C ACK
+on any scan, `display_initialized=0`, fresh demo request rejected with
+`BOOP_ERROR unavailable`, no pending/signature, pinned demo key
+`304b4049…361b` unchanged. Trace `firmware/diagnostics/2026-11-27-oled-missing.txt`.
+M1 missing-OLED item closed.
+
+Wiring restored; `restored` mode passed (ACK 0x3C, display_initialized=1, same
+demo key; trace firmware/diagnostics/2026-11-27-oled-restored.txt). User visual
+confirmation of OLED text after restore was requested. Remaining M1 gates: separate testnet device
+enrollment (wallet 2.12.2 UpdateCredentialKeys blocker, see
+docs/DEVICE_ENROLLMENT.md) and a finalized paid x402 request with explorer link
+(needs a Concordium testnet sponsor/facilitator). The wallet checker listener on
+127.0.0.1:8787 (PID 8001) is still running from the Codex session.
+
+## November 27 — Enrollment tool and x402 plan
+
+Restored OLED passed detection (trace committed); the user had not yet
+confirmed visible text when they said "go ahead" — still ask.
+User approved the throwaway-account route. Added `npm run enroll:device`
+(see docs/DEVICE_ENROLLMENT.md "Approved route"). 25 tests pass on Node 22.
+Not yet run against a real account.
+
+Waiting on the user to: create two new accounts in the browser wallet
+(A = device account, B = facilitator sponsor), use Activity → Request CCD on
+each, export each account's private key to a folder outside the repo, and
+send the paths. Then: run `.venv/bin/python scripts/hardware-keys.py` to
+reconfirm the live device key, dry-run enrollment for A, show the user the
+review, submit with its code, retain evidence in docs/evidence/.
+
+After enrollment: firmware command to reconstruct and sign the V1 sponsored
+transfer (display recipient/amount/sponsor, fresh press, nonce/expiry checks),
+a host AccountSigner returning {0:{1:sig}}, local `@x402/concordium`
+facilitator with account B, local paid resource paying the main account, then
+one finalized paid request with explorer link to close M1.
+
+## November 27 — M1 COMPLETE: device-signed x402 payment (latest, Claude Code)
+
+Account A `39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8` has the ESP32
+key at credential 0/key 1 (tx ad987f1b…, 1-of-2 with wallet key 0). User-supplied
+raw sign keys live only in `~/boop-secrets/` (A.signkey, A.export, B.signkey;
+0600). B is the MAIN account `4U4g…YNMj` (user said disposable); used only as
+x402 fee sponsor. Never commit these files.
+
+Firmware now has `pay` (see firmware/README.md). Sender and 1 CCD cap are
+hard-coded; last signed nonce persists in NVS `boop-pay-state` (currently 2).
+`npm run x402:pay -- /dev/cu.usbmodem5D011208551` runs facilitator + 402
+resource + device-signing client end to end; the user must press within 60 s.
+`npm run testnet:tx -- HASH` reads a finalized outcome.
+
+Proof: tx 54db5685be0db5c866bc2df665b52b071d7de3b52696094d8c3a021202b0aeea,
+finalized height 51333594, 0.05 CCD A → main, sponsor fee 5.095712 CCD.
+Evidence in docs/evidence/2026-11-27-x402-*.json and firmware/diagnostics.
+
+Known limits to carry into M2+: not exclusive device custody; host holds A's
+wallet key; device has no clock (expiry enforced by chain/facilitator);
+sponsor = recipient; policy is firmware constants rather than a signed bundle.
+Next: M2 owner/device binding and signed Merkle permission bundle; get a
+dedicated sponsor account; then M3 real agent integration (agent framework
+still unspecified by user).

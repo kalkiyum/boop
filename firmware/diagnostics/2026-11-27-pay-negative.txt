@@ -1,0 +1,12 @@
+# 2026-11-26T20:43:14Z no-press payment checks after flashing pay firmware
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_PAY_PENDING 599869f9e7b3c9a132924c53b937f5a47fd72054b60e69c0866e96bcceca5e04 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj
+PASS cancel... -> BOOP_STATUS Cancelled
+PASS pay c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecc... -> BOOP_ERROR sender_not_enrolled
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR amount_limit
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR amount_limit
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR invalid_payment
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_reused
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR invalid_payment
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR self_reference
+PASS payment-sign deadbeef... -> BOOP_ERROR unknown_command
+ALL PASS

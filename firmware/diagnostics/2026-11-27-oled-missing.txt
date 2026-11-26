@@ -1,0 +1,29 @@
+2026-11-26T20:16:41.071300+00:00 missing /dev/cu.usbmodem5D011208551
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce3808,len:0x4bc
+load:0x403c9700,len:0xbd8
+load:0x403cc700,len:0x2a0c
+entry 0x403c98d0
+Boop demo signing; controller=SH1106; no payments
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment candidate ready; NOT enrolled; signing disabled
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_KEY 304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b
+> demo ada034721324102ffbc1528904e88e54f356102df75866900ed4f7968b7c5b4f
+BOOP_ERROR unavailable
+boop_alive controller=SH1106 display_initialized=0 presses=0
+PASS: OLED missing; pinned demo identity verified

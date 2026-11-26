@@ -1,0 +1,16 @@
+node_modules/
+.venv/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+.DS_Store
+.pio/
+*.pem
+*.key
+data/
+# Wallet exports contain signing keys; keep them outside the repo.
+*.export
+*wallet-export*.json
+secrets/

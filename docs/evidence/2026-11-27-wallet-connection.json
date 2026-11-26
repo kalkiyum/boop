@@ -1,0 +1,12 @@
+{
+  "checkedAt": "2026-11-26T19:52:33.332Z",
+  "network": "testnet",
+  "genesis": "4221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796",
+  "address": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+  "expectedAccountMatched": true,
+  "connectionChecked": true,
+  "ownershipSignatureVerified": false,
+  "deviceEnrolled": false,
+  "keyUpdateSupport": "unverified",
+  "transactionSubmitted": false
+}

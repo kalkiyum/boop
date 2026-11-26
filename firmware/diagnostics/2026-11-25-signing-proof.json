@@ -1,0 +1,7 @@
+{
+  "type": "hardware-demo-proof",
+  "publicKey": "304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b",
+  "challenge": "0101010101010101010101010101010101010101010101010101010101010101",
+  "signature": "2864d75e81396f4ae32b06aaf5c9f90819e7780fa1bf62d982562920e42831c12169b719d690d8e51d9521f8c024eec7b222b408e4eb3887f7500b05aabccb00",
+  "source": "Physical UART capture; host verified signature and rejected changed challenge. User confirmed pressing the buttons on November 25. Matching OLED content was not explicitly confirmed."
+}

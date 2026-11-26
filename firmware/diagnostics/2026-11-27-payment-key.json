@@ -1,0 +1,13 @@
+{
+  "checkedAt": "2026-11-26T19:41:53.925443+00:00",
+  "port": "/dev/cu.usbmodem5D011208551",
+  "demoPublicKey": "304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b",
+  "paymentCandidatePublicKey": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466",
+  "distinctKeys": true,
+  "bothKeysPersistAfterReset": true,
+  "oledAddressAcknowledged": "0x3C",
+  "unsupportedCommandsRejected": true,
+  "paymentSigningImplemented": false,
+  "accountEnrolled": false,
+  "transactionSubmitted": false
+}

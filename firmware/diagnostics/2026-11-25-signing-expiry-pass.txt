@@ -1,0 +1,29 @@
+BOOP_STATUS Cancelled
+BOOP_KEY 304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b
+BOOP_ERROR invalid_challenge
+BOOP_ERROR invalid_challenge
+BOOP_ERROR line_too_long
+BOOP_ERROR line_too_long
+BOOP_ERROR unknown_command
+BOOP_PENDING 0101010101010101010101010101010101010101010101010101010101010101
+BOOP_ERROR busy
+BOOP_STATUS Cancelled
+BOOP_PENDING 0101010101010101010101010101010101010101010101010101010101010101
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+boop_alive controller=SH1106 display_initialized=1 presses=3
+BOOP_STATUS Expired
+BOOP_KEY 304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b
+ng first frame
+Display initialized; visually confirm text. Address does not identify controller.
+BOOP_KEY 304b4049f2421ad378b140e1ae1e2e504592bf62556cb0979aa9237aa083361b
+PASS: malformed input, overflow, opaque sign rejection, busy, cancel, timeout without signature, key persistence

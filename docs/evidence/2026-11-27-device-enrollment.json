@@ -1,0 +1,39 @@
+{
+  "network": "testnet",
+  "finalizedHeight": "51333378",
+  "account": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+  "credentialIndex": 0,
+  "credId": "a1fcb885b762601512b88639ddbee95932a6825dc7914a1de4c1c9a23b09bd18b4bc23c428ed3ca8cba67f211b0177a0",
+  "currentKeys": {
+    "0": "f287fa7f3416541287bafbafce81e7091fbfc28768d6cbf50fb8fb0dca504b16"
+  },
+  "currentThreshold": 1,
+  "newKeys": {
+    "0": "f287fa7f3416541287bafbafce81e7091fbfc28768d6cbf50fb8fb0dca504b16",
+    "1": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466"
+  },
+  "newThreshold": 1,
+  "accountThreshold": 1,
+  "deviceKeyIndex": 1,
+  "numberOfCredentials": 1,
+  "confirmationCode": "fd73723f",
+  "custodyNote": "1-of-2: wallet key 0 OR device key 1 can sign. Device binding only, not exclusive device custody.",
+  "nonce": "1",
+  "energy": "979",
+  "estimatedFeeMicroCCD": "7856223",
+  "balanceMicroCCD": "20000000000",
+  "signDigest": "5d5f2a784b5e1a5c4302d32fa0e62143b66d6ed3011717089eeeb047fcbfd693",
+  "dryRun": false,
+  "transactionSubmitted": true,
+  "transactionHash": "ad987f1bb0e7d9e509b603a26156d8376c528c4bb4a33a11f0c96829171d49f1",
+  "explorer": "https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=ad987f1bb0e7d9e509b603a26156d8376c528c4bb4a33a11f0c96829171d49f1",
+  "finalizedBlock": "5cf721a0ce4303ca29cedf6946e917819cf16b91b501f7462918504c98140f70",
+  "outcome": "success",
+  "finalCredentialKeys": {
+    "0": "f287fa7f3416541287bafbafce81e7091fbfc28768d6cbf50fb8fb0dca504b16",
+    "1": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466"
+  },
+  "finalCredentialThreshold": 1,
+  "finalAccountThreshold": 1,
+  "deviceKeyStatus": "present"
+}

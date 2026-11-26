@@ -268,3 +268,13 @@ Git branch and delivery status (verify with Git):
   Serial port released. No transaction submitted.
 - Next: capture the hold confirmation, then check that the missing OLED blocks
   signing. Updated handover and milestone checklist for PR #1.
+
+## November 27, 2026 — Held-button acceptance confirmed
+
+- User confirmed holding GPIO4 through reboot until the release prompt, then
+  releasing and pressing once again. The earlier `70c3161f` serial trace and
+  verified signature support closing the held-button item.
+- Reviewed the checklist and kept M1 in progress. Remaining checks are missing
+  OLED, device key enrollment, testnet registry and finalized paid request.
+- Documentation only. Reviewed the diff and the retained serial trace. Next
+  test is a demo request with the OLED disconnected, then restore the wiring.

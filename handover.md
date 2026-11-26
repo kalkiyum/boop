@@ -55,7 +55,7 @@ OLED/button bring-up firmware now exists in `firmware/src/main.cpp`, with SH1106
 
 ## Next tasks in order
 
-1. Record the user's confirmation that they held GPIO4 through reset and request arrival for challenge `70c3161f`. The corresponding serial sequence and signature are verified. Then check that a missing OLED blocks signing. Current wiring is OLED SDA8/SCL9 and GPIO4 button to GND, with USB connected to COM.
+1. Check that a missing OLED blocks signing. Current wiring is OLED SDA8/SCL9 and GPIO4 button to GND, with USB connected to COM.
 2. The funded testnet wallet connects to Boop. Find a reviewable enrollment flow for a separate device account. The extension 2.12.2 credential-key update path has a fee calculation and prompt display blocker. Identify the agent framework to integrate.
 3. Validate SDK, testnet node, registry and facilitator details from official sources. Prove an actual testnet payment and the exact device transaction-signing path.
 4. Complete M1 gates, then signed Merkle bundles in M2. Keep the hardware demo identity separate from payment keys.
@@ -222,7 +222,7 @@ capture the press count with the button held through reset, then release and
 verify a new press counts once.
 Track payment-key enrollment separately in `docs/DEVICE_ENROLLMENT.md`.
 
-## November 27 — OLED confirmation and held-button serial trace (latest)
+## November 27 — OLED confirmation and held-button acceptance (latest)
 
 User confirmed they matched the OLED code, amount and recipient before pressing
 for challenge `bbcd715f`. Closed that M1 acceptance item and updated the public
@@ -233,14 +233,14 @@ pending. After the release and fresh-press instruction, the board logged count
 1 and emitted a valid signature. Verification against a changed challenge
 failed as expected. Raw trace: `firmware/diagnostics/2026-11-27-held-button.txt`.
 
-The trace does not report the raw input state at boot. Leave the held-button
-gate open until the user confirms they held through reset and request arrival,
-released and pressed again. Serial port is free. Before the missing-OLED check,
-have the user unplug USB, disconnect the OLED SDA and SCL wires, then reconnect
-USB. Check that the startup scan finds no OLED and a demo request returns
-`unavailable`. Unplug USB before restoring SDA to GPIO8 and SCL to GPIO9, then
-confirm I2C detection again.
+The user confirmed holding through reset until the release prompt, then
+releasing and pressing once again. This closes the held-button gate. Serial
+port is free. Before the missing-OLED check, have the user unplug USB,
+disconnect the OLED SDA and SCL wires, then reconnect USB. Check that the
+startup scan finds no OLED and a demo request returns `unavailable`. Unplug USB
+before restoring SDA to GPIO8 and SCL to GPIO9, then confirm I2C detection again.
 
 Firmware unchanged. Node 22 type check, 19 tests and the policy demo passed.
-Active branch `plan-boop-build-6f2ad749`, PR #1. Device enrollment and paid
-request settlement remain open.
+Active branch `plan-boop-build-6f2ad749`, PR #1. M1 remains in progress. The
+missing OLED check, device key enrollment, testnet registry confirmation and
+paid request settlement remain open.

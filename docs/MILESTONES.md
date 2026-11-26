@@ -11,11 +11,11 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 - [x] Record ESP32-S3 N16R8, MAX98357A, 4 Ω 3 W speaker, INMP441 and 128×64 I2C OLED inventory.
 - [x] User reconfirmed ESP32-S3 N16R8, tactile buttons and jumper wires; proceed with this board.
 - [x] Implement OLED/button bring-up firmware with selectable display drivers.
-- [x] Upload SH1106 firmware to ESP32-S3; esptool verified written segments on November 25. Physical acceptance remains pending.
+- [x] Upload SH1106 firmware to ESP32-S3. Esptool verified the written segments on November 25.
 - [x] Capture hardware memory/COM diagnostics and OLED 0x3C acknowledgment on GPIO8/9; initialization and first-frame call complete.
 - [x] Verify visible OLED output with SH1106 profile — user confirmed screen works November 25.
 - [x] Verify button counter increments once per press, holds do not repeat, and release/repress increments again — user confirmed November 25.
-- [ ] Verify a button held at boot requires release before counting. The November 27 serial trace shows zero presses after reset and one valid signature after the fresh-press prompt. Await confirmation that the button stayed held through reset and request arrival.
+- [x] Verify a button held at boot requires release before counting. The user confirmed holding through reset until prompted to release. The November 27 serial trace for `70c3161f` shows zero presses with the challenge pending and one valid signature after the fresh press.
 - [x] Display a demo request and read a physical button — hardware diagnostics and user confirmation.
 - [x] Implement device-only test key generation/NVS storage, fixed demo signing with fresh physical approval, and host verifier.
 - [x] Verify a captured ESP32 signature on the host, reject a changed challenge, and confirm public key survives reset; public proof retained November 25.
@@ -110,7 +110,7 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. Complete the hardware identification and account checks in M1.
-2. Bring up OLED/button without burning secure-boot eFuses or exporting device secrets.
-3. Verify device signatures against fixed host test vectors.
-4. Prove device-signed transaction settlement before expanding the application.
+1. Verify that a missing OLED blocks demo signing.
+2. Verify device key enrollment on a separate testnet account.
+3. Confirm the registry deployment on testnet.
+4. Execute a real paid request and retain the finalized transaction and explorer link.

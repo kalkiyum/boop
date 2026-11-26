@@ -286,9 +286,9 @@ on any scan, `display_initialized=0`, fresh demo request rejected with
 `304b4049…361b` unchanged. Trace `firmware/diagnostics/2026-11-27-oled-missing.txt`.
 M1 missing-OLED item closed.
 
-Board currently runs with OLED SDA/SCL disconnected. Next: user unplugs USB,
-restores SDA→GPIO8 and SCL→GPIO9, reconnects; run `restored` mode and get user
-confirmation of visible output. Remaining M1 gates: separate testnet device
+Wiring restored; `restored` mode passed (ACK 0x3C, display_initialized=1, same
+demo key; trace firmware/diagnostics/2026-11-27-oled-restored.txt). User visual
+confirmation of OLED text after restore was requested. Remaining M1 gates: separate testnet device
 enrollment (wallet 2.12.2 UpdateCredentialKeys blocker, see
 docs/DEVICE_ENROLLMENT.md) and a finalized paid x402 request with explorer link
 (needs a Concordium testnet sponsor/facilitator). The wallet checker listener on

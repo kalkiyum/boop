@@ -312,3 +312,8 @@ Git branch and delivery status (verify with Git):
 - Next: user unplugs USB and restores SDA→GPIO8, SCL→GPIO9; run `restored` mode
   and confirm visible OLED output. Then separate-account device enrollment and a
   finalized paid request remain for M1.
+- Restored wiring: user reconnected SDA→GPIO8 and SCL→GPIO9 with USB unplugged.
+  `restored` mode passed: ACK at 0x3C on SDA8/SCL9 at 100 kHz and 10 kHz, none
+  on reversed pins, OLED init and first frame returned, `display_initialized=1`,
+  demo key unchanged. Trace `firmware/diagnostics/2026-11-27-oled-restored.txt`.
+  Visible output awaits user confirmation.

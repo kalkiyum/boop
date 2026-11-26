@@ -46,6 +46,10 @@ uint32_t lastHeartbeat = 0;
 // Test identity only: never use this key for funds. NVS is not encrypted.
 uint8_t privateKey[32], publicKey[32];
 bool keyReady = false;
+// Unenrolled testnet payment candidate, isolated from the signing-demo identity.
+// No command can sign with this key in this firmware increment.
+uint8_t paymentPublicKey[32];
+bool paymentKeyReady = false;
 bool pending = false;
 bool requestReleased = false;
 uint32_t requestedAt = 0;
@@ -61,25 +65,37 @@ void hexEncode(const uint8_t *bytes, size_t size, char *out) {
   out[2*size] = 0;
 }
 
-void initializeTestKey() {
+bool loadOrCreateKey(const char *keyNamespace, uint8_t *secret, uint8_t *pub) {
   Preferences prefs;
-  if (!prefs.begin("boop-demo", false)) return;
+  if (!prefs.begin(keyNamespace, false)) return false;
   if (!prefs.isKey("seed")) {
     // No RF/ADC/audio is active. Enable true entropy for this early operation.
     bootloader_random_enable();
-    esp_fill_random(privateKey, sizeof(privateKey));
+    esp_fill_random(secret, 32);
     bootloader_random_disable();
-    if (prefs.putBytes("seed", privateKey, sizeof(privateKey)) != sizeof(privateKey)) {
+    if (prefs.putBytes("seed", secret, 32) != 32) {
       prefs.end();
-      memset(privateKey, 0, sizeof(privateKey));
-      return;
+      memset(secret, 0, 32);
+      return false;
     }
   }
-  keyReady = prefs.getBytesLength("seed") == sizeof(privateKey) &&
-             prefs.getBytes("seed", privateKey, sizeof(privateKey)) == sizeof(privateKey);
+  const bool ready = prefs.getBytesLength("seed") == 32 &&
+                     prefs.getBytes("seed", secret, 32) == 32;
   prefs.end();
-  if (keyReady) Ed25519::derivePublicKey(publicKey, privateKey);
-  else memset(privateKey, 0, sizeof(privateKey));
+  if (ready) Ed25519::derivePublicKey(pub, secret);
+  else memset(secret, 0, 32);
+  return ready;
+}
+
+void initializeKeys() {
+  keyReady = loadOrCreateKey("boop-demo", privateKey, publicKey);
+  uint8_t paymentSecret[32] = {};
+  paymentKeyReady = loadOrCreateKey("boop-pay-test", paymentSecret, paymentPublicKey);
+  // Volatile writes prevent optimization from retaining the temporary seed.
+  volatile uint8_t *wipe = paymentSecret;
+  for (size_t i = 0; i < sizeof(paymentSecret); ++i) wipe[i] = 0;
+  if (keyReady && paymentKeyReady && memcmp(publicKey, paymentPublicKey, 32) == 0)
+    paymentKeyReady = false;
 }
 
 void drawScreen() {
@@ -137,6 +153,11 @@ void handleCommand(const char *line) {
     char encoded[65];
     hexEncode(publicKey, sizeof(publicKey), encoded);
     logPrintf("BOOP_KEY %s\n", encoded);
+  } else if (strcmp(line, "payment-key") == 0) {
+    if (!paymentKeyReady) { logLine("BOOP_ERROR payment_key_unavailable"); return; }
+    char encoded[65];
+    hexEncode(paymentPublicKey, sizeof(paymentPublicKey), encoded);
+    logPrintf("BOOP_PAYMENT_KEY %s\n", encoded);
   } else if (strcmp(line, "cancel") == 0) {
     cancelRequest("Cancelled");
   } else if (strncmp(line, "demo ", 5) == 0) {
@@ -245,8 +266,9 @@ void setup() {
     logLine("Unexpected flash capacity or PSRAM heap range; inspect before adding signing.");
   }
 
-  initializeTestKey();
+  initializeKeys();
   logLine(keyReady ? "Test key ready (public export only)" : "Test key failed; signing disabled");
+  logLine(paymentKeyReady ? "Payment candidate ready; NOT enrolled; signing disabled" : "Payment candidate unavailable");
   diagnoseOledBus();
   Wire.begin(SDA_PIN, SCL_PIN);
   Wire.setClock(100000);

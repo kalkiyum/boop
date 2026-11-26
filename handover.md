@@ -100,3 +100,32 @@ User requested automatic context compaction. Local ~/.codex/config.toml already 
 Public address: `4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj`. Existing read-only CLI verified the pinned testnet genesis, fetched account at finalized height 51331422 and reported 20000000000 microCCD (20,000 test CCD), next nonce 1. Evidence: `docs/evidence/2026-11-27-testnet-account.json`. Evidence timestamp is UTC (November 26); session date is India time (November 27).
 
 No transaction, account-key update, signature of ownership, or device enrollment was performed. This public account is not automatically controlled by the ESP32. Next implementation needs a separate device payment-key enrollment path and exact transaction validation; never fund/reuse the existing hardware-demo key. M1 still lacks actual paid-request/settlement and registry evidence. No firmware/source changes this session; live account query and documentation diff checked. Continue on `plan-boop-build-6f2ad749`, PR #1.
+
+## November 27 — Reconnected board; separate payment candidate flashed
+
+User reconnected OLED GPIO8/9 and GPIO4 button and authorized proceeding.
+SH1106 firmware updated/uploaded with hash verification on the same COM port.
+`payment-key` exports a separate public candidate from `boop-pay-test` NVS;
+no payment-signing command. Original demo key unchanged. Temporary candidate seed
+wiped from RAM after derivation; unencrypted NVS/testnet restriction unchanged.
+
+Physical check `scripts/hardware-keys.py` passed: distinct keys, reset observed,
+both identities persisted, OLED 0x3C ACK, unsupported payment-sign/export commands
+rejected. Public evidence: firmware/diagnostics/2026-11-27-payment-key.json.
+Node22 npm ci/check/test/demo passed (16 tests); both firmware profiles compiled
+(21,356 static RAM / 335,189 application bytes). Prior SDK audit findings remain.
+No pending request or open serial monitor. Visible screen content after this
+flash has not been reconfirmed by the user; ACK is not visual proof.
+
+Important correction to prior conversational plan: a random device key alone
+cannot create a Concordium account. Credential deployment or an owner-approved
+key update is required. Read docs/DEVICE_ENROLLMENT.md. Asked user which wallet
+application holds their funded testnet account; answer pending. SDK includes
+UpdateCredentialKeys, but wallet-interface support remains unverified. No account
+changes, funding or payment. Do not request private-key/identity exports.
+
+Next: determine wallet flow; implement on-device enrollment fingerprint/context
+confirmation and finalized key/threshold verification before funding. Then exact
+transaction parsing/signing and durable replay/budget state. Remaining physical
+matching-display/held-button/missing-OLED checks still pending. Active branch
+plan-boop-build-6f2ad749, PR #1; commit/push this increment and verify remote HEAD.

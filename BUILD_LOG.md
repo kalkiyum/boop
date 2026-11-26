@@ -164,3 +164,23 @@ Git branch and delivery status (verify with Git):
 - Marked account existence/funding gate passed; registry and payment gates remain open. A public read does not prove account control or bind the browser-wallet account to the device. No transactions, key changes or private-key access.
 - Updated milestones, integration notes and handover. Validation: successful live CLI exit and diff check; executable code/firmware unchanged, so no repeated build/unit run.
 - Next: remaining physical acceptance, device payment-key enrollment design and exact transaction validation, then real testnet settlement/paid-request proof. Commit/push evidence on existing development branch feeding PR #1; verify remote HEAD.
+
+## November 27, 2026 — Separate payment candidate and hardware reconnection
+
+- Detected the reconnected ESP32 on the existing COM port. Added an isolated
+  testnet candidate key in boop-pay-test NVS and public-only payment-key command;
+  demo identity preserved, temporary candidate seed wiped, no payment signer.
+- Both OLED profiles built (21,356 RAM / 335,189 application bytes). SH1106
+  uploaded with segment hash verification. Physical public-key test observed
+  reset, stable distinct identities, OLED 0x3C ACK and rejection of unsupported
+  payment-sign/export/malformed commands. Retained public JSON evidence.
+- Node22 npm ci/check/test/demo pass: 16 tests. Known two moderate SDK transitive
+  audit findings unchanged. New hardware acceptance script completed successfully.
+- Corrected enrollment assumption using official Concordium docs: keys alone
+  do not create accounts; identity credential/key enrollment is required. Added
+  DEVICE_ENROLLMENT.md with wallet support, thresholds, owner confirmation and
+  finalized binding gates. Wallet application clarification requested, pending.
+- No funds, account-key changes, private exports or payment signatures. Display
+  visibility after reflash and prior physical edge checks remain pending. M1
+  remains incomplete. Next: verified wallet enrollment flow, then device
+  transaction validation/signing. Update PR #1 via current branch commit/push.

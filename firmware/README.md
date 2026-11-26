@@ -83,7 +83,8 @@ The host prints the public key and an eight-character code. Check the OLED shows
 
 The Python serial transport uses pyserial installed by PlatformIO. The Node host generates a fresh 32-byte challenge. Lines must use LF, printable ASCII, maximum 79 characters; separate bounded buffers are used for the two serial interfaces. Commands:
 
-- `key`: public key only.
+- `key`: demo public key only.
+- `payment-key`: separate, unenrolled testnet payment candidate public key only; no payment signing.
 - `demo <64 lowercase hex characters>`: show the fixed demo; rejects malformed requests and replacement while busy.
 - `cancel`: discard pending request.
 
@@ -98,3 +99,23 @@ The challenge is an identifier, not an opaque digest. No other amount, recipient
 The device generates a test-only Ed25519 seed with ESP hardware RNG while the early-boot ADC entropy source is enabled, before RF/audio initialization. The seed persists in the `boop-demo` NVS namespace and is never exported by the application. NVS is unencrypted; physical flash extraction and replacement firmware remain threats. Never fund this demo identity. Key ownership, payment encoding, durable replay/nonce state and settlement are future work. No eFuses are changed.
 
 Sources: [Ed25519 API](https://rweather.github.io/arduinolibs/classEd25519.html), [ESP32-S3 RNG and entropy restrictions](https://docs.espressif.com/projects/esp-idf/en/v4.4/esp32s3/api-reference/system/random.html).
+
+## Testnet payment candidate (November 27)
+
+Startup creates a separate Ed25519 seed in `boop-pay-test` NVS. The original
+`boop-demo` identity is preserved. Only the candidate public key is exported;
+its temporary RAM seed is wiped after public-key derivation. Invalid stored seed
+length/read fails closed instead of silently replacing an existing identity.
+NVS remains unencrypted, and replacement firmware can read it: testnet only.
+
+Read public keys, reject unsupported commands and verify both survive a reset:
+
+```sh
+.venv/bin/python scripts/hardware-keys.py /dev/cu.usbmodem5D011208551
+```
+
+This resets the board and cancels any pending demo. Close other serial tools first.
+The candidate is **not an account address**, is not enrolled and cannot sign
+transactions in this firmware. Do not send funds to it. Account enrollment,
+on-device verification of the enrollment details, transaction validation and
+persistent spending state remain necessary. See `docs/DEVICE_ENROLLMENT.md`.

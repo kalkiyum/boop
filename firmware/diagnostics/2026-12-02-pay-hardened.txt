@@ -1,0 +1,23 @@
+# 2026-12-01T19:57:10Z hardened firmware (MIN_VIEW_MS 2000, NONCE_WINDOW 16), device last nonce 2
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_PAY_PENDING 19ebaa102ddda29475244f233630b960b73b6ab88c3228d7837f21de23b4aeb0 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj
+PASS cancel... -> BOOP_STATUS Cancelled
+PASS pay c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecc... -> BOOP_ERROR sender_not_enrolled
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR amount_limit
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR amount_limit
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR invalid_payment
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_reused
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_reused
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_window
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_window
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR invalid_payment
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR self_reference
+PASS payment-sign deadbeef... -> BOOP_ERROR unknown_command
+ALL PASS
+
+# Live x402 attempt: pending nonce 3 code 1f500f5b, no button press registered in 60 s
+device: BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+device: BOOP_PAY_PENDING 1f500f5bdcdba4a9697ba05eabf4f12626118a0a9d5860485fd2d2b7ba893e54 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj
+>>> OLED shows 0.050000 CCD, To 4U4gvp..YNMj, Fee 4U4gvp..YNMj, code 1f500f5b. Check it, then press the button once.
+device: BOOP_STATUS Expired
+Device rejected, cancelled or expired the payment
+exit=1

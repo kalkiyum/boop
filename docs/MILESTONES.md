@@ -70,7 +70,7 @@ Exit: supervised payment settles, veto does not, duplicate delivery cannot cause
 ## M5 Fleet view and evidence — Day 5
 
 - [ ] Build minimal fleet, request details and audit views.
-- [ ] Separate submitted, confirmed, failed and unknown settlement states.
+- [ ] Separate submitted, confirmed, failed and unknown settlement states. (Device OLED already shows a host-reported paid/failed result per signed payment since December 2; the device cannot verify it independently.)
 - [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable.
 - [ ] Add reconnect reconciliation and grouped routine notifications.
 - [ ] Persist decisions and anchor individual records or batch commitments on-chain.

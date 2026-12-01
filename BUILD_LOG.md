@@ -380,3 +380,50 @@ Git branch and delivery status (verify with Git):
 - M1 exit criteria met. Limits: 1-of-2 custody (wallet key still on account
   A and on this host), sender/cap hard-coded in firmware, no device clock,
   sponsor = recipient = main account. Next: M2 bundle work.
+- Automated security review of `09f86a3` flagged truncated recipient display,
+  request swap before press, and unbounded/hidden nonce in the `pay` command.
+  All judged valid (each requires a compromised host and a user press);
+  recorded with fixes in handover.md. Firmware unchanged so far.
+
+## December 2, 2026 — Post-merge hardening branch
+
+- PR #1 merged by the user (`5e85be7`). Created `m2-device-hardening` from
+  origin/main and cherry-picked the unmerged security-findings commit.
+- Fixed review findings #2 and #3 in firmware: 2-second minimum on-screen
+  time before a release arms approval (cancel + new request restarts it), and
+  a nonce window of last signed + 16 with the nonce shown on the OLED. Added
+  window and reuse cases to `scripts/hardware-pay-cases.ts`.
+- Both firmware profiles build. Upload failed because the board is not
+  connected (no USB serial port), so nothing is verified on hardware yet. Finding #1
+  (truncated recipient) is planned through the M2 payee allowlist.
+- Board reconnected. OLED undetected until wiring was reseated. Hardened
+  firmware flashed (hash verified); 13/13 no-press payment checks pass,
+  including nonce reuse (2) and window (19, u64 max). Fixed two test cases
+  that used the now-spent nonce 2. Live payment attempt expired with no
+  button press registered; nothing signed and nonce 3 unused. Live press test
+  still pending.
+- Live retest passed on hardened firmware: OLED showed nonce 3, user pressed,
+  device signed once; tx
+  `78f29dfb10d4af42c1adcbb9093eea52a103549c50245aae2dfb4d36578835d7`
+  finalized at height 51548011 (0.05 CCD, energy 635, sponsor fee
+  5.284432 CCD). Independent `testnet:tx` read retained. Early-press
+  rejection not physically exercised.
+- User reported confusing OLED output: "Cancelled" after a successful press,
+  and truncated addresses for recipient and fee. Root cause of the first: the
+  host bridge's routine final `cancel` overwrote the signed status. Fixed in
+  firmware: idle cancel is a no-op, post-sign status "Approved. Sending",
+  on-device payee allowlist with label "Boop demo API" (closes review
+  finding #1), fee line "Fee 0 CCD, sponsored", new idle screen. Flashed;
+  15/15 no-press checks pass including `payee_not_allowed` and idle cancel.
+- Live payment on the new OLED layout settled: nonce 4, payee label and
+  sponsored fee line shown; tx
+  `1545faaaeb2bb178e6b340ed27635518fe1ac4e1a14ef697e4983035bbcc7677`
+  finalized at height 51548217. Independent `testnet:tx` read retained.
+- Added host-reported settlement result on the OLED (`pay-result`), labelled
+  "Reported by host" because the device cannot verify the chain. Bridge keeps
+  the port open after signing to relay it. Test cases moved to last nonce 4;
+  19/19 no-press checks pass. Live check pending.
+- Live check of the result screen passed: nonce 5 signed after the user's
+  press, settlement reported back, device answered `BOOP_STATUS Paid
+  9a212d3b`; tx `9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3`
+  finalized, independent read retained.

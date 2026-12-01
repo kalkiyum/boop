@@ -26,6 +26,10 @@ constexpr uint8_t SDA_PIN = 8;
 constexpr uint8_t SCL_PIN = 9;
 constexpr uint8_t BUTTON_PIN = 4;
 constexpr uint32_t DEBOUNCE_MS = 35;
+// A request must be on screen this long before a release can arm approval, so
+// a host cannot swap the request just before a press lands. Cancel + new
+// request restarts the timer.
+constexpr uint32_t MIN_VIEW_MS = 2000;
 
 #if BOOP_OLED_SH1106
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, SCL_PIN, SDA_PIN);
@@ -62,20 +66,48 @@ constexpr uint64_t MAX_PAYMENT_MICROCCD = 1000000; // 1 test CCD per payment.
 // Sponsored V1 simple transfer: 300 base + 2 signatures x 100 + 135 bytes.
 constexpr uint64_t PAYMENT_ENERGY = 635;
 constexpr uint32_t PAYMENT_PAYLOAD_SIZE = 41;
+// Accept only nonces just above the last signed one: a host cannot get a far
+// future nonce approved (signing lockout or a held, later-valid signature).
+// The owner's wallet key also uses this account, hence a small window, not +1.
+constexpr uint64_t NONCE_WINDOW = 16;
 
-enum class RequestKind { Demo, Payment };
-RequestKind requestKind = RequestKind::Demo;
+// Device-side payee allowlist: only these recipients can be paid, and the OLED
+// shows the label instead of a truncated address a host could imitate.
+// Changing it requires a firmware update (M2 moves this into a signed bundle).
+struct Payee { uint8_t address[32]; const char *label; };
+const Payee PAYEES[] = {
+  // 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj (testnet demo resource)
+  {{0xc8,0x8a,0x1b,0xb7,0xaf,0xf1,0xdd,0xd2,0x0c,0x87,0x80,0xc0,0xd7,0xfb,0x0b,0x74,
+    0x62,0x8f,0x5e,0xcc,0xa3,0x42,0x84,0xac,0xca,0x38,0x3f,0xd0,0x92,0x31,0xc8,0xbe},
+   "Boop demo API"},
+};
+
+const Payee *findPayee(const uint8_t *address) {
+  for (const Payee &payee : PAYEES)
+    if (memcmp(payee.address, address, 32) == 0) return &payee;
+  return nullptr;
+}
+
+enum class RequestKind { Idle, Demo, Payment };
+RequestKind requestKind = RequestKind::Idle;
 struct PaymentRequest {
   uint8_t sponsor[32], recipient[32], digest[32];
   uint64_t amount, nonce, expiry;
+  const char *payeeLabel;
   char recipientText[51], sponsorText[51], digestHex[65];
 } payment;
 uint64_t lastSignedNonce = 0;
+// Settlement outcome for the last signed payment, as reported by the host.
+// The device cannot see the chain, so the screen labels it host-reported and
+// it never affects what the device will sign.
+enum class PaymentOutcome { None, AwaitingResult, Paid, Failed };
+PaymentOutcome paymentOutcome = PaymentOutcome::None;
+char settledTx[9] = {};
 bool pending = false;
 bool requestReleased = false;
 uint32_t requestedAt = 0;
 char challenge[65] = {};
-const char *signStatus = "Waiting for host";
+const char *signStatus = "Waiting for request";
 
 void hexEncode(const uint8_t *bytes, size_t size, char *out) {
   const char *hex = "0123456789abcdef";
@@ -209,17 +241,26 @@ void initializeKeys() {
 
 void drawPaymentScreen() {
   char line[24];
-  oled.drawStr(0, 10, "BOOP PAY / TESTNET");
+  const bool reported = paymentOutcome == PaymentOutcome::Paid || paymentOutcome == PaymentOutcome::Failed;
+  const char *title = paymentOutcome == PaymentOutcome::Paid ? "PAID" :
+                      paymentOutcome == PaymentOutcome::Failed ? "NOT PAID" : "TESTNET PAY";
+  snprintf(line, sizeof(line), "%s nonce %llu", title, static_cast<unsigned long long>(payment.nonce));
+  oled.drawStr(0, 10, line);
   snprintf(line, sizeof(line), "%llu.%06llu CCD",
            static_cast<unsigned long long>(payment.amount / 1000000),
            static_cast<unsigned long long>(payment.amount % 1000000));
   oled.drawStr(0, 22, line);
-  snprintf(line, sizeof(line), "To %.6s..%s", payment.recipientText,
-           payment.recipientText + strlen(payment.recipientText) - 4);
+  snprintf(line, sizeof(line), "To: %.17s", payment.payeeLabel);
   oled.drawStr(0, 34, line);
-  snprintf(line, sizeof(line), "Fee %.6s..%s", payment.sponsorText,
-           payment.sponsorText + strlen(payment.sponsorText) - 4);
-  oled.drawStr(0, 46, line);
+  if (reported) {
+    if (paymentOutcome == PaymentOutcome::Paid) snprintf(line, sizeof(line), "Done. Tx %s", settledTx);
+    else snprintf(line, sizeof(line), "Settlement failed");
+    oled.drawStr(0, 46, line);
+    oled.drawStr(0, 61, "Reported by host");
+    return;
+  }
+  // Sponsored transfer: the sender pays no fee; the facilitator does.
+  oled.drawStr(0, 46, "Fee 0 CCD, sponsored");
   if (pending) snprintf(line, sizeof(line), "Press: %.8s", payment.digestHex);
   else snprintf(line, sizeof(line), "%s", signStatus);
   oled.drawStr(0, 61, line);
@@ -234,6 +275,15 @@ void drawScreen() {
     oled.sendBuffer();
     return;
   }
+  if (requestKind == RequestKind::Idle) {
+    oled.drawStr(0, 10, "BOOP / TESTNET");
+    oled.drawStr(0, 22, paymentKeyReady ? "Payment key ready" : "Payment key missing");
+    oled.drawStr(0, 34, "Limit 1 CCD each");
+    oled.drawStr(0, 46, "Approve with button");
+    oled.drawStr(0, 61, signStatus);
+    oled.sendBuffer();
+    return;
+  }
   oled.drawStr(0, 10, "BOOP / SIGNING TEST");
   oled.drawStr(0, 22, "DEMO 0.05 CCD / TEST");
   oled.drawStr(0, 34, "To: data-service");
@@ -245,7 +295,8 @@ void drawScreen() {
   oled.sendBuffer();
 }
 
-void cancelRequest(const char *reason) {
+// End the current request with a visible reason.
+void finishRequest(const char *reason) {
   pending = false;
   requestReleased = false;
   signStatus = reason;
@@ -253,15 +304,21 @@ void cancelRequest(const char *reason) {
   drawScreen();
 }
 
+void cancelRequest(const char *reason) {
+  // A cancel with nothing pending must not overwrite the last result.
+  if (!pending) { logLine("BOOP_STATUS Idle"); return; }
+  finishRequest(reason);
+}
+
 void approvePayment() {
   pending = false; // Consume before signing: holds cannot sign twice.
-  if (payment.nonce <= lastSignedNonce) { cancelRequest("Nonce reused"); return; }
+  if (payment.nonce <= lastSignedNonce) { finishRequest("Nonce reused"); return; }
   // Persist the nonce before signing so a reset cannot re-sign it.
   Preferences prefs;
   bool stored = prefs.begin("boop-pay-state", false) &&
                 prefs.putULong64("nonce", payment.nonce) == 8;
   prefs.end();
-  if (!stored) { cancelRequest("Nonce store failed"); return; }
+  if (!stored) { finishRequest("Nonce store failed"); return; }
   lastSignedNonce = payment.nonce;
   uint8_t secret[32] = {}, derived[32] = {};
   bool ready = false;
@@ -277,16 +334,18 @@ void approvePayment() {
   if (ready) Ed25519::sign(signature, secret, paymentPublicKey, payment.digest, 32);
   volatile uint8_t *wipe = secret;
   for (size_t i = 0; i < sizeof(secret); ++i) wipe[i] = 0;
-  if (!ready) { cancelRequest("Payment key failed"); return; }
+  if (!ready) { finishRequest("Payment key failed"); return; }
   char encoded[129];
   hexEncode(signature, sizeof(signature), encoded);
   logPrintf("BOOP_PAYSIG %s %s\n", payment.digestHex, encoded);
-  signStatus = "Signed payment";
+  paymentOutcome = PaymentOutcome::AwaitingResult;
+  signStatus = "Approved. Sending";
   drawScreen();
 }
 
 void approveRequest() {
   if (!pending || !requestReleased || !keyReady || !displayReady) return;
+  if (static_cast<uint32_t>(millis() - requestedAt) < MIN_VIEW_MS) return;
   if (static_cast<uint32_t>(millis() - requestedAt) >= 60000) {
     cancelRequest("Expired");
     return;
@@ -353,20 +412,49 @@ void handleCommand(const char *line) {
     if (memcmp(sender, ENROLLED_SENDER, 32) != 0) { logLine("BOOP_ERROR sender_not_enrolled"); return; }
     if (request.amount == 0 || request.amount > MAX_PAYMENT_MICROCCD) { logLine("BOOP_ERROR amount_limit"); return; }
     if (request.nonce <= lastSignedNonce) { logLine("BOOP_ERROR nonce_reused"); return; }
+    if (request.nonce > lastSignedNonce + NONCE_WINDOW) { logLine("BOOP_ERROR nonce_window"); return; }
     if (request.expiry == 0 || request.expiry > 0xffffffffULL) { logLine("BOOP_ERROR invalid_expiry"); return; }
     if (!memcmp(request.sponsor, ENROLLED_SENDER, 32) || !memcmp(request.recipient, ENROLLED_SENDER, 32)) {
       logLine("BOOP_ERROR self_reference"); return;
     }
+    request.payeeLabel = nullptr;
+    if (const Payee *payee = findPayee(request.recipient)) request.payeeLabel = payee->label;
+    else { logLine("BOOP_ERROR payee_not_allowed"); return; }
     accountToBase58(request.recipient, request.recipientText);
     accountToBase58(request.sponsor, request.sponsorText);
     paymentDigest(request);
     payment = request;
     requestKind = RequestKind::Payment;
+    paymentOutcome = PaymentOutcome::None;
     pending = true;
     requestReleased = false;
     requestedAt = millis();
     drawScreen();
     logPrintf("BOOP_PAY_PENDING %s %s %s\n", payment.digestHex, payment.recipientText, payment.sponsorText);
+  } else if (strncmp(line, "pay-result ", 11) == 0) {
+    // pay-result <digest> paid <txhash> | pay-result <digest> failed
+    const char *digest = line + 11;
+    const size_t rest = strlen(digest);
+    const bool paid = rest == 64 + 6 + 64 && strncmp(digest + 64, " paid ", 6) == 0;
+    const bool failed = rest == 64 + 7 && strcmp(digest + 64, " failed") == 0;
+    uint8_t parsed[32];
+    if ((!paid && !failed) || !parseHex32(digest, parsed) || (paid && !parseHex32(digest + 70, parsed))) {
+      logLine("BOOP_ERROR invalid_result"); return;
+    }
+    if (pending || requestKind != RequestKind::Payment || paymentOutcome != PaymentOutcome::AwaitingResult) {
+      logLine("BOOP_ERROR no_result_expected"); return;
+    }
+    if (strncmp(digest, payment.digestHex, 64) != 0) { logLine("BOOP_ERROR result_mismatch"); return; }
+    if (paid) {
+      memcpy(settledTx, digest + 70, 8);
+      settledTx[8] = '\0';
+      paymentOutcome = PaymentOutcome::Paid;
+      logPrintf("BOOP_STATUS Paid %s\n", settledTx);
+    } else {
+      paymentOutcome = PaymentOutcome::Failed;
+      logLine("BOOP_STATUS Settlement failed");
+    }
+    drawScreen();
   } else if (strcmp(line, "cancel") == 0) {
     cancelRequest("Cancelled");
   } else if (strncmp(line, "demo ", 5) == 0) {
@@ -538,7 +626,7 @@ void loop() {
   }
   if (pending && !rawPressed && !stablePressed &&
       static_cast<uint32_t>(now - lastChange) >= DEBOUNCE_MS &&
-      static_cast<uint32_t>(now - requestedAt) >= DEBOUNCE_MS) requestReleased = true;
+      static_cast<uint32_t>(now - requestedAt) >= MIN_VIEW_MS) requestReleased = true;
   if (pending && static_cast<uint32_t>(now - requestedAt) >= 60000) cancelRequest("Expired");
   if (static_cast<uint32_t>(now - lastHeartbeat) >= 5000) {
     lastHeartbeat = now;

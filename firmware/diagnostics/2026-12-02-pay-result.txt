@@ -1,0 +1,21 @@
+# 2026-12-01T20:10:08Z pay-result display command added; device last nonce 4
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_PAY_PENDING 7feba99c6dda3055cc6ea96cb0e8da1a2659b5aed7932cfd0fd96616ed709996 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj
+PASS cancel... -> BOOP_STATUS Cancelled
+PASS pay c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecc... -> BOOP_ERROR sender_not_enrolled
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR amount_limit
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR amount_limit
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR invalid_payment
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_reused
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_reused
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_window
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR nonce_window
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR invalid_payment
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR self_reference
+PASS pay 1b4b7e8d5951f04c5a6827d10447b7026d597137... -> BOOP_ERROR payee_not_allowed
+PASS cancel... -> BOOP_STATUS Idle
+PASS pay-result ababababababababababababababababa... -> BOOP_ERROR no_result_expected
+PASS pay-result ababababababababababababababababa... -> BOOP_ERROR no_result_expected
+PASS pay-result ababababababababababababababababa... -> BOOP_ERROR invalid_result
+PASS pay-result ABABABABABABABABABABABABABABABABA... -> BOOP_ERROR invalid_result
+PASS payment-sign deadbeef... -> BOOP_ERROR unknown_command
+ALL PASS

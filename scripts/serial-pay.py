@@ -1,4 +1,5 @@
 """Bounded serial transport for one device-approved payment. No key material."""
+import select
 import sys
 import time
 import serial
@@ -27,11 +28,26 @@ with serial.Serial(port, 115200, timeout=0.2, exclusive=True) as device:
             if line.startswith(('BOOP_', 'button_pressed')):
                 print(line, flush=True)
             if line.startswith('BOOP_PAYSIG '):
+                digest = line.split(' ')[1]
                 break
             if line.startswith('BOOP_ERROR ') or line.startswith('BOOP_STATUS '):
                 raise SystemExit('Device rejected, cancelled or expired the payment')
         else:
             raise SystemExit('No physical approval received before timeout')
+        # Keep the port open (reopening can reset the board) and relay one
+        # settlement result from the caller for display. EOF means no result.
+        ready, _, _ = select.select([sys.stdin], [], [], 200)
+        result = sys.stdin.readline().strip() if ready else ''
+        if result:
+            if not result.startswith(f'pay-result {digest} ') or len(result) > 160:
+                raise SystemExit('Unexpected result line')
+            device.write((result + '\n').encode('ascii'))
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                line = device.readline().decode('ascii', errors='replace').strip()
+                if line.startswith(('BOOP_STATUS ', 'BOOP_ERROR ')):
+                    print(line, flush=True)
+                    break
     finally:
         device.write(b'cancel\n')
         device.flush()

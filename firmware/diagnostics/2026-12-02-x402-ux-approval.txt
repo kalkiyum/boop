@@ -1,0 +1,5 @@
+device: BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+device: BOOP_PAY_PENDING ea3550d40a717789813a6cb9887425e236f57ad5d56a573986cef5e39ce1cd38 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj
+>>> OLED shows 0.050000 CCD, To: Boop demo API, Fee 0 CCD, sponsored, code ea3550d4. Check it, then press the button once.
+device: button_pressed count=2 (test only)
+device: BOOP_PAYSIG ea3550d40a717789813a6cb9887425e236f57ad5d56a573986cef5e39ce1cd38 e4c3779ee5c1e5583b9abe00fc3b19d5b9a570723a2fd074c4a74cdad9fbada3384fd4e8461b8f3d3be0ac803d3f18956a86fc43cb6070a9a2fbbaa65553130b

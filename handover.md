@@ -340,3 +340,86 @@ sponsor = recipient; policy is firmware constants rather than a signed bundle.
 Next: M2 owner/device binding and signed Merkle permission bundle; get a
 dedicated sponsor account; then M3 real agent integration (agent framework
 still unspecified by user).
+
+### Open security findings on the `pay` firmware (automated review, November 27)
+
+All three are valid. Each requires a compromised host plus a user press.
+Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed and flashed December 2; all 13 no-press checks pass (firmware/diagnostics/2026-12-02-pay-hardened.txt); live payment on the hardened firmware settled (tx 78f29dfb…35d7); #1 fixed December 2 with an on-device payee allowlist (label shown instead of truncated address). Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
+1. Truncated recipient on OLED (`To 4U4gvp..YNMj`): a host could grind a
+   look-alike address. Fix: device payee allowlist (M2 bundle) and/or full
+   address paging before a press counts.
+2. Request swap: host can `cancel` + send a new `pay` milliseconds before the
+   press; release-then-press already satisfied. Fix: minimum on-screen time
+   (~2 s since last redraw) before release arms, lockout after cancel/replace.
+3. Unbounded nonce, not displayed: approving nonce near 2^64 locks signing
+   permanently; future-nonce signatures can be held (no device clock to bound
+   expiry). Fix: accept only lastSignedNonce < n <= lastSignedNonce + small
+   window, show nonce, physically confirmed reset path.
+
+## December 2 — PR #1 merged; hardening branch (latest, Claude Code)
+
+User merged PR #1 at `5e85be7` (it contains up to `09f86a3`). New branch
+`m2-device-hardening` from origin/main; carried over the security-findings
+commit. Firmware: `MIN_VIEW_MS` 2000 before a release arms approval,
+`NONCE_WINDOW` 16, nonce shown on the payment screen. Both profiles build
+(22,148 B RAM / 340,645 B flash). Flash failed: no /dev/cu.usbmodem* port.
+
+Next with the board connected: flash SH1106; run
+`npx tsx scripts/hardware-pay-cases.ts > cases.json` and
+`.venv/bin/python scripts/hardware-pay-check.py PORT cases.json` (expects
+nonce 3 pending, 2 reused, 19 and u64 max outside window); then a live
+`npm run x402:pay -- PORT` press test (device nonce will be 3) to confirm a
+press in the first 2 s is ignored and a later press signs. Then M2.
+
+December 2 update: board reconnected; OLED initially undetected (no ACK on
+any scan) until the user reseated wiring. Hardened firmware flashed with hash
+verification; OLED ACK 0x3C and display_initialized=1; 13/13 no-press checks
+pass (fixed two stale test cases that used spent nonce 2). Live `x402:pay`
+attempt (nonce 3, code 1f500f5b) expired with zero button presses
+registered: nothing signed, nonce 3 still unused. Next: rerun live payment
+when the user is at the board; if presses still do not register, check the
+GPIO4 button jumper to GND.
+
+December 2 live retest PASSED: nonce 3, code ef903e00, one signature after the
+user's press; facilitator settled tx
+78f29dfb10d4af42c1adcbb9093eea52a103549c50245aae2dfb4d36578835d7, finalized
+height 51548011, 0.05 CCD A → main, energy 635, sponsor fee 5.284432 CCD.
+Device last signed nonce is now 3 (window accepts 4..19). The press counter
+read 5 because of earlier presses since boot; only one signature was emitted.
+The early-press (<2 s) rejection is in code but was not exercised physically.
+Next: M2 (owner/device binding, signed Merkle permission bundle with payee
+allowlist, which also fixes finding #1).
+
+December 2 OLED UX fix (user report): after a press the screen showed
+"Cancelled" (serial-pay.py's routine final `cancel` overwrote the signed
+status), recipient and fee showed truncated addresses, and the idle screen
+still said "SIGNING TEST / NO FUNDS WILL MOVE". Fixed: idle `cancel` is a
+no-op (`BOOP_STATUS Idle`); internal failures use finishRequest; status after
+signing "Approved. Sending"; payee allowlist with label "Boop demo API"
+(rejects other recipients, closes finding #1); fee line "Fee 0 CCD,
+sponsored"; new idle screen. Flashed; 15/15 no-press checks pass
+(firmware/diagnostics/2026-12-02-pay-ux.txt). Device last nonce still 3.
+Live payment to show the new screen awaits the user's go.
+
+December 2 live UX retest PASSED: OLED showed nonce 4, "To: Boop demo API",
+"Fee 0 CCD, sponsored", code ea3550d4; user pressed; device signed once; tx
+1545faaaeb2bb178e6b340ed27635518fe1ac4e1a14ef697e4983035bbcc7677 finalized
+at height 51548217 (0.05 CCD A → main, energy 635, sponsor fee 5.284432 CCD).
+Device last signed nonce is now 4 (window 5..20); hardware-pay-cases.ts still
+targets last nonce 3, so bump its nonces by one before the next no-press run.
+Whether the final screen stayed on "Approved. Sending" is for the user to
+confirm visually (serial shows no BOOP_STATUS after the signature).
+
+December 2 "done" screen (user request): new display-only `pay-result`
+command; x402-paid-request.ts reports paid (with tx hash) or failed through
+the still-open serial bridge (serial-pay.py now waits up to 200 s on stdin
+for one result line, so the port is not reopened). Accepted only once, only
+for the digest just signed. OLED: "PAID nonce N" / "Done. Tx xxxxxxxx" /
+"Reported by host". Flashed; 19/19 no-press checks pass
+(firmware/diagnostics/2026-12-02-pay-result.txt). Live check pending (next
+nonce 5).
+Live "done" check PASSED: nonce 5, code c1dc3b3e; device signed once, host
+reported settlement, device replied `BOOP_STATUS Paid 9a212d3b`. Tx
+9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3 finalized
+(independent read retained). Device last signed nonce is now 5 (window
+6..21); bump hardware-pay-cases.ts nonces by one before the next run.

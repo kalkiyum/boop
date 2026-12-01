@@ -400,3 +400,12 @@ signing "Approved. Sending"; payee allowlist with label "Boop demo API"
 sponsored"; new idle screen. Flashed; 15/15 no-press checks pass
 (firmware/diagnostics/2026-12-02-pay-ux.txt). Device last nonce still 3.
 Live payment to show the new screen awaits the user's go.
+
+December 2 live UX retest PASSED: OLED showed nonce 4, "To: Boop demo API",
+"Fee 0 CCD, sponsored", code ea3550d4; user pressed; device signed once; tx
+1545faaaeb2bb178e6b340ed27635518fe1ac4e1a14ef697e4983035bbcc7677 finalized
+at height 51548217 (0.05 CCD A → main, energy 635, sponsor fee 5.284432 CCD).
+Device last signed nonce is now 4 (window 5..20); hardware-pay-cases.ts still
+targets last nonce 3, so bump its nonces by one before the next no-press run.
+Whether the final screen stayed on "Approved. Sending" is for the user to
+confirm visually (serial shows no BOOP_STATUS after the signature).

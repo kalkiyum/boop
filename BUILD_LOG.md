@@ -415,3 +415,7 @@ Git branch and delivery status (verify with Git):
   on-device payee allowlist with label "Boop demo API" (closes review
   finding #1), fee line "Fee 0 CCD, sponsored", new idle screen. Flashed;
   15/15 no-press checks pass including `payee_not_allowed` and idle cancel.
+- Live payment on the new OLED layout settled: nonce 4, payee label and
+  sponsored fee line shown; tx
+  `1545faaaeb2bb178e6b340ed27635518fe1ac4e1a14ef697e4983035bbcc7677`
+  finalized at height 51548217. Independent `testnet:tx` read retained.

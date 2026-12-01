@@ -419,3 +419,7 @@ Git branch and delivery status (verify with Git):
   sponsored fee line shown; tx
   `1545faaaeb2bb178e6b340ed27635518fe1ac4e1a14ef697e4983035bbcc7677`
   finalized at height 51548217. Independent `testnet:tx` read retained.
+- Added host-reported settlement result on the OLED (`pay-result`), labelled
+  "Reported by host" because the device cannot verify the chain. Bridge keeps
+  the port open after signing to relay it. Test cases moved to last nonce 4;
+  19/19 no-press checks pass. Live check pending.

@@ -108,29 +108,41 @@ function toJsonSafe(value: unknown): unknown {
   if (value !== null && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, toJsonSafe(v)]));
   return value;
 }
-async function deviceSign(command: string, expectedDigest: string): Promise<string> {
-  const bridge = spawn('.venv/bin/python', ['scripts/serial-pay.py', port!, command], { stdio: ['ignore', 'pipe', 'inherit'] });
-  let signature: string | undefined;
-  for await (const line of createInterface({ input: bridge.stdout })) {
-    console.error(`device: ${line}`);
-    if (line.startsWith('BOOP_PAYMENT_KEY ') && line.slice(17) !== DEVICE_KEY) throw new Error('Device payment key changed');
-    if (line.startsWith('BOOP_PAY_PENDING ')) {
-      const [, digest = '', recipient = '', sponsor = ''] = line.split(' ');
-      if (digest !== expectedDigest) { bridge.kill(); throw new Error('Device digest differs from SDK digest'); }
-      if (recipient !== PAY_TO || sponsor !== feePayer) { bridge.kill(); throw new Error('Device decoded different accounts'); }
-      console.error(`\n>>> OLED shows 0.050000 CCD, To: Boop demo API, Fee 0 CCD, sponsored, ` +
-        `code ${digest.slice(0, 8)}. Check it, then press the button once.\n`);
-    }
-    if (line.startsWith('BOOP_PAYSIG ')) {
-      const [, digest, sig] = line.split(' ');
-      if (digest === expectedDigest) signature = sig;
-    }
-  }
-  if (!signature) throw new Error('No device signature');
-  return signature;
+// Starts the serial bridge. `signature` resolves after the physical press;
+// `report` then sends the settlement outcome back for the OLED (display only).
+function startDevice(command: string, expectedDigest: string) {
+  const bridge = spawn('.venv/bin/python', ['scripts/serial-pay.py', port!, command], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const closed = new Promise<void>((resolve) => bridge.on('close', () => resolve()));
+  const signature = new Promise<string>((resolve, reject) => {
+    (async () => {
+      for await (const line of createInterface({ input: bridge.stdout })) {
+        console.error(`device: ${line}`);
+        if (line.startsWith('BOOP_PAYMENT_KEY ') && line.slice(17) !== DEVICE_KEY) throw new Error('Device payment key changed');
+        if (line.startsWith('BOOP_PAY_PENDING ')) {
+          const [, digest = '', recipient = '', sponsor = ''] = line.split(' ');
+          if (digest !== expectedDigest) throw new Error('Device digest differs from SDK digest');
+          if (recipient !== PAY_TO || sponsor !== feePayer) throw new Error('Device decoded different accounts');
+          console.error(`\n>>> OLED shows 0.050000 CCD, To: Boop demo API, Fee 0 CCD, sponsored, ` +
+            `code ${digest.slice(0, 8)}. Check it, then press the button once.\n`);
+        }
+        if (line.startsWith('BOOP_PAYSIG ')) {
+          const [, digest, sig] = line.split(' ');
+          if (digest === expectedDigest && sig) resolve(sig);
+        }
+      }
+      throw new Error('No device signature');
+    })().catch((error: unknown) => { bridge.kill(); reject(error); });
+  });
+  const report = async (result: 'paid' | 'failed', transaction?: string) => {
+    bridge.stdin.end(`pay-result ${expectedDigest} ${result}${transaction ? ` ${transaction}` : ''}\n`);
+    await closed;
+  };
+  return { signature, report };
 }
 
 const evidence: Record<string, unknown> = { startedAt: new Date().toISOString(), network: CONCORDIUM_TESTNET_CAIP2, resource: url };
+let device: ReturnType<typeof startDevice> | undefined;
+let signedByDevice = false;
 try {
   const first = await fetch(url);
   const requiredHeader = first.headers.get('payment-required');
@@ -150,7 +162,9 @@ try {
   if (signable.version !== 1) throw new Error('Expected V1 sponsored transaction');
   const digest = Buffer.from(AccountTransactionV1.signDigest(Transaction.preFinalized(signable)));
   const command = ['pay', hex(DEVICE_ACCOUNT), hex(String(accepted.extra.feePayer)), hex(accepted.payTo), accepted.amount, nonce.value.toString(), expiry.toString()].join(' ');
-  const signature = await deviceSign(command, digest.toString('hex'));
+  device = startDevice(command, digest.toString('hex'));
+  const signature = await device.signature;
+  signedByDevice = true;
   if (!verifyEd25519(DEVICE_KEY, digest, signature)) throw new Error('Device signature does not verify');
   Object.assign(evidence, { nonce: nonce.value.toString(), expiry: expiry.toString(), signDigest: digest.toString('hex'), deviceSignature: signature, deviceKeyIndex: DEVICE_KEY_INDEX });
 
@@ -167,10 +181,12 @@ try {
   if (paid.status !== 200 || !settlement?.success) throw new Error(`Paid request failed: ${paid.status} ${body}`);
   evidence.explorer = getExplorerTxUrl(CONCORDIUM_TESTNET_CAIP2, settlement.transaction);
   evidence.ccdscan = `https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=${settlement.transaction}`;
+  await device.report('paid', settlement.transaction);
   console.log(JSON.stringify(evidence, null, 2));
   server.close();
   process.exit(0);
 } catch (error) {
+  if (device && signedByDevice) await device.report('failed').catch(() => undefined);
   console.log(JSON.stringify({ ...evidence, error: error instanceof Error ? error.message : String(error) }, null, 2));
   server.close();
   process.exit(1);

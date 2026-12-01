@@ -409,3 +409,12 @@ Device last signed nonce is now 4 (window 5..20); hardware-pay-cases.ts still
 targets last nonce 3, so bump its nonces by one before the next no-press run.
 Whether the final screen stayed on "Approved. Sending" is for the user to
 confirm visually (serial shows no BOOP_STATUS after the signature).
+
+December 2 "done" screen (user request): new display-only `pay-result`
+command; x402-paid-request.ts reports paid (with tx hash) or failed through
+the still-open serial bridge (serial-pay.py now waits up to 200 s on stdin
+for one result line, so the port is not reopened). Accepted only once, only
+for the digest just signed. OLED: "PAID nonce N" / "Done. Tx xxxxxxxx" /
+"Reported by host". Flashed; 19/19 no-press checks pass
+(firmware/diagnostics/2026-12-02-pay-result.txt). Live check pending (next
+nonce 5).

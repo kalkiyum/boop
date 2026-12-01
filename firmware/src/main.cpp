@@ -97,6 +97,12 @@ struct PaymentRequest {
   char recipientText[51], sponsorText[51], digestHex[65];
 } payment;
 uint64_t lastSignedNonce = 0;
+// Settlement outcome for the last signed payment, as reported by the host.
+// The device cannot see the chain, so the screen labels it host-reported and
+// it never affects what the device will sign.
+enum class PaymentOutcome { None, AwaitingResult, Paid, Failed };
+PaymentOutcome paymentOutcome = PaymentOutcome::None;
+char settledTx[9] = {};
 bool pending = false;
 bool requestReleased = false;
 uint32_t requestedAt = 0;
@@ -235,7 +241,10 @@ void initializeKeys() {
 
 void drawPaymentScreen() {
   char line[24];
-  snprintf(line, sizeof(line), "TESTNET PAY nonce %llu", static_cast<unsigned long long>(payment.nonce));
+  const bool reported = paymentOutcome == PaymentOutcome::Paid || paymentOutcome == PaymentOutcome::Failed;
+  const char *title = paymentOutcome == PaymentOutcome::Paid ? "PAID" :
+                      paymentOutcome == PaymentOutcome::Failed ? "NOT PAID" : "TESTNET PAY";
+  snprintf(line, sizeof(line), "%s nonce %llu", title, static_cast<unsigned long long>(payment.nonce));
   oled.drawStr(0, 10, line);
   snprintf(line, sizeof(line), "%llu.%06llu CCD",
            static_cast<unsigned long long>(payment.amount / 1000000),
@@ -243,6 +252,13 @@ void drawPaymentScreen() {
   oled.drawStr(0, 22, line);
   snprintf(line, sizeof(line), "To: %.17s", payment.payeeLabel);
   oled.drawStr(0, 34, line);
+  if (reported) {
+    if (paymentOutcome == PaymentOutcome::Paid) snprintf(line, sizeof(line), "Done. Tx %s", settledTx);
+    else snprintf(line, sizeof(line), "Settlement failed");
+    oled.drawStr(0, 46, line);
+    oled.drawStr(0, 61, "Reported by host");
+    return;
+  }
   // Sponsored transfer: the sender pays no fee; the facilitator does.
   oled.drawStr(0, 46, "Fee 0 CCD, sponsored");
   if (pending) snprintf(line, sizeof(line), "Press: %.8s", payment.digestHex);
@@ -322,6 +338,7 @@ void approvePayment() {
   char encoded[129];
   hexEncode(signature, sizeof(signature), encoded);
   logPrintf("BOOP_PAYSIG %s %s\n", payment.digestHex, encoded);
+  paymentOutcome = PaymentOutcome::AwaitingResult;
   signStatus = "Approved. Sending";
   drawScreen();
 }
@@ -408,11 +425,36 @@ void handleCommand(const char *line) {
     paymentDigest(request);
     payment = request;
     requestKind = RequestKind::Payment;
+    paymentOutcome = PaymentOutcome::None;
     pending = true;
     requestReleased = false;
     requestedAt = millis();
     drawScreen();
     logPrintf("BOOP_PAY_PENDING %s %s %s\n", payment.digestHex, payment.recipientText, payment.sponsorText);
+  } else if (strncmp(line, "pay-result ", 11) == 0) {
+    // pay-result <digest> paid <txhash> | pay-result <digest> failed
+    const char *digest = line + 11;
+    const size_t rest = strlen(digest);
+    const bool paid = rest == 64 + 6 + 64 && strncmp(digest + 64, " paid ", 6) == 0;
+    const bool failed = rest == 64 + 7 && strcmp(digest + 64, " failed") == 0;
+    uint8_t parsed[32];
+    if ((!paid && !failed) || !parseHex32(digest, parsed) || (paid && !parseHex32(digest + 70, parsed))) {
+      logLine("BOOP_ERROR invalid_result"); return;
+    }
+    if (pending || requestKind != RequestKind::Payment || paymentOutcome != PaymentOutcome::AwaitingResult) {
+      logLine("BOOP_ERROR no_result_expected"); return;
+    }
+    if (strncmp(digest, payment.digestHex, 64) != 0) { logLine("BOOP_ERROR result_mismatch"); return; }
+    if (paid) {
+      memcpy(settledTx, digest + 70, 8);
+      settledTx[8] = '\0';
+      paymentOutcome = PaymentOutcome::Paid;
+      logPrintf("BOOP_STATUS Paid %s\n", settledTx);
+    } else {
+      paymentOutcome = PaymentOutcome::Failed;
+      logLine("BOOP_STATUS Settlement failed");
+    }
+    drawScreen();
   } else if (strcmp(line, "cancel") == 0) {
     cancelRequest("Cancelled");
   } else if (strncmp(line, "demo ", 5) == 0) {

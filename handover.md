@@ -418,3 +418,8 @@ for the digest just signed. OLED: "PAID nonce N" / "Done. Tx xxxxxxxx" /
 "Reported by host". Flashed; 19/19 no-press checks pass
 (firmware/diagnostics/2026-12-02-pay-result.txt). Live check pending (next
 nonce 5).
+Live "done" check PASSED: nonce 5, code c1dc3b3e; device signed once, host
+reported settlement, device replied `BOOP_STATUS Paid 9a212d3b`. Tx
+9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3 finalized
+(independent read retained). Device last signed nonce is now 5 (window
+6..21); bump hardware-pay-cases.ts nonces by one before the next run.

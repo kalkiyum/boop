@@ -423,3 +423,7 @@ Git branch and delivery status (verify with Git):
   "Reported by host" because the device cannot verify the chain. Bridge keeps
   the port open after signing to relay it. Test cases moved to last nonce 4;
   19/19 no-press checks pass. Live check pending.
+- Live check of the result screen passed: nonce 5 signed after the user's
+  press, settlement reported back, device answered `BOOP_STATUS Paid
+  9a212d3b`; tx `9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3`
+  finalized, independent read retained.

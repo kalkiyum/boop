@@ -118,8 +118,8 @@ async function deviceSign(command: string, expectedDigest: string): Promise<stri
       const [, digest = '', recipient = '', sponsor = ''] = line.split(' ');
       if (digest !== expectedDigest) { bridge.kill(); throw new Error('Device digest differs from SDK digest'); }
       if (recipient !== PAY_TO || sponsor !== feePayer) { bridge.kill(); throw new Error('Device decoded different accounts'); }
-      console.error(`\n>>> OLED shows 0.050000 CCD, To ${recipient.slice(0, 6)}..${recipient.slice(-4)}, ` +
-        `Fee ${sponsor.slice(0, 6)}..${sponsor.slice(-4)}, code ${digest.slice(0, 8)}. Check it, then press the button once.\n`);
+      console.error(`\n>>> OLED shows 0.050000 CCD, To: Boop demo API, Fee 0 CCD, sponsored, ` +
+        `code ${digest.slice(0, 8)}. Check it, then press the button once.\n`);
     }
     if (line.startsWith('BOOP_PAYSIG ')) {
       const [, digest, sig] = line.split(' ');

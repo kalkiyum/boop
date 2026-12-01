@@ -408,3 +408,10 @@ Git branch and delivery status (verify with Git):
   finalized at height 51548011 (0.05 CCD, energy 635, sponsor fee
   5.284432 CCD). Independent `testnet:tx` read retained. Early-press
   rejection not physically exercised.
+- User reported confusing OLED output: "Cancelled" after a successful press,
+  and truncated addresses for recipient and fee. Root cause of the first: the
+  host bridge's routine final `cancel` overwrote the signed status. Fixed in
+  firmware: idle cancel is a no-op, post-sign status "Approved. Sending",
+  on-device payee allowlist with label "Boop demo API" (closes review
+  finding #1), fee line "Fee 0 CCD, sponsored", new idle screen. Flashed;
+  15/15 no-press checks pass including `payee_not_allowed` and idle cancel.

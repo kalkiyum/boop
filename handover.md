@@ -344,7 +344,7 @@ still unspecified by user).
 ### Open security findings on the `pay` firmware (automated review, November 27)
 
 All three are valid. Each requires a compromised host plus a user press.
-Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed and flashed December 2; all 13 no-press checks pass (firmware/diagnostics/2026-12-02-pay-hardened.txt); live payment on the hardened firmware settled (tx 78f29dfb…35d7); #1 planned via the M2 payee allowlist. Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
+Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed and flashed December 2; all 13 no-press checks pass (firmware/diagnostics/2026-12-02-pay-hardened.txt); live payment on the hardened firmware settled (tx 78f29dfb…35d7); #1 fixed December 2 with an on-device payee allowlist (label shown instead of truncated address). Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
 1. Truncated recipient on OLED (`To 4U4gvp..YNMj`): a host could grind a
    look-alike address. Fix: device payee allowlist (M2 bundle) and/or full
    address paging before a press counts.
@@ -389,3 +389,14 @@ read 5 because of earlier presses since boot; only one signature was emitted.
 The early-press (<2 s) rejection is in code but was not exercised physically.
 Next: M2 (owner/device binding, signed Merkle permission bundle with payee
 allowlist, which also fixes finding #1).
+
+December 2 OLED UX fix (user report): after a press the screen showed
+"Cancelled" (serial-pay.py's routine final `cancel` overwrote the signed
+status), recipient and fee showed truncated addresses, and the idle screen
+still said "SIGNING TEST / NO FUNDS WILL MOVE". Fixed: idle `cancel` is a
+no-op (`BOOP_STATUS Idle`); internal failures use finishRequest; status after
+signing "Approved. Sending"; payee allowlist with label "Boop demo API"
+(rejects other recipients, closes finding #1); fee line "Fee 0 CCD,
+sponsored"; new idle screen. Flashed; 15/15 no-press checks pass
+(firmware/diagnostics/2026-12-02-pay-ux.txt). Device last nonce still 3.
+Live payment to show the new screen awaits the user's go.

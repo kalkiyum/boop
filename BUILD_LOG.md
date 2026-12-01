@@ -384,3 +384,15 @@ Git branch and delivery status (verify with Git):
   request swap before press, and unbounded/hidden nonce in the `pay` command.
   All judged valid (each requires a compromised host and a user press);
   recorded with fixes in handover.md. Firmware unchanged so far.
+
+## December 2, 2026 — Post-merge hardening branch
+
+- PR #1 merged by the user (`5e85be7`). Created `m2-device-hardening` from
+  origin/main and cherry-picked the unmerged security-findings commit.
+- Fixed review findings #2 and #3 in firmware: 2-second minimum on-screen
+  time before a release arms approval (cancel + new request restarts it), and
+  a nonce window of last signed + 16 with the nonce shown on the OLED. Added
+  window and reuse cases to `scripts/hardware-pay-cases.ts`.
+- Both firmware profiles build. Upload failed because the board is not
+  connected (no USB serial port), so nothing is verified on hardware yet. Finding #1
+  (truncated recipient) is planned through the M2 payee allowlist.

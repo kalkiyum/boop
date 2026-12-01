@@ -26,6 +26,10 @@ constexpr uint8_t SDA_PIN = 8;
 constexpr uint8_t SCL_PIN = 9;
 constexpr uint8_t BUTTON_PIN = 4;
 constexpr uint32_t DEBOUNCE_MS = 35;
+// A request must be on screen this long before a release can arm approval, so
+// a host cannot swap the request just before a press lands. Cancel + new
+// request restarts the timer.
+constexpr uint32_t MIN_VIEW_MS = 2000;
 
 #if BOOP_OLED_SH1106
 U8G2_SH1106_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, SCL_PIN, SDA_PIN);
@@ -62,6 +66,10 @@ constexpr uint64_t MAX_PAYMENT_MICROCCD = 1000000; // 1 test CCD per payment.
 // Sponsored V1 simple transfer: 300 base + 2 signatures x 100 + 135 bytes.
 constexpr uint64_t PAYMENT_ENERGY = 635;
 constexpr uint32_t PAYMENT_PAYLOAD_SIZE = 41;
+// Accept only nonces just above the last signed one: a host cannot get a far
+// future nonce approved (signing lockout or a held, later-valid signature).
+// The owner's wallet key also uses this account, hence a small window, not +1.
+constexpr uint64_t NONCE_WINDOW = 16;
 
 enum class RequestKind { Demo, Payment };
 RequestKind requestKind = RequestKind::Demo;
@@ -209,7 +217,8 @@ void initializeKeys() {
 
 void drawPaymentScreen() {
   char line[24];
-  oled.drawStr(0, 10, "BOOP PAY / TESTNET");
+  snprintf(line, sizeof(line), "TESTNET PAY nonce %llu", static_cast<unsigned long long>(payment.nonce));
+  oled.drawStr(0, 10, line);
   snprintf(line, sizeof(line), "%llu.%06llu CCD",
            static_cast<unsigned long long>(payment.amount / 1000000),
            static_cast<unsigned long long>(payment.amount % 1000000));
@@ -287,6 +296,7 @@ void approvePayment() {
 
 void approveRequest() {
   if (!pending || !requestReleased || !keyReady || !displayReady) return;
+  if (static_cast<uint32_t>(millis() - requestedAt) < MIN_VIEW_MS) return;
   if (static_cast<uint32_t>(millis() - requestedAt) >= 60000) {
     cancelRequest("Expired");
     return;
@@ -353,6 +363,7 @@ void handleCommand(const char *line) {
     if (memcmp(sender, ENROLLED_SENDER, 32) != 0) { logLine("BOOP_ERROR sender_not_enrolled"); return; }
     if (request.amount == 0 || request.amount > MAX_PAYMENT_MICROCCD) { logLine("BOOP_ERROR amount_limit"); return; }
     if (request.nonce <= lastSignedNonce) { logLine("BOOP_ERROR nonce_reused"); return; }
+    if (request.nonce > lastSignedNonce + NONCE_WINDOW) { logLine("BOOP_ERROR nonce_window"); return; }
     if (request.expiry == 0 || request.expiry > 0xffffffffULL) { logLine("BOOP_ERROR invalid_expiry"); return; }
     if (!memcmp(request.sponsor, ENROLLED_SENDER, 32) || !memcmp(request.recipient, ENROLLED_SENDER, 32)) {
       logLine("BOOP_ERROR self_reference"); return;
@@ -538,7 +549,7 @@ void loop() {
   }
   if (pending && !rawPressed && !stablePressed &&
       static_cast<uint32_t>(now - lastChange) >= DEBOUNCE_MS &&
-      static_cast<uint32_t>(now - requestedAt) >= DEBOUNCE_MS) requestReleased = true;
+      static_cast<uint32_t>(now - requestedAt) >= MIN_VIEW_MS) requestReleased = true;
   if (pending && static_cast<uint32_t>(now - requestedAt) >= 60000) cancelRequest("Expired");
   if (static_cast<uint32_t>(now - lastHeartbeat) >= 5000) {
     lastHeartbeat = now;

@@ -343,7 +343,8 @@ still unspecified by user).
 
 ### Open security findings on the `pay` firmware (automated review, November 27)
 
-All three are valid and still need fixing. Each requires a compromised host plus a user press.
+All three are valid. Each requires a compromised host plus a user press.
+Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed in code, not yet flashed (board unplugged); #1 planned via the M2 payee allowlist. Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
 1. Truncated recipient on OLED (`To 4U4gvp..YNMj`): a host could grind a
    look-alike address. Fix: device payee allowlist (M2 bundle) and/or full
    address paging before a press counts.
@@ -354,3 +355,18 @@ All three are valid and still need fixing. Each requires a compromised host plus
    permanently; future-nonce signatures can be held (no device clock to bound
    expiry). Fix: accept only lastSignedNonce < n <= lastSignedNonce + small
    window, show nonce, physically confirmed reset path.
+
+## December 2 — PR #1 merged; hardening branch (latest, Claude Code)
+
+User merged PR #1 at `5e85be7` (it contains up to `09f86a3`). New branch
+`m2-device-hardening` from origin/main; carried over the security-findings
+commit. Firmware: `MIN_VIEW_MS` 2000 before a release arms approval,
+`NONCE_WINDOW` 16, nonce shown on the payment screen. Both profiles build
+(22,148 B RAM / 340,645 B flash). Flash failed: no /dev/cu.usbmodem* port.
+
+Next with the board connected: flash SH1106; run
+`npx tsx scripts/hardware-pay-cases.ts > cases.json` and
+`.venv/bin/python scripts/hardware-pay-check.py PORT cases.json` (expects
+nonce 3 pending, 2 reused, 19 and u64 max outside window); then a live
+`npm run x402:pay -- PORT` press test (device nonce will be 3) to confirm a
+press in the first 2 s is ignored and a later press signs. Then M2.

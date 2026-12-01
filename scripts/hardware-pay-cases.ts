@@ -9,13 +9,17 @@ const digest = (amount: bigint, nonce: bigint, expiry: bigint) => Buffer.from(Ac
     .addSponsor(AccountAddress.fromBase58(M)).build()))).toString('hex');
 const cmd = (s: string, amt: string, n: string, e: string) => `pay ${s} ${hex(M)} ${hex(M)} ${amt} ${n} ${e}`;
 console.log(JSON.stringify([
-  { cmd: cmd(hex(A), '50000', '2', '1800000000'), expect: `BOOP_PAY_PENDING ${digest(50000n, 2n, 1800000000n)} ${M} ${M}` },
+  // Device last signed nonce 2 (November 27 settlement); window is +16.
+  { cmd: cmd(hex(A), '50000', '3', '1800000000'), expect: `BOOP_PAY_PENDING ${digest(50000n, 3n, 1800000000n)} ${M} ${M}` },
   { cmd: 'cancel', expect: 'BOOP_STATUS Cancelled' },
   { cmd: cmd(hex(M), '50000', '2', '1800000000'), expect: 'BOOP_ERROR sender_not_enrolled' },
   { cmd: cmd(hex(A), '1000001', '2', '1800000000'), expect: 'BOOP_ERROR amount_limit' },
   { cmd: cmd(hex(A), '0', '2', '1800000000'), expect: 'BOOP_ERROR amount_limit' },
   { cmd: cmd(hex(A), '050000', '2', '1800000000'), expect: 'BOOP_ERROR invalid_payment' },
   { cmd: cmd(hex(A), '50000', '0', '1800000000'), expect: 'BOOP_ERROR nonce_reused' },
+  { cmd: cmd(hex(A), '50000', '2', '1800000000'), expect: 'BOOP_ERROR nonce_reused' },
+  { cmd: cmd(hex(A), '50000', '19', '1800000000'), expect: 'BOOP_ERROR nonce_window' },
+  { cmd: cmd(hex(A), '50000', '18446744073709551615', '1800000000'), expect: 'BOOP_ERROR nonce_window' },
   { cmd: cmd(hex(A), '50000', '2', '1800000000') + ' extra', expect: 'BOOP_ERROR invalid_payment' },
   { cmd: `pay ${hex(A)} ${hex(M)} ${hex(A)} 50000 2 1800000000`, expect: 'BOOP_ERROR self_reference' },
   { cmd: 'payment-sign deadbeef', expect: 'BOOP_ERROR unknown_command' },

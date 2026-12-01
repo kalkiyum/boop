@@ -1,0 +1,12 @@
+{
+  "note": "Renewal of epoch 1: shopper per-payment cap raised, total budget raised, researcher unchanged.",
+  "epoch": 2,
+  "lifetimeHours": 12,
+  "totalBudgetMicroCCD": "600000",
+  "agents": [
+    { "agentId": "researcher", "dailyCapMicroCCD": "200000", "perPaymentCapMicroCCD": "50000",
+      "payees": [{ "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj", "label": "Boop demo API" }] },
+    { "agentId": "shopper", "dailyCapMicroCCD": "400000", "perPaymentCapMicroCCD": "150000",
+      "payees": [{ "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj", "label": "Boop demo API" }] }
+  ]
+}

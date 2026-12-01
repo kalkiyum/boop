@@ -15,7 +15,8 @@
     "enroll:device": "tsx scripts/enroll-device-key.ts",
     "x402:pay": "tsx scripts/x402-paid-request.ts",
     "testnet:tx": "tsx scripts/testnet-tx-check.ts",
-    "wallet:check": "tsx scripts/wallet-check.ts"
+    "wallet:check": "tsx scripts/wallet-check.ts",
+    "bundle:activate": "tsx scripts/bundle-activate.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

@@ -14,3 +14,4 @@ data/
 *.export
 *wallet-export*.json
 secrets/
+.seller-state.json

@@ -20,7 +20,8 @@ def reply(device, prefixes, seconds):
             print(line, flush=True)
         if line.startswith(prefixes):
             return line
-        if line.startswith(('BOOP_ERROR ', 'BOOP_STATUS ')):
+        # The opening `cancel` answers 'BOOP_STATUS Idle' when nothing is pending.
+        if line.startswith(('BOOP_ERROR ', 'BOOP_STATUS ')) and line != 'BOOP_STATUS Idle':
             raise SystemExit(f'Device refused: {line}')
     raise SystemExit(f'No {prefixes} reply')
 

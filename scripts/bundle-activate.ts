@@ -91,7 +91,7 @@ async function main(): Promise<void> {
     ccdscan: `https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=${commitment.transactionHash}`,
     activatedAt: new Date().toISOString(),
   };
-  const out = `docs/evidence/${new Date().toISOString().slice(0, 10)}-bundle-epoch-${e.epoch}.json`;
+  const out = `docs/evidence/${new Date().toLocaleDateString('en-CA')}-bundle-epoch-${e.epoch}.json`;
   writeFileSync(out, `${JSON.stringify(file, null, 2)}\n`);
   console.log(JSON.stringify({ out, envelopeHash: hash, epoch: e.epoch.toString(), commitment: commitment.transactionHash }, null, 2));
 }

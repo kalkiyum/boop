@@ -34,16 +34,18 @@ Sprint: November 24–30, 2026. Checkpoint submitted. Hardware available. Plan a
 
 Exit: OLED/button work, host verifies a hardware signature, and a real testnet payment has an explorer link. A software signature alone does not satisfy this milestone.
 
-## M2 Daily permission bundle — Day 2
+## M2 Daily permission bundle — Day 2 — Complete (December 2, PR #3)
 
-- [ ] Bind the device public key to the verified owner.
-- [ ] Build Merkle tree/proofs over canonical permission leaves, reject duplicate agents.
-- [ ] Sign versioned bundle envelope: domain, network, owner/device binding, root, issue/expiry, epoch and total budget.
-- [ ] Device validates entries against root and displays aggregate budget and changed limits before confirmation.
-- [ ] Persist active epoch and reject old bundles after renewal/restart.
-- [ ] Publish bundle commitment on testnet and verify signatures/proofs at seller.
+- [x] Bind the device public key to the verified owner. The device key is enrolled on the owner's identity-backed account (credential 0, key 1); the device signs bundles as Concordium account messages for that account, so sellers verify them against the owner's finalized on-chain keys (`deviceKeyIndex` + `verifyMessageSignature`).
+- [x] Build Merkle tree/proofs over canonical permission leaves, reject duplicate agents (`packages/protocol/src/bundle.ts`; golden vector recomputed in Python; device rejects `bundle_duplicate_agent`/`bundle_order`).
+- [x] Sign versioned bundle envelope: domain, network (genesis hash), owner account, device key, root, issue/expiry, epoch and total budget (175 bytes, signed only after a press).
+- [x] Device validates entries against root and displays aggregate budget and changed limits before confirmation. The device parses and hashes every leaf itself (`bundle_root_mismatch` on a modified entry), then pages through budget (with previous value), UTC expiry, each agent's New/Changed/Unchanged limits and each payee's full Base58 address; a press counts only after every page was shown.
+- [x] Persist active epoch and reject old bundles after renewal/restart (NVS; `bundle_superseded` after renewal and after an esptool hard reset).
+- [x] Publish bundle commitment on testnet and verify signatures/proofs at seller (RegisterData `BOOP1|epoch|envelope hash`; x402 resource checks commitment, signature, proof, expiry, epoch and payment scope before settlement).
 
 Exit: physical confirmation activates a bundle; modified proof, expired lease and superseded bundle are rejected. Never let the host supply an unchecked summary beside an opaque root.
+
+Evidence (December 2): epoch 1 activated by press (commitment `ed028e28…`), x402 payment by agent `researcher` under it settled (`ceb99e6e…`, height 51549160, seller checks `ok`), epoch 2 renewal by press (commitment `bf341ec3…`). `docs/evidence/2026-12-02-bundle-epoch-{1,2}.json`, `-bundle-seller-check.json` (9/9 seller cases: superseded, modified proof/leaf, expired, wrong signature rejected), `-x402-bundle-*.json`; `firmware/diagnostics/2026-12-02-bundle-{pre,active,live}.txt` (42/42 and 49/49 no-press device cases, restart persistence). Limits: lease expiry on device is enforced through transaction expiry (no device clock) and the displayed date; a renewal starts a fresh spend counter (each bundle is its own budget, confirmed by press); the chain does not enforce which bundle is current, the seller tracks the highest epoch seen; device custody is still 1-of-2 with the owner's wallet key.
 
 ## M3 One real purchase — Day 3
 
@@ -110,6 +112,6 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. M1 complete. Start M2: owner/device binding and the signed Merkle permission bundle.
-2. Replace the device's hard-coded sender/cap with bundle-derived policy; add a dedicated sponsor account so the main account is not the fee payer.
-3. Execute a real paid request and retain the finalized transaction and explorer link.
+1. M1 and M2 complete. Start M3: one real purchase by an agent process (not the operator script) using its bundle leaf, with the seller rejecting an out-of-scope request.
+2. Add a dedicated sponsor/publisher account so the main account is not both fee payer and payee.
+3. Consider persisting seller epoch state per owner and scanning commitments instead of trusting the latest epoch the seller happened to see.

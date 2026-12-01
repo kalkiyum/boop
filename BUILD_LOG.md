@@ -428,3 +428,28 @@ Git branch and delivery status (verify with Git):
   9a212d3b`; tx `9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3`
   finalized, independent read retained.
 - User visually confirmed the PAID result screen. PR #2 ready for merge; next M2.
+
+## 2026-12-02 — M2 daily permission bundle (PR #3)
+
+- PR #2 merged into `main`; new branch `m2-permission-bundle`.
+- Added binary Merkle bundle v1 (protocol + firmware), golden vector checked
+  with an independent Python implementation. Device recomputes the root,
+  reviews every limit/payee address on the OLED and signs the envelope as a
+  Concordium account message after a press; sellers verify against the
+  owner's on-chain keys (owner/device binding). Payments checked against the
+  agent leaf, budgets and lease (tx expiry ≤ bundle expiry). Firmware payee
+  allowlist moved into the bundle.
+- Validation: `npm run check`, `npm test` 34 pass; both firmware envs build
+  (24.8 KB RAM, 351 KB flash); no-press device cases 42/42 (no bundle) and
+  49/49 (epoch 2 active).
+- Live (three presses): epoch 1 activated, commitment `ed028e28…`; x402 paid
+  request by `researcher` settled `ceb99e6e…` (height 51549160, seller scope
+  ok, independent read retained); epoch 2 renewal, commitment `bf341ec3…`.
+  After esptool hard reset the device kept epoch 2 / nonce 6 and refused
+  epochs 1 and 2. Seller check on real bundles 9/9 (superseded, modified
+  proof/leaf, expired, wrong signature rejected; commitments verified).
+- Fixed during the run: serial-bundle.py treated the idle `cancel` reply as a
+  refusal (no signature, retried); first payment attempt expired without a
+  press (user not yet at the prompt; retried). Bundle evidence filenames now
+  use the local date.
+- M2 marked complete in docs/MILESTONES.md. Next: M3.

@@ -1,0 +1,69 @@
+{
+  "envelope": "626f6f703a62756e646c653a76314221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f7961b4b7e8d5951f04c5a6827d10447b7026d59713716b67047670a898ea3407fb1fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc4660000000000000001000000006b0f2f4f000000006b0fd80f000000000007a1200259b93b0ce1b7830ff46bddd193269b7c80b750ca3fb12b9d93ffe18a0d36e2e0",
+  "envelopeHash": "2589bcbfc9c976bb70247ee01d338ee35b7818ce31a26be94df73a0a9a9bdba0",
+  "signature": "5ff324511ab814e9b4e6ecdd3bacd4992aa6364793f19b2aa3f8a1576767f9c11dfc2e94cb67488258a3bc97bddec00b6ce2bb208da15a0dde134eb6326f8e05",
+  "epoch": "1",
+  "issuedAt": "1796157263",
+  "expiresAt": "1796200463",
+  "leaves": [
+    {
+      "agentId": "researcher",
+      "index": 0,
+      "leaf": "010a726573656172636865720000000000030d40000000000000c35001c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be0d426f6f702064656d6f20415049",
+      "proof": [
+        "64861455f31543c8db8972408b26a5dcc04af10a5b338971b8115ee0a7c3afe9"
+      ]
+    },
+    {
+      "agentId": "shopper",
+      "index": 1,
+      "leaf": "010773686f7070657200000000000493e000000000000186a001c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be0d426f6f702064656d6f20415049",
+      "proof": [
+        "a68ffd97aa39b9002ac3fd71fe69e53831f083237e6c6c70c8be21cbed83b237"
+      ]
+    }
+  ],
+  "commitment": {
+    "transactionHash": "ed028e2879ad38884c33514a5a6ec21f686c2ca1adfc4acdc9c155b43a217b27",
+    "blockHash": "fbbd428f7e6b2dd0fc7980018b529b928d9cb8f763f6bf005aa7ed0dca24ff80",
+    "data": "424f4f503100000000000000012589bcbfc9c976bb70247ee01d338ee35b7818ce31a26be94df73a0a9a9bdba0"
+  },
+  "totalBudgetMicroCCD": "500000",
+  "root": "59b93b0ce1b7830ff46bddd193269b7c80b750ca3fb12b9d93ffe18a0d36e2e0",
+  "agents": [
+    {
+      "agentId": "researcher",
+      "dailyCap": "200000",
+      "perPaymentCap": "50000",
+      "payees": [
+        {
+          "address": "c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be",
+          "label": "Boop demo API"
+        }
+      ]
+    },
+    {
+      "agentId": "shopper",
+      "dailyCap": "300000",
+      "perPaymentCap": "100000",
+      "payees": [
+        {
+          "address": "c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be",
+          "label": "Boop demo API"
+        }
+      ]
+    }
+  ],
+  "binding": {
+    "owner": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+    "deviceKey": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466",
+    "credentialIndex": 0,
+    "keyIndex": 1,
+    "accountThreshold": 1,
+    "finalizedBlock": "0f60d97959fc6551b985537ef3ae069726d23570d9724147836a1ae6d0ed1498",
+    "finalizedHeight": "51549077"
+  },
+  "sellerVerified": true,
+  "ccdscan": "https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=ed028e2879ad38884c33514a5a6ec21f686c2ca1adfc4acdc9c155b43a217b27",
+  "activatedAt": "2026-12-01T20:34:57.041Z"
+}

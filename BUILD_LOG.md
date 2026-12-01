@@ -396,3 +396,9 @@ Git branch and delivery status (verify with Git):
 - Both firmware profiles build. Upload failed because the board is not
   connected (no USB serial port), so nothing is verified on hardware yet. Finding #1
   (truncated recipient) is planned through the M2 payee allowlist.
+- Board reconnected. OLED undetected until wiring was reseated. Hardened
+  firmware flashed (hash verified); 13/13 no-press payment checks pass,
+  including nonce reuse (2) and window (19, u64 max). Fixed two test cases
+  that used the now-spent nonce 2. Live payment attempt expired with no
+  button press registered; nothing signed and nonce 3 unused. Live press test
+  still pending.

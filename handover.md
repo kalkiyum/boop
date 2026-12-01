@@ -344,7 +344,7 @@ still unspecified by user).
 ### Open security findings on the `pay` firmware (automated review, November 27)
 
 All three are valid. Each requires a compromised host plus a user press.
-Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed in code, not yet flashed (board unplugged); #1 planned via the M2 payee allowlist. Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
+Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed and flashed December 2; all 13 no-press checks pass (firmware/diagnostics/2026-12-02-pay-hardened.txt); live press test pending; #1 planned via the M2 payee allowlist. Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
 1. Truncated recipient on OLED (`To 4U4gvp..YNMj`): a host could grind a
    look-alike address. Fix: device payee allowlist (M2 bundle) and/or full
    address paging before a press counts.
@@ -370,3 +370,12 @@ Next with the board connected: flash SH1106; run
 nonce 3 pending, 2 reused, 19 and u64 max outside window); then a live
 `npm run x402:pay -- PORT` press test (device nonce will be 3) to confirm a
 press in the first 2 s is ignored and a later press signs. Then M2.
+
+December 2 update: board reconnected; OLED initially undetected (no ACK on
+any scan) until the user reseated wiring. Hardened firmware flashed with hash
+verification; OLED ACK 0x3C and display_initialized=1; 13/13 no-press checks
+pass (fixed two stale test cases that used spent nonce 2). Live `x402:pay`
+attempt (nonce 3, code 1f500f5b) expired with zero button presses
+registered: nothing signed, nonce 3 still unused. Next: rerun live payment
+when the user is at the board; if presses still do not register, check the
+GPIO4 button jumper to GND.

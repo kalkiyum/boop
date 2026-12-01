@@ -20,7 +20,7 @@ console.log(JSON.stringify([
   { cmd: cmd(hex(A), '50000', '2', '1800000000'), expect: 'BOOP_ERROR nonce_reused' },
   { cmd: cmd(hex(A), '50000', '19', '1800000000'), expect: 'BOOP_ERROR nonce_window' },
   { cmd: cmd(hex(A), '50000', '18446744073709551615', '1800000000'), expect: 'BOOP_ERROR nonce_window' },
-  { cmd: cmd(hex(A), '50000', '2', '1800000000') + ' extra', expect: 'BOOP_ERROR invalid_payment' },
-  { cmd: `pay ${hex(A)} ${hex(M)} ${hex(A)} 50000 2 1800000000`, expect: 'BOOP_ERROR self_reference' },
+  { cmd: cmd(hex(A), '50000', '3', '1800000000') + ' extra', expect: 'BOOP_ERROR invalid_payment' },
+  { cmd: `pay ${hex(A)} ${hex(M)} ${hex(A)} 50000 3 1800000000`, expect: 'BOOP_ERROR self_reference' },
   { cmd: 'payment-sign deadbeef', expect: 'BOOP_ERROR unknown_command' },
 ]));

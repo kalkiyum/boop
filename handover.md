@@ -344,7 +344,7 @@ still unspecified by user).
 ### Open security findings on the `pay` firmware (automated review, November 27)
 
 All three are valid. Each requires a compromised host plus a user press.
-Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed and flashed December 2; all 13 no-press checks pass (firmware/diagnostics/2026-12-02-pay-hardened.txt); live press test pending; #1 planned via the M2 payee allowlist. Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
+Status December 2 (branch `m2-device-hardening`): #2 and #3 fixed and flashed December 2; all 13 no-press checks pass (firmware/diagnostics/2026-12-02-pay-hardened.txt); live payment on the hardened firmware settled (tx 78f29dfb…35d7); #1 planned via the M2 payee allowlist. Nonce resync after the owner's wallet key advances the account by more than 16 still needs a physically confirmed path; today it needs NVS erase/reflash.
 1. Truncated recipient on OLED (`To 4U4gvp..YNMj`): a host could grind a
    look-alike address. Fix: device payee allowlist (M2 bundle) and/or full
    address paging before a press counts.
@@ -379,3 +379,13 @@ attempt (nonce 3, code 1f500f5b) expired with zero button presses
 registered: nothing signed, nonce 3 still unused. Next: rerun live payment
 when the user is at the board; if presses still do not register, check the
 GPIO4 button jumper to GND.
+
+December 2 live retest PASSED: nonce 3, code ef903e00, one signature after the
+user's press; facilitator settled tx
+78f29dfb10d4af42c1adcbb9093eea52a103549c50245aae2dfb4d36578835d7, finalized
+height 51548011, 0.05 CCD A → main, energy 635, sponsor fee 5.284432 CCD.
+Device last signed nonce is now 3 (window accepts 4..19). The press counter
+read 5 because of earlier presses since boot; only one signature was emitted.
+The early-press (<2 s) rejection is in code but was not exercised physically.
+Next: M2 (owner/device binding, signed Merkle permission bundle with payee
+allowlist, which also fixes finding #1).

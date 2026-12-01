@@ -402,3 +402,9 @@ Git branch and delivery status (verify with Git):
   that used the now-spent nonce 2. Live payment attempt expired with no
   button press registered; nothing signed and nonce 3 unused. Live press test
   still pending.
+- Live retest passed on hardened firmware: OLED showed nonce 3, user pressed,
+  device signed once; tx
+  `78f29dfb10d4af42c1adcbb9093eea52a103549c50245aae2dfb4d36578835d7`
+  finalized at height 51548011 (0.05 CCD, energy 635, sponsor fee
+  5.284432 CCD). Independent `testnet:tx` read retained. Early-press
+  rejection not physically exercised.

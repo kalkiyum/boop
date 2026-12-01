@@ -423,3 +423,6 @@ reported settlement, device replied `BOOP_STATUS Paid 9a212d3b`. Tx
 9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3 finalized
 (independent read retained). Device last signed nonce is now 5 (window
 6..21); bump hardware-pay-cases.ts nonces by one before the next run.
+User visually confirmed the PAID / "Done. Tx 9a212d3b" / "Reported by host"
+screen on December 2. PR #2 is complete and awaiting the user's merge; next
+work is M2 (owner/device binding, signed daily permission bundle).

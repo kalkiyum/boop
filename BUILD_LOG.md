@@ -427,3 +427,4 @@ Git branch and delivery status (verify with Git):
   press, settlement reported back, device answered `BOOP_STATUS Paid
   9a212d3b`; tx `9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3`
   finalized, independent read retained.
+- User visually confirmed the PAID result screen. PR #2 ready for merge; next M2.

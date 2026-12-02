@@ -22,7 +22,11 @@ export interface Policy {
   epoch: number;
   lifetimeHours: number;
   totalBudgetMicroCCD: string;
-  agents: { agentId: string; dailyCapMicroCCD: string; perPaymentCapMicroCCD: string; payees: { account: string; label: string }[] }[];
+  agents: {
+    agentId: string; wallet: string; badge: string;
+    dailyCapMicroCCD: string; perPaymentCapMicroCCD: string; walletCapMicroCCD: string;
+    payees: { account: string; label: string }[];
+  }[];
 }
 
 /** Policy file to an unsigned bundle. Agents and payees are sorted canonically. */
@@ -33,8 +37,11 @@ export function policyToBundle(policy: Policy, nowSeconds: number): Bundle {
   }
   const leaves: AgentLeaf[] = policy.agents.map((agent) => ({
     agentId: agent.agentId,
+    wallet: accountHex(agent.wallet),
+    badge: micro(agent.badge, 'badge'),
     dailyCap: micro(agent.dailyCapMicroCCD, 'dailyCapMicroCCD'),
     perPaymentCap: micro(agent.perPaymentCapMicroCCD, 'perPaymentCapMicroCCD'),
+    walletCap: micro(agent.walletCapMicroCCD, 'walletCapMicroCCD'),
     payees: agent.payees.map((p) => ({ address: accountHex(p.account), label: p.label }))
       .sort((a, b) => (a.address < b.address ? -1 : 1)),
   })).sort((a, b) => (a.agentId < b.agentId ? -1 : a.agentId > b.agentId ? 1 : 0));
@@ -56,7 +63,7 @@ export interface BundleFile {
   expiresAt: string;
   leaves: { agentId: string; index: number; leaf: string; proof: string[] }[];
   /** Decoded leaves for people and clients; sellers trust only the proof-checked leaf bytes. */
-  agents: { agentId: string; dailyCap: string; perPaymentCap: string; payees: { address: string; label: string }[] }[];
+  agents: { agentId: string; wallet: string; badge: string; dailyCap: string; perPaymentCap: string; walletCap: string; payees: { address: string; label: string }[] }[];
   commitment: { transactionHash: string; blockHash: string; data: string };
 }
 

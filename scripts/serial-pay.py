@@ -5,8 +5,8 @@ import time
 import serial
 
 port, command = sys.argv[1:]
-if not command.startswith('pay ') or len(command) > 300:
-    raise SystemExit('Expected a single pay command')
+if not command.startswith(('pay ', 'fund ')) or len(command) > 300:
+    raise SystemExit('Expected a single pay or fund command')
 with serial.Serial(port, 115200, timeout=0.2, exclusive=True) as device:
     # Opening the COM bridge may reset some boards. Wait for startup diagnostics.
     time.sleep(4)

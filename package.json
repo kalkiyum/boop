@@ -16,7 +16,12 @@
     "x402:pay": "tsx scripts/x402-paid-request.ts",
     "testnet:tx": "tsx scripts/testnet-tx-check.ts",
     "wallet:check": "tsx scripts/wallet-check.ts",
-    "bundle:activate": "tsx scripts/bundle-activate.ts"
+    "bundle:activate": "tsx scripts/bundle-activate.ts",
+    "seller": "tsx scripts/seller.ts",
+    "agent:buy": "tsx scripts/agent-buy.ts",
+    "agent:mcp": "tsx scripts/agent-mcp.ts",
+    "agent:topup": "tsx scripts/agent-topup.ts",
+    "agent:register": "tsx scripts/agent-register.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",
@@ -25,6 +30,7 @@
   },
   "dependencies": {
     "@concordium/web-sdk": "12.0.3",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@x402/concordium": "2.32.0",
     "@x402/core": "2.32.0"
   }

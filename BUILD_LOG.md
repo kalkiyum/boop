@@ -453,3 +453,27 @@ Git branch and delivery status (verify with Git):
   press (user not yet at the prompt; retried). Bundle evidence filenames now
   use the local date.
 - M2 marked complete in docs/MILESTONES.md. Next: M3.
+
+## 2026-12-02 — M3 host and firmware code (branch `m3-real-purchase`)
+
+- PR #3 merged; branch from `main` `71f1695`.
+- Bundle v2 (wallet, badge, wallet cap per agent) in protocol and firmware;
+  golden vector recomputed independently in Python. Firmware `fund` command.
+- Added CIS-8004 badge/Agent Card verifier (layouts checked against live
+  registry records and the registry service's own builders), durable JSON
+  state, top-up planner/reconciler, paid seller, agent client, MCP server,
+  registration tool. `x402-paid-request.ts` now pays the shared seller.
+- A `setAgentURI` encoding slip (missing option tag) was caught against the
+  captured registry vector and fixed before use.
+- Validation: `npm run check`; `npm test` 49 pass (purchase tests use real HTTP
+  with software chain/facilitator/device stand-ins: not settlement proof); demo
+  ok; sh1106 and ssd1306 build. Live: seller returned a 402 offer, `mint`
+  simulated successfully on testnet (not submitted), MCP handshake and refusal
+  of an undecodable (v1) bundle. Nothing signed, submitted, flashed or spent.
+- Dependency: `@modelcontextprotocol/sdk` 1.32.2 pinned. npm audit: 3 moderate,
+  all the known SDK uuid chain.
+- Decisions: existing agent = Claude Code headless through MCP. The owner's
+  exported key was approved for enrollment, so minting with it waits for the
+  user.
+- Blockers: the ESP32 is not visible on USB (upload failed before writing);
+  agent wallet account; Agent Card host (repository is private).

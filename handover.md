@@ -467,3 +467,30 @@ sponsor, publisher and payee; settlement result on OLED is host-reported.
 
 Next: user reviews/merges PR #3; then M3 (agent process makes a real purchase
 with its leaf; seller rejects out-of-scope), dedicated sponsor account.
+
+## December 2 — M3 in progress (branch `m3-real-purchase`)
+
+PR #3 merged. All M3 code is written and tested in software; **no M3 live or
+hardware evidence exists yet**. Design and limits: `docs/ARCHITECTURE.md`
+("Agent wallets, purchases and bundle v2"); commands: `docs/INTEGRATIONS.md`
+("Agent purchase (M3)").
+
+The board still runs M2 firmware (format 1, epoch 2 expired). After flashing,
+format 1 is no longer active but epoch/issue time stay monotonic: next epoch is
+3 or higher. Owner next nonce 7, device last signed 6.
+
+Needed from the user: (1) board back on USB; (2) a throwaway testnet wallet
+account for the agent, small balance, key in `~/boop-secrets/W.signkey`, address
+in `config/testnet.json`; preferably another for the sponsor; (3) a public https
+host for the Agent Card (repo is private); (4) approval to mint the badge with
+`A.signkey`.
+
+Then: flash sh1106; run `hardware-bundle-cases.ts pre 2 ISSUED_AT`; mint; card,
+host, uri, wallet, check; write `policies/demo-epoch-3.json` with wallet and
+badge; activate (press); active cases; `agent:topup` (press); `npm run seller`;
+real purchase by headless Claude Code through MCP; refusals for expired agent,
+wrong payee and over-cap; retain evidence in `docs/evidence/`.
+
+`bundle-seller-check.ts` still expects a two-agent bundle (shopper, researcher).
+Known for M4: a device-signed nonce whose transaction expires unused is refused
+by the device afterwards.

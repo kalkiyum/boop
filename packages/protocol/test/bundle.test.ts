@@ -22,13 +22,14 @@ const base = {
   totalBudget: 2_000_000n,
 };
 const leaf = (agentId: string, payees = [{ address: '33'.repeat(32), label: 'Seller A' }]): AgentLeaf => ({
-  agentId, dailyCap: 1_000_000n, perPaymentCap: 100_000n, payees,
+  agentId, wallet: Buffer.alloc(32, agentId).toString('hex'), badge: 1628n,
+  dailyCap: 1_000_000n, perPaymentCap: 100_000n, walletCap: 300_000n, payees,
 });
 
 test('leaf encoding round-trips and matches the fixed byte layout', () => {
   const bytes = encodeLeaf(leaf('ab'), owner);
   assert.equal(bytes.toString('hex'),
-    '01' + '02' + '6162' + '00000000000f4240' + '00000000000186a0' + '01' + '33'.repeat(32) + '08' + Buffer.from('Seller A').toString('hex'));
+    '02' + '02' + '6162' + '6162'.repeat(16) + '000000000000065c' + '00000000000f4240' + '00000000000186a0' + '00000000000493e0' + '01' + '33'.repeat(32) + '08' + Buffer.from('Seller A').toString('hex'));
   assert.deepEqual(decodeLeaf(bytes, owner), leaf('ab'));
   assert.throws(() => decodeLeaf(Buffer.concat([bytes, Buffer.from([0])]), owner), /Trailing/);
 });
@@ -37,17 +38,22 @@ test('golden vector shared with the firmware', () => {
   const bundle = buildBundle(base, [leaf('alpha'), leaf('beta', [{ address: '44'.repeat(32), label: 'Seller B' }]), leaf('gamma')]);
   const envelope = encodeEnvelope(bundle.envelope);
   assert.equal(envelope.length, ENVELOPE_SIZE);
-  assert.equal(bundle.envelope.root, '26d71d65d1f0d40c7118f40e68493944fe8a3bf516bff3ceb8005c98fd7680db');
-  assert.equal(envelopeHash(envelope), '4b3597d8ca3420714c2209afef014c367799127b50d9e3b68589108aa55dbc3a'); // Recomputed independently with Python hashlib.
+  assert.equal(bundle.envelope.root, 'f8cf408e879b77236f2c3953165a3e733a74cfdd9dc084b85ecede6c67245dc2');
+  assert.equal(envelopeHash(envelope), 'd64311cc343596908fcc0d7856efce926abc63a876abfb24fd5d091de0b37b21'); // Recomputed independently with Python hashlib.
 });
 
 test('rejects duplicate, unsorted and out-of-range leaves', () => {
   assert.throws(() => checkLeafSet([leaf('a'), leaf('a')], owner, 2_000_000n), /Duplicate agent/);
   assert.throws(() => checkLeafSet([leaf('b'), leaf('a')], owner, 2_000_000n), /sorted/);
   assert.throws(() => checkLeafSet([leaf('a')], owner, 999_999n), /exceeds total/);
-  assert.throws(() => checkLeafSet([{ ...leaf('a'), perPaymentCap: 1_000_001n, dailyCap: 2_000_000n }], owner, 2_000_000n), /Per-payment/);
+  assert.throws(() => checkLeafSet([{ ...leaf('a'), perPaymentCap: 1_000_001n, dailyCap: 2_000_000n, walletCap: 1_000_001n }], owner, 2_000_000n), /Per-payment/);
   assert.throws(() => checkLeafSet([leaf('a', [{ address: owner, label: 'Self' }])], owner, 2_000_000n), /Owner account/);
   assert.throws(() => checkLeafSet([leaf('a', [{ address: '44'.repeat(32), label: 'B' }, { address: '33'.repeat(32), label: 'A' }])], owner, 2_000_000n), /sorted/);
+  assert.throws(() => checkLeafSet([{ ...leaf('a'), walletCap: 99_999n }], owner, 2_000_000n), /Wallet cap/);
+  assert.throws(() => checkLeafSet([{ ...leaf('a'), walletCap: 1_000_001n, dailyCap: 2_000_000n }], owner, 2_000_000n), /Wallet cap/);
+  assert.throws(() => checkLeafSet([{ ...leaf('a'), wallet: owner }], owner, 2_000_000n), /agent wallet/);
+  assert.throws(() => checkLeafSet([{ ...leaf('a'), wallet: '33'.repeat(32) }], owner, 2_000_000n), /its own payee/);
+  assert.throws(() => checkLeafSet([leaf('a'), { ...leaf('b'), wallet: leaf('a').wallet }], owner, 2_000_000n), /share a wallet/);
   assert.throws(() => checkLeafSet([leaf('Bad_Id')], owner, 2_000_000n), /agent id/);
   assert.throws(() => checkLeafSet([leaf('a', [{ address: '33'.repeat(32), label: 'x‮y' }])], owner, 2_000_000n), /label/);
 });

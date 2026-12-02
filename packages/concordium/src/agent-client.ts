@@ -1,0 +1,218 @@
+import { AccountAddress, buildBasicAccountSigner, TransactionHash, type AccountInfo } from '@concordium/web-sdk';
+import { Transaction } from '@concordium/web-sdk/transactions';
+import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from '@x402/core/http';
+import type { PaymentPayload, PaymentRequired, PaymentRequirements } from '@x402/core/types';
+import type { Envelope, AgentLeaf } from '../../protocol/src/bundle.js';
+import { commitmentData } from '../../protocol/src/bundle.js';
+import { accountHex, presentFor, type BundleFile } from './bundle-file.js';
+import { checkPaymentScope, PermissionRejected, verifyPresentedPermission } from './bundle-verify.js';
+import type { TransferOutcome } from './chain.js';
+import type { Store } from './json-store.js';
+import { buildAgentTransfer, toJsonSafe } from './x402-payment.js';
+
+// The agent's own wallet client. It holds only the agent wallet's key, refuses
+// payments outside its device-signed leaf before signing, and never signs a
+// second payment while an earlier one could still settle.
+
+export interface PurchaseRecord {
+  url: string;
+  epoch: string;
+  requestId: string;
+  amount: string;
+  payTo: string;
+  nonce: string;
+  expiry: number;
+  payment: PaymentPayload;
+  /** `open` reserves the amount until the chain settles or provably drops it. */
+  status: 'open' | 'settled' | 'dropped';
+  transaction?: string;
+  lastError?: string;
+}
+export interface PurchaseState { records: PurchaseRecord[] }
+
+export class PurchaseRefused extends Error {
+  constructor(readonly reason: string, readonly by: 'agent' | 'seller', readonly detail?: unknown) { super(`${by}: ${reason}`); }
+}
+
+export interface AgentDeps {
+  agentId: string;
+  wallet: string; // Base58
+  signKey: string;
+  bundle: BundleFile;
+  network: string;
+  store: Store<PurchaseState>;
+  now: () => number;
+  fetch: typeof fetch;
+  chain: {
+    ownerAccount(): Promise<Pick<AccountInfo, 'accountThreshold' | 'accountCredentials' | 'accountAddress'>>;
+    commitment(hash: string, data: Buffer): Promise<boolean>;
+    wallet(): Promise<{ balance: bigint; nonce: bigint }>;
+    outcome(hash: string): Promise<TransferOutcome>;
+    finalizedTime(): Promise<number>;
+    /** Finalized nonce: above a record's nonce, that nonce is spent. */
+    finalizedNonce(): Promise<bigint>;
+  };
+}
+
+const PAYMENT_TTL = 120;
+
+export function spentInEpoch(state: PurchaseState, epoch: string): bigint {
+  return state.records.filter((r) => r.epoch === epoch && r.status !== 'dropped').reduce((n, r) => n + BigInt(r.amount), 0n);
+}
+
+/** Pure permission check, run before any signature exists. */
+export function preflight(p: {
+  requirements: PaymentRequirements; envelope: Envelope; leaf: AgentLeaf; wallet: string; network: string;
+  now: number; spent: bigint; balance: bigint;
+}): string {
+  const { requirements: r, leaf, envelope } = p;
+  if (r.scheme !== 'exact' || r.network !== p.network || r.asset !== 'CCD') return 'unsupported_requirement';
+  if (!/^[1-9][0-9]{0,18}$/.test(r.amount) || typeof r.extra?.feePayer !== 'string' || typeof r.extra.requestId !== 'string') return 'unsupported_requirement';
+  if (leaf.wallet !== p.wallet) return 'wallet_not_in_leaf';
+  let recipient: string, sponsor: string;
+  try { recipient = accountHex(r.payTo); sponsor = accountHex(r.extra.feePayer); } catch { return 'unsupported_requirement'; }
+  if (sponsor === p.wallet) return 'unsponsored_payment';
+  const amount = BigInt(r.amount);
+  if (BigInt(p.now) >= envelope.expiresAt) return 'expired';
+  const scope = checkPaymentScope(envelope, leaf, { sender: p.wallet, recipient, amount, expiry: BigInt(p.now + PAYMENT_TTL) });
+  if (scope !== 'ok') return scope;
+  if (p.spent + amount > leaf.dailyCap) return 'daily_cap';
+  if (p.balance < amount) return 'insufficient_balance';
+  return 'ok';
+}
+
+export function createAgent(deps: AgentDeps) {
+  const permission = presentFor(deps.bundle, deps.agentId);
+  const walletHex = accountHex(deps.wallet);
+
+  async function verified(): Promise<{ envelope: Envelope; leaf: AgentLeaf }> {
+    let checked;
+    try {
+      checked = await verifyPresentedPermission(permission, {
+        now: BigInt(deps.now()), latestEpoch: BigInt(deps.bundle.epoch), ownerAccount: await deps.chain.ownerAccount(),
+      });
+    } catch (error) {
+      if (error instanceof PermissionRejected) throw new PurchaseRefused(error.reason, 'agent');
+      throw error;
+    }
+    if (!(await deps.chain.commitment(permission.commitment, commitmentData(Buffer.from(permission.envelope, 'hex'))))) {
+      throw new PurchaseRefused('commitment_missing', 'agent');
+    }
+    return checked;
+  }
+
+  function update(record: PurchaseRecord): void {
+    const state = deps.store.read();
+    const index = state.records.findIndex((r) => r.nonce === record.nonce && r.requestId === record.requestId);
+    if (index < 0) state.records.push(record); else state.records[index] = record;
+    deps.store.write(state);
+  }
+
+  /** Drop an open payment only when the chain proves it can no longer happen. */
+  async function reconcile(record: PurchaseRecord): Promise<'dropped' | 'used' | 'may_settle'> {
+    const time = await deps.chain.finalizedTime();
+    const nonce = await deps.chain.finalizedNonce();
+    if (nonce > BigInt(record.nonce)) {
+      const outcome = record.transaction ? await deps.chain.outcome(record.transaction) : undefined;
+      if (outcome?.state === 'failed') { update({ ...record, status: 'dropped' }); return 'dropped'; }
+      return 'used'; // Paid: the seller may still owe the delivery.
+    }
+    if (time > record.expiry) { update({ ...record, status: 'dropped' }); return 'dropped'; }
+    return 'may_settle';
+  }
+
+  async function pay(record: PurchaseRecord): Promise<{ body: unknown; transaction: string }> {
+    let response: Response;
+    try {
+      response = await deps.fetch(record.url, {
+        redirect: 'error', signal: AbortSignal.timeout(150_000), headers: {
+          'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(record.payment),
+          'BOOP-PERMISSION': Buffer.from(JSON.stringify(permission)).toString('base64'),
+        },
+      });
+    } catch (error) {
+      update({ ...record, lastError: 'no_response' });
+      throw new PurchaseRefused('no_response', 'seller', error instanceof Error ? error.message : undefined);
+    }
+    const body = await response.json().catch(() => undefined) as { error?: string; transaction?: string } | undefined;
+    if (response.status !== 200) {
+      const reason = body?.error ?? `http_${response.status}`;
+      const hash = body?.transaction;
+      update({ ...record, lastError: reason, ...(typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash) ? { transaction: hash } : {}) });
+      throw new PurchaseRefused(reason, 'seller', body);
+    }
+    const header = response.headers.get('payment-response');
+    const settlement = header ? decodePaymentResponseHeader(header) : undefined;
+    const transaction = settlement?.transaction;
+    if (!settlement?.success || !transaction || !/^[0-9a-f]{64}$/.test(transaction)) {
+      update({ ...record, lastError: 'missing_receipt' });
+      throw new PurchaseRefused('missing_receipt', 'seller');
+    }
+    // Do not take the seller's word for settlement.
+    const outcome = await deps.chain.outcome(transaction);
+    if (outcome.state !== 'finalized' || outcome.sender !== deps.wallet || outcome.recipient !== record.payTo || outcome.amount !== record.amount) {
+      update({ ...record, lastError: 'receipt_not_on_chain' });
+      throw new PurchaseRefused('receipt_not_on_chain', 'seller', outcome);
+    }
+    update({ ...record, status: 'settled', transaction });
+    return { body, transaction };
+  }
+
+  return {
+    async status() {
+      const { envelope, leaf } = await verified();
+      const { balance } = await deps.chain.wallet();
+      return { agentId: leaf.agentId, epoch: envelope.epoch, expiresAt: envelope.expiresAt, leaf, balance, spent: spentInEpoch(deps.store.read(), envelope.epoch.toString()) };
+    },
+    async buy(url: string): Promise<{ body: unknown; transaction: string; amount: string; resumed: boolean }> {
+      const open = deps.store.read().records.find((r) => r.status === 'open');
+      if (open) {
+        // Finish the earlier payment first: the identical signed bytes cannot pay twice.
+        const state = await reconcile(open);
+        if (state !== 'dropped') {
+          if (open.url === url) {
+            try {
+              return { ...(await pay(open)), amount: open.amount, resumed: true };
+            } catch (error) {
+              // Paid, past its expiry and the seller will not deliver: stop retrying, keep it counted.
+              if (state === 'used' && error instanceof PurchaseRefused && error.reason !== 'no_response' && deps.now() > open.expiry) {
+                update({ ...open, status: 'settled', lastError: error.reason });
+              }
+              throw error;
+            }
+          }
+          if (state === 'may_settle') throw new PurchaseRefused('earlier_payment_unresolved', 'agent', { url: open.url, expiry: open.expiry });
+          update({ ...open, status: 'settled', lastError: 'undelivered' });
+        }
+      }
+      const { envelope, leaf } = await verified();
+      const first = await deps.fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
+      const header = first.headers.get('payment-required');
+      if (first.status !== 402 || !header) throw new PurchaseRefused(`expected_402_got_${first.status}`, 'seller');
+      const required = decodePaymentRequiredHeader(header) as PaymentRequired;
+      const requirements = required.accepts.find((r) => r.scheme === 'exact' && r.network === deps.network && r.asset === 'CCD');
+      if (!requirements) throw new PurchaseRefused('unsupported_requirement', 'agent');
+      const { balance, nonce } = await deps.chain.wallet();
+      const epoch = envelope.epoch.toString();
+      const verdict = preflight({
+        requirements, envelope, leaf, wallet: walletHex, network: deps.network, now: deps.now(),
+        spent: spentInEpoch(deps.store.read(), epoch), balance,
+      });
+      if (verdict !== 'ok') throw new PurchaseRefused(verdict, 'agent', { payTo: requirements.payTo, amount: requirements.amount });
+      const expiry = deps.now() + PAYMENT_TTL;
+      const requestId = String(requirements.extra.requestId);
+      const signable = buildAgentTransfer({ requirements, sender: deps.wallet, nonce, expiry, requestId });
+      const signed = await Transaction.sign(signable, buildBasicAccountSigner(deps.signKey));
+      const record: PurchaseRecord = {
+        url, epoch, requestId, amount: requirements.amount, payTo: requirements.payTo, nonce: nonce.toString(), expiry, status: 'open',
+        payment: {
+          x402Version: 2, resource: required.resource!, accepted: requirements,
+          payload: { signedTransaction: toJsonSafe(Transaction.toJSON(signed)) as Record<string, unknown> },
+        },
+      };
+      update(record); // Reserved and durable before the payment leaves the agent.
+      return { ...(await pay(record)), amount: record.amount, resumed: false };
+    },
+  };
+}
+export type Agent = ReturnType<typeof createAgent>;

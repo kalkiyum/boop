@@ -496,3 +496,13 @@ Git branch and delivery status (verify with Git):
   (`2026-12-02-bundle-v2-pre.txt`). A first run was 58/60 from a test-data bug
   (fake wallet repeated the agent id, so a replace hit the id); device behavior
   was correct, test fixed. 51 host tests pass.
+- User approved minting with `A.signkey` (and the two follow-up updates) and a
+  public gist for the card. Minted CIS-8004 agent **#1632** (`27b594b2…`),
+  published the card at a revision-pinned gist URL, anchored URL and hash
+  (`6eb4fb57…`). Live seller-side check: ok; wrong owner, wrong wallet, tampered
+  card and another agent's token all refused (`2026-12-02-agent-card-check.txt`).
+  Owner next nonce 9 (device last signed 6, window up to 22).
+- User suggested reusing the two existing accounts for the agent wallet. Not
+  possible without giving the agent the owner's key or the main funded account:
+  owner, agent wallet and seller must be three different accounts. One new
+  account is still needed.

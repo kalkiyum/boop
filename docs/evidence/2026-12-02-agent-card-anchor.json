@@ -1,0 +1,8 @@
+{
+  "method": "setAgentURI",
+  "tokenId": "1632",
+  "uri": "https://gist.githubusercontent.com/kalkiyum/82b36b52fa6bb9e436e57e56edbdbf77/raw/1fc98902dc279e0e5780c662ac67f27af0ddeabe/researcher.json",
+  "cardHash": "040b19769f8347fdd7ea0c848da8287c2298ca1961e49b17974b5467069077d7",
+  "transactionHash": "6eb4fb57dd8af3e7ace13d9647f894e8fdf817a1f01bb995493fb14559463420",
+  "block": "52f9bf2c21aefedc6b652e1471739bbf75970297b58a8a9a2880be96be59498d"
+}

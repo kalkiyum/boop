@@ -1,0 +1,7 @@
+{"tokenId":"1632","owner":"1b4b7e8d5951f04c5a6827d10447b7026d59713716b67047670a898ea3407fb1","revoked":false,"uri":"https://gist.githubusercontent.com/kalkiyum/82b36b52fa6bb9e436e57e56edbdbf77/raw/1fc98902dc279e0e5780c662ac67f27af0ddeabe/researcher.json","cardHash":"040b19769f8347fdd7ea0c848da8287c2298ca1961e49b17974b5467069077d7","wallet":"1b4b7e8d5951f04c5a6827d10447b7026d59713716b67047670a898ea3407fb1"}
+owner/owner wallet: ok
+other wallet: badge_wallet_mismatch
+wrong owner: badge_owner_mismatch
+tampered card: card_mismatch
+other agent, its card: card_wrong_agent
+owner nonce 9 19956270026

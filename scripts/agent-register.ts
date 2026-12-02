@@ -36,12 +36,12 @@ async function main(): Promise<void> {
   if (step === 'card') {
     const [agentId = '', out = ''] = rest;
     if (!out) throw new Error('Usage: card TOKEN AGENT OUT.json');
-    const { wallet } = agentConfig(config, agentId);
+    if (!Object.hasOwn(config.agents, agentId)) throw new Error('Unknown agent');
     const card = {
       name: `Boop ${agentId}`, description: 'Testnet demo agent whose spending is limited by a Boop hardware-signed daily permission.',
-      url: config.service, version: '0.1.0', active: true,
+      version: '0.1.0', active: true,
       registrations: [{ agentId: Number(tokenId), agentRegistry: `ccd:${TESTNET_GENESIS.slice(0, 32)}:${REGISTRY_INDEX}.0` }],
-      ownerAccount: OWNER_ACCOUNT, agentWallet: wallet,
+      ownerAccount: OWNER_ACCOUNT, // The paying wallet is read from the registry, not from this file.
     };
     const bytes = Buffer.from(`${JSON.stringify(card, null, 2)}\n`);
     writeFileSync(out, bytes);

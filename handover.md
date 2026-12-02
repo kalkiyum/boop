@@ -499,3 +499,6 @@ blocked until a v2 bundle). OLED fails: SDA/GPIO8 is intermittently stuck LOW or
 silent; user is rechecking the wiring. Next: restored OLED, then `pre` cases.
 Update: OLED answers again (marginal wiring), M3 pre cases 60/60. Waiting on
 the agent wallet account, mint approval and Agent Card host.
+Update: badge #1632 minted, card published (gist) and anchored; owner next nonce
+9. Only missing input: agent wallet account (0 balance is best, the device
+top-up funds it), then `agent:register -- wallet 1632 researcher`.

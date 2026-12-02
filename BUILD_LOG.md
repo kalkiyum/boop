@@ -520,3 +520,20 @@ Git branch and delivery status (verify with Git):
   the request was pending, so the device cancelled it ("Display unavailable") and
   signed nothing; nothing published. After a reset: both I2C lines HIGH, no ACK.
   Wiring fault again (`firmware/diagnostics/2026-12-02-oled-lost-during-approval.txt`).
+- After rewiring: five good resets in a row, then epoch 3 approved on the device
+  (an early press was ignored because not every page had been shown).
+  Commitment `6bcca9be…`. 69/69 active no-press device cases.
+- Top-up planned 0: the new wallet was pre-funded with 20,000 test CCD, above its
+  0.1 CCD cap. Until it is emptied the wallet cap does not bound this agent.
+- First live purchase (`d7d367e1…`) settled, but the seller answered
+  `settlement_unknown`: the SDK's getAccountTransactionHash omits the block item
+  prefix, so the precomputed hash never appears on chain. The agent did not pay
+  again and kept the amount counted. Fixed with `blockItemHash` (seller and
+  top-up), regression test uses that transaction. One manual step: the wrong hash
+  in the local seller ledger was replaced with the proven one; the agent's retry
+  then received the report with no second payment.
+- Second purchase clean (`26d1f201…`). Memo confirmed as unprefixed hex. Third
+  refused (`daily_cap`). `scripts/agent-refusals.ts`: hostile seller and hostile
+  agent cases all refused; wallet nonce and balance unchanged. 52 host tests.
+- Limit: the headless agent runs in this repo, so it also reads CLAUDE.md as
+  context; it had no tools other than Boop's.

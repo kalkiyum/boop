@@ -60,3 +60,13 @@ export function wireTransaction(payload: unknown): WireTransaction | undefined {
 export function memoMatches(memo: unknown, requestId: string): boolean {
   return memo === `0020${requestMemo(requestId).toString('hex')}`;
 }
+
+/**
+ * Hash the node reports for a fully signed sponsored transaction. It covers the whole
+ * block item; the SDK's getAccountTransactionHash omits the block item prefix, so its
+ * value never appears on chain (seen on testnet, transaction d7d367e1).
+ */
+export function blockItemHash(sponsored: unknown): string {
+  const final = Transaction.finalize(Transaction.signableFromJSON(sponsored as never));
+  return createHash('sha256').update(Transaction.serializeBlockItem(final)).digest('hex');
+}

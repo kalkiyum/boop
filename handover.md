@@ -508,3 +508,8 @@ Update: wallet `4jZQFt…K4wC` bound to #1632 (`e74156e9…`), key in `W.signkey
 with the user at the board, `npm run bundle:activate -- PORT
 policies/demo-epoch-3.json` (press within 180 s), then `agent:topup` (press
 within 60 s), purchase, refusals, and an expired attempt after the 1 hour lease.
+
+Update: epoch 3 active until 11:54 UTC; purchases `d7d367e1…`, `26d1f201…` done
+and refusals recorded. Left for M3: expired-agent run (after 11:54 UTC) and a
+real device top-up, which needs the agent wallet below its 0.1 CCD cap (it was
+pre-funded with 20,000 CCD; moving that out needs the user's approval).

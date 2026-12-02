@@ -1,0 +1,36 @@
+{
+  "note": "Public bytes of a settled testnet payment.",
+  "transaction": "d7d367e1558b5ced3b6fe7994f28bb60f6399efff2f36c1c19a230395664f189",
+  "sponsored": {
+    "version": 1,
+    "signatures": {
+      "sender": {
+        "0": {
+          "0": "ddf2034b0d6bc77525a01e3b162d6119c4dbfa08c0f74bae5c1a5249a17d8263521895a87065ca64f968141a78d98aade86eb84232c950f586e011edd10d4b0c"
+        }
+      },
+      "sponsor": {
+        "0": {
+          "0": "3c00f90f1aa182da404573d282222f1061cfb8af4cff08d9f2bef32ce74130de47d288c17718470cdd528a661668463caeb9594983c11bedad63be3ac6455f04"
+        }
+      }
+    },
+    "header": {
+      "sender": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
+      "nonce": 1,
+      "expiry": 1796209034,
+      "executionEnergyAmount": 300,
+      "numSignatures": 1,
+      "sponsor": {
+        "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "numSignatures": 1
+      }
+    },
+    "payload": {
+      "type": "transferWithMemo",
+      "toAddress": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "memo": "0020ca8710bb1dd5acae391dca449d38c7efc0a79af324a889667f239a0e2cf361b5",
+      "amount": "50000"
+    }
+  }
+}

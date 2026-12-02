@@ -1,0 +1,6 @@
+{"at":"2026-12-02T10:55:24.158Z","decision":"refused","error":"settlement_unknown","agentId":"researcher","epoch":"3","sender":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC","transaction":"cad64db0fe30700a928f61dc69ef71a36e6b8b8006203fe3577ad0840dcd4c6b"}
+{"at":"2026-12-02T10:58:00.185Z","decision":"delivered","agentId":"researcher","epoch":"3","sender":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC","transaction":"26d1f2017746b9da4d0d9bbf6b1d5688687c36b01668d955270104a09e17e5c0"}
+{"at":"2026-12-02T10:58:50.975Z","decision":"refused","error":"payee_not_allowed","agentId":"researcher","epoch":"3","sender":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC"}
+{"at":"2026-12-02T10:58:51.827Z","decision":"refused","error":"amount_over_cap","agentId":"researcher","epoch":"3","sender":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC"}
+{"at":"2026-12-02T10:58:52.664Z","decision":"refused","error":"bad_proof","sender":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC"}
+{"at":"2026-12-02T10:58:52.671Z","decision":"refused","error":"boop_permission_required","sender":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC"}

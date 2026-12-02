@@ -1,0 +1,47 @@
+{
+  "at": "2026-12-02T10:58:53.442Z",
+  "epoch": "3",
+  "expiresAt": "1796212447",
+  "expired": false,
+  "before": {
+    "nonce": "3",
+    "balance": "19999900000"
+  },
+  "after": {
+    "nonce": "3",
+    "balance": "19999900000"
+  },
+  "unchanged": true,
+  "results": [
+    {
+      "case": "hostile seller, other payee",
+      "outcome": "agent: payee_not_allowed",
+      "signedPaymentsReceived": 0
+    },
+    {
+      "case": "hostile seller, price above cap",
+      "outcome": "agent: amount_over_cap",
+      "signedPaymentsReceived": 0
+    },
+    {
+      "case": "hostile agent, other payee",
+      "status": 403,
+      "outcome": "payee_not_allowed"
+    },
+    {
+      "case": "hostile agent, amount above cap",
+      "status": 403,
+      "outcome": "amount_over_cap"
+    },
+    {
+      "case": "hostile agent, modified leaf",
+      "status": 403,
+      "outcome": "bad_proof"
+    },
+    {
+      "case": "hostile agent, no permission",
+      "status": 403,
+      "outcome": "boop_permission_required"
+    }
+  ]
+}

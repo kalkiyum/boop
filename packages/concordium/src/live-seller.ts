@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto';
 import { AccountAddress } from '@concordium/web-sdk';
-import { Transaction } from '@concordium/web-sdk/transactions';
 import { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner } from '@x402/concordium';
 import { ExactConcordiumScheme as FacilitatorScheme } from '@x402/concordium/exact/facilitator';
 import { fetchAgentCard, readBadge } from './agent-badge.js';
@@ -9,6 +8,7 @@ import { checkCommitment } from './commitment.js';
 import type { Config } from './config.js';
 import { jsonStore } from './json-store.js';
 import { TESTNET_GENESIS, TESTNET_HOST, TESTNET_PORT } from './network.js';
+import { blockItemHash } from './x402-payment.js';
 import { createSeller, emptySellerState, type SellerDeps, type SellerState } from './seller.js';
 
 /** The paid service on live testnet. Its only key is the fee sponsor's. */
@@ -34,8 +34,7 @@ export async function liveSeller(config: Config, sponsorKey: string, deliver: Se
     transactionHash: async (payload) => {
       const signed = (payload.payload as { signedTransaction: unknown }).signedTransaction;
       const sponsored = await signer.addSponsorSignature(signed as never);
-      const finalized = Transaction.finalize(Transaction.signableFromJSON(sponsored as never));
-      return Buffer.from(Transaction.getAccountTransactionHash(finalized)).toString('hex');
+      return blockItemHash(sponsored);
     },
     outcome: (hash) => transferOutcome(node, hash),
     ownerAccount: async (owner) => node.getAccountInfo(AccountAddress.fromBuffer(Uint8Array.from(Buffer.from(owner, 'hex')).buffer), await last()),

@@ -10,7 +10,7 @@ import { agentConfig, loadConfig, readSignKey } from '../packages/concordium/src
 import { planTopUp, reconcile, type FundingRecord, type FundingState } from '../packages/concordium/src/funding.js';
 import { jsonStore } from '../packages/concordium/src/json-store.js';
 import { TESTNET_HOST, TESTNET_PORT } from '../packages/concordium/src/network.js';
-import { toJsonSafe } from '../packages/concordium/src/x402-payment.js';
+import { blockItemHash, toJsonSafe } from '../packages/concordium/src/x402-payment.js';
 import { DEVICE_KEY_INDEX, startDevice } from './device.js';
 
 const [port, bundlePath, agentId, flag] = process.argv.slice(2);
@@ -65,9 +65,8 @@ async function main(): Promise<void> {
   try {
     const signed = Transaction.addSignature(signable, { 0: { [DEVICE_KEY_INDEX]: signature } });
     const sponsored = await signer.addSponsorSignature(toJsonSafe(Transaction.toJSON(signed)) as never);
-    const final = Transaction.finalize(Transaction.signableFromJSON(sponsored as never));
     record.signedTransaction = toJsonSafe(sponsored);
-    record.transaction = Buffer.from(Transaction.getAccountTransactionHash(final)).toString('hex');
+    record.transaction = blockItemHash(sponsored);
     record.status = 'signed';
     save(); // Exact bytes and hash, before submission.
     await submit(record);

@@ -49,14 +49,14 @@ Evidence (December 2): epoch 1 activated by press (commitment `ed028e28…`), x4
 
 ## M3 One real purchase — Day 3
 
-- [ ] Connect an existing agent to one paid data/API service.
+- [x] Connect an existing agent to one paid data/API service. Headless Claude Code, with only the Boop MCP tools, bought the live testnet report: tx `26d1f201…`, 0.05 CCD, finalized at height 51574977 (`docs/evidence/2026-12-02-agent-claude-runs.json`).
 - [x] Register agent identities and verify Agent Card integrity. CIS-8004 agent #1632 (owner A, wallet `4jZQFt…K4wC`), card URL and hash anchored; live seller-side check ok, and a tampered card, wrong owner, wrong wallet and another agent's token are refused. Evidence: `docs/evidence/2026-12-02-agent-{mint,card-anchor,wallet-binding,identity-bound}.json`, `-agent-card-check.txt`.
-- [ ] Validate permissions before sending payment.
-- [ ] Implement x402 request, settlement verification and service delivery.
+- [x] Validate permissions before sending payment. Live: wrong payee and over-cap price refused before signing (no payment reached the hostile seller), daily cap refused; the seller independently refuses a hostile agent (wrong payee, over cap, modified leaf, no permission). `docs/evidence/2026-12-02-agent-refusals-active.json`.
+- [x] Implement x402 request, settlement verification and service delivery. Both payments checked by the agent against finalized chain state, including the request memo. The first live payment hit a transaction-hash bug and was delivered later without paying again (`-agent-purchase-{d7d367e1,26d1f201}-check.json`).
 - [ ] Top up each unattended wallet to a balance cap, never blindly add a full allowance.
 - [ ] Persist funding idempotency and account for fees and pending transfers.
 
-Progress (December 2, branch `m3-real-purchase`): code and tests for every item exist (bundle v2, badge and card verifier, seller, agent client, MCP server, top-up, registration tool), but only identity registration is ticked because nothing has been approved on the board or paid by an agent yet. M3 firmware is flashed and passes 60/60 no-press device cases. Agent #1632 is minted and its card is published, anchored and verified live (`docs/evidence/2026-12-02-agent-card-*`); its wallet is bound (tx `e74156e9…`). Waiting on: button presses for bundle epoch 3 and the top-up.
+Progress (December 2, branch `m3-real-purchase`): code and tests for every item exist (bundle v2, badge and card verifier, seller, agent client, MCP server, top-up, registration tool), and items are ticked only with live evidence. M3 firmware is flashed and passes 60/60 no-press device cases. Agent #1632 is minted and its card is published, anchored and verified live (`docs/evidence/2026-12-02-agent-card-*`); its wallet is bound (tx `e74156e9…`). Bundle epoch 3 is active (pressed on the device, commitment `6bcca9be…`, 69/69 active device cases). Still open: a real device top-up (the wallet was pre-funded with 20,000 CCD, so the cap rule correctly planned 0) and the expired-agent refusal (runs after 11:54 UTC).
 
 Exit: a real agent buys a service on testnet; an expired agent is refused. No simulated transaction hashes. If this slips, cut UI polish, agent count and Wi-Fi extras first.
 

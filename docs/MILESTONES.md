@@ -47,7 +47,7 @@ Exit: physical confirmation activates a bundle; modified proof, expired lease an
 
 Evidence (December 2): epoch 1 activated by press (commitment `ed028e28…`), x402 payment by agent `researcher` under it settled (`ceb99e6e…`, height 51549160, seller checks `ok`), epoch 2 renewal by press (commitment `bf341ec3…`). `docs/evidence/2026-12-02-bundle-epoch-{1,2}.json`, `-bundle-seller-check.json` (9/9 seller cases: superseded, modified proof/leaf, expired, wrong signature rejected), `-x402-bundle-*.json`; `firmware/diagnostics/2026-12-02-bundle-{pre,active,live}.txt` (42/42 and 49/49 no-press device cases, restart persistence). Limits: lease expiry on device is enforced through transaction expiry (no device clock) and the displayed date; a renewal starts a fresh spend counter (each bundle is its own budget, confirmed by press); the chain does not enforce which bundle is current, the seller tracks the highest epoch seen; device custody is still 1-of-2 with the owner's wallet key.
 
-## M3 One real purchase — Day 3
+## M3 One real purchase — Day 3 — Complete (December 2)
 
 - [x] Connect an existing agent to one paid data/API service. Headless Claude Code, with only the Boop MCP tools, bought the live testnet report: tx `26d1f201…`, 0.05 CCD, finalized at height 51574977 (`docs/evidence/2026-12-02-agent-claude-runs.json`).
 - [x] Register agent identities and verify Agent Card integrity. CIS-8004 agent #1632 (owner A, wallet `4jZQFt…K4wC`), card URL and hash anchored; live seller-side check ok, and a tampered card, wrong owner, wrong wallet and another agent's token are refused. Evidence: `docs/evidence/2026-12-02-agent-{mint,card-anchor,wallet-binding,identity-bound}.json`, `-agent-card-check.txt`.
@@ -56,7 +56,7 @@ Evidence (December 2): epoch 1 activated by press (commitment `ed028e28…`), x4
 - [x] Top up each unattended wallet to a balance cap, never blindly add a full allowance. Live: 20,000 CCD balance planned 0; 0 balance got exactly the 0.1 CCD cap after a device press (tx `58d54932…`); a repeat planned 0. `docs/evidence/2026-12-02-agent-topup*.json`. A partial top-up is covered by unit tests only.
 - [x] Persist funding idempotency and account for fees and pending transfers. Record is written before the device can sign and before submission, reconciled against the chain on each run; fees are sponsor-paid. Pending and lost-response cases are covered by unit tests; the live lost-result case happened on the purchase side (`d7d367e1…`, no double payment).
 
-Progress (December 2, branch `m3-real-purchase`): code and tests for every item exist (bundle v2, badge and card verifier, seller, agent client, MCP server, top-up, registration tool), and items are ticked only with live evidence. M3 firmware is flashed and passes 60/60 no-press device cases. Agent #1632 is minted and its card is published, anchored and verified live (`docs/evidence/2026-12-02-agent-card-*`); its wallet is bound (tx `e74156e9…`). Bundle epoch 3 is active (pressed on the device, commitment `6bcca9be…`, 69/69 active device cases). Still open: the expired-agent refusal (runs after 11:54 UTC).
+Progress (December 2, branch `m3-real-purchase`): code and tests for every item exist (bundle v2, badge and card verifier, seller, agent client, MCP server, top-up, registration tool), and items are ticked only with live evidence. M3 firmware is flashed and passes 60/60 no-press device cases. Agent #1632 is minted and its card is published, anchored and verified live (`docs/evidence/2026-12-02-agent-card-*`); its wallet is bound (tx `e74156e9…`). Bundle epoch 3 is active (pressed on the device, commitment `6bcca9be…`, 69/69 active device cases). Exit met: after the real lease end (11:54:07 UTC) Claude Code was refused (`expired`, by the agent) and the seller refused a hostile agent presenting the unchanged expired permission (403 `expired`); wallet held 0.1 CCD, nonce and balance unchanged (`docs/evidence/2026-12-02-agent-expired.json`).
 
 Exit: a real agent buys a service on testnet; an expired agent is refused. No simulated transaction hashes. If this slips, cut UI polish, agent count and Wi-Fi extras first.
 
@@ -114,6 +114,6 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. Finish M3: two button presses (bundle epoch 3, then top-up), then the live purchase and refusals; see `handover.md`.
+1. Start M4 (device-controlled spending) after the M3 PR is merged.
 2. Add a dedicated sponsor/publisher account so the main account is not both fee payer and payee.
 3. Consider scanning commitments instead of trusting the latest epoch the seller happened to see.

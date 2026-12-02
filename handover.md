@@ -517,3 +517,8 @@ pre-funded with 20,000 CCD; moving that out needs the user's approval).
 Update: agent wallet emptied (`cd329cf7…`) and topped up by device press
 (`58d54932…`), balance 0.1 CCD, owner next nonce 11. Only the expired-agent run
 (after 11:54 UTC) is left for the M3 exit.
+
+Update: M3 complete; evidence `docs/evidence/2026-12-02-agent-*`. Bundle epoch 3
+has expired; the next activation is epoch >= 4. Owner next nonce 11, agent wallet
+0.1 CCD (nonce 4). OLED wiring is marginal: check it before any press. Next: user
+reviews and merges the M3 PR, then M4.

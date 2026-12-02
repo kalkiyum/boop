@@ -540,3 +540,6 @@ Git branch and delivery status (verify with Git):
 - User approved moving the pre-funded 19,999.9 CCD to the main account
   (`cd329cf7…`). Device-approved top-up then settled: 0 to 0.1 CCD, owner nonce 10
   (`58d54932…`); a repeat run planned 0. Owner next nonce 11.
+- Expired-agent run after the real lease end: Claude Code refused (`expired`),
+  hostile agent with the unchanged expired permission refused by the seller (403
+  `expired`), wallet (0.1 CCD, nonce 4) unchanged. M3 exit met.

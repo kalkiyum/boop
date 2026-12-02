@@ -516,3 +516,7 @@ Git branch and delivery status (verify with Git):
 - Epoch 3 activation (`policies/demo-epoch-3.json`, 1 hour, day and wallet cap
   0.1 CCD) reached the device: leaf accepted, 4 pages, envelope hash matched the
   host. No press in 180 s, so it expired without a signature; nothing published.
+- Epoch 3 attempt 2: one press was seen, but the OLED stopped acknowledging while
+  the request was pending, so the device cancelled it ("Display unavailable") and
+  signed nothing; nothing published. After a reset: both I2C lines HIGH, no ACK.
+  Wiring fault again (`firmware/diagnostics/2026-12-02-oled-lost-during-approval.txt`).

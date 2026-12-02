@@ -482,3 +482,10 @@ Git branch and delivery status (verify with Git):
   already counted, request id never signed twice). Two hostile-seller tests
   added, 51 tests pass; both fail on the previous code. The node's memo form is
   read from SDK source and still needs the first live payment to confirm it.
+- Board back on USB; M3 firmware (bundle v2) flashed to sh1106, hashes verified.
+  Boot: keys kept, epoch 2 and nonce 6 kept, old bundle refused ("No usable
+  bundle (newest epoch=2)"). OLED does not work: across five resets GPIO8 (SDA)
+  alternates between stuck LOW (four) and HIGH with no ACK (one). GPIO9 and the
+  button read normal. Consistent with an intermittent wiring fault; cause not
+  yet proven. Capture: `firmware/diagnostics/2026-12-02-oled-intermittent.txt`
+  (four of the five). Device cases wait for the display.

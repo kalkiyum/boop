@@ -1,0 +1,104 @@
+2026-12-02T09:12:20Z
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce3808,len:0x4bc
+load:0x403c9700,len:0xbd8
+load:0x403cc700,len:0x2a0c
+entry 0x403c98d0
+Boop bundle v1; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+Bundle epoch=2 spent=0/600000
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=0/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+ACK SDA=8 SCL=9 Hz=100000 address=0x4B
+ACK SDA=8 SCL=9 Hz=100000 address=0x4C
+ACK SDA=8 SCL=9 Hz=100000 address=0x4D
+ACK SDA=8 SCL=9 Hz=100000 address=0x4E
+Scan SDA=8 SCL=9 Hz=100000: ACK=4 NACK=41 timeout=67 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE epoch=2 expires=1796200641 budget=600000 spent=0 id=047fb076af150a2fb61c5cb1563a62626e739cd82f394d6e8392cc9e1fb4fc9b
+2026-12-02T09:13:44Z
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce3808,len:0x4bc
+load:0x403c9700,len:0xbd8
+load:0x403cc700,len:0x2a0c
+entry 0x403c98d0
+Boop bundle v1; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+Bundle epoch=2 spent=0/600000
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE epoch=2 expires=1796200641 budget=600000 spent=0 id=047fb076af150a2fb61c5cb1563a62626e739cd82f394d6e8392cc9e1fb4fc9b
+2026-12-02T09:14:27Z
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce3808,len:0x4bc
+load:0x403c9700,len:0xbd8
+load:0x403cc700,len:0x2a0c
+entry 0x403c98d0
+Boop bundle v1; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+Bundle epoch=2 spent=0/600000
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=0/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+2026-12-02T09:15:31Z
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce3808,len:0x4bc
+load:0x403c9700,len:0xbd8
+load:0x403cc700,len:0x2a0c
+entry 0x403c98d0
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=0/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.

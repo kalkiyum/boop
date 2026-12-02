@@ -494,3 +494,6 @@ wrong payee and over-cap; retain evidence in `docs/evidence/`.
 `bundle-seller-check.ts` still expects a two-agent bundle (shopper, researcher).
 Known for M4: a device-signed nonce whose transaction expires unused is refused
 by the device afterwards.
+Update: M3 firmware is now flashed (keys, epoch 2, nonce 6 kept; payments
+blocked until a v2 bundle). OLED fails: SDA/GPIO8 is intermittently stuck LOW or
+silent; user is rechecking the wiring. Next: restored OLED, then `pre` cases.

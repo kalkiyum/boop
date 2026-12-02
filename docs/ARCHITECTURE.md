@@ -14,7 +14,7 @@ The first transport is USB serial, followed by an outbound Wi-Fi connection. The
 
 Unattended cap is a cumulative budget, auto cap is a per-payment threshold, supervised cap is a per-payment threshold, and daily cap is a hard aggregate limit across all tiers. Explicit approval never bypasses daily cap or scope. Changing these requires a new device-confirmed policy.
 
-## Agent wallets, purchases and bundle v2 (host and firmware code December 2; not yet flashed or run live)
+## Agent wallets, purchases and bundle v2 (host and firmware code December 2; firmware flashed, nothing run live)
 
 Bundle v2 (`boop:bundle:v2`, `boop:leaf:v2`) adds three values to each leaf: the agent's own wallet, its CIS-8004 badge id and a wallet balance cap. Order per-payment cap ≤ wallet cap ≤ daily cap, wallet cap ≤ 1 CCD; a wallet cannot be the owner, its own payee or shared. v1 bundles no longer decode, so the M2 evidence files verify only with the M2 code. The rest of the v1 description below still holds.
 

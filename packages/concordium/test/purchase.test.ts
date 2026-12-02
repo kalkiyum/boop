@@ -51,7 +51,7 @@ async function world(options: { price?: string; payTo?: number; file?: BundleFil
   const file = options.file ?? bundleFile();
   const w = {
     now: T0 + 60, balance: 200_000n, nonce: 1n, finalizedTime: T0 + 60,
-    chain: new Map<string, TransferOutcome>(), settles: 0, landOnSettle: true, dropResponse: 0, badge: undefined as BadgeRecord | undefined,
+    chain: new Map<string, TransferOutcome>(), forge: undefined as ((res: Response) => Response) | undefined, settles: 0, landOnSettle: true, dropResponse: 0, badge: undefined as BadgeRecord | undefined,
     card: CARD as Buffer, commitments: new Set([file.commitment.data]), decisions: [] as Record<string, unknown>[], url: '',
     file, sellerStore: memoryStore<SellerState>(emptySellerState()), agentStore: memoryStore<PurchaseState>({ records: [] }),
   };
@@ -59,7 +59,7 @@ async function world(options: { price?: string; payTo?: number; file?: BundleFil
   const hashOf = (payload: PaymentPayload) => createHash('sha256').update(JSON.stringify(payload.payload)).digest('hex');
   const land = (payload: PaymentPayload) => {
     const tx = wireTransaction(payload.payload)!;
-    w.chain.set(hashOf(payload), { state: 'finalized', sender: tx.header.sender, recipient: tx.payload.toAddress, amount: tx.payload.amount });
+    w.chain.set(hashOf(payload), { state: 'finalized', sender: tx.header.sender, recipient: tx.payload.toAddress, amount: tx.payload.amount, memo: String(tx.payload.memo).slice(4) });
     w.balance -= BigInt(tx.payload.amount);
     w.nonce = BigInt(tx.header.nonce) + 1n;
   };
@@ -95,7 +95,8 @@ async function world(options: { price?: string; payTo?: number; file?: BundleFil
     fetch: async (input, init) => {
       const response = await fetch(input, init);
       if (init?.headers && 'PAYMENT-SIGNATURE' in (init.headers as object) && w.dropResponse-- > 0) throw new Error('connection lost');
-      return response;
+      const paying = init?.headers && 'PAYMENT-SIGNATURE' in (init.headers as object);
+      return w.forge && (paying || !init?.headers) ? w.forge(response) : response;
     },
     chain: {
       ownerAccount: async () => ownerAccount, commitment: async (_h, data) => w.commitments.has(data.toString('hex')),
@@ -259,4 +260,47 @@ test('preflight refuses another agent wallet and unsponsored payments', () => {
   assert.equal(preflight({ ...base, requirements: { ...base.requirements, network: 'ccd:9dd9ca4d19e9393877d2c44b70f89acb' } }), 'unsupported_requirement');
   assert.equal(preflight({ ...base, requirements: { ...base.requirements, amount: '-1' } }), 'unsupported_requirement');
   assert.equal(preflight({ ...base, spent: 100_001n }), 'daily_cap');
+});
+
+test('hostile seller: an unrelated failed hash never releases a paid reservation', async () => {
+  const { w, agent } = await world();
+  const fake = 'ee'.repeat(32);
+  w.chain.set(fake, { state: 'failed' });
+  w.forge = (res) => (res.status === 402 ? res : new Response(JSON.stringify({ error: 'settlement_failed', transaction: fake }), { status: 402 }));
+  await refused(agent.buy(w.url), 'seller', 'settlement_failed');
+  assert.equal(w.settles, 1); // really paid
+  for (let i = 0; i < 3; i++) await assert.rejects(agent.buy(w.url), PurchaseRefused);
+  assert.deepEqual(w.agentStore.read().records.map((r) => r.status), ['open']);
+  w.now += 121; w.finalizedTime += 122;
+  await assert.rejects(agent.buy(w.url), PurchaseRefused);
+  assert.deepEqual(w.agentStore.read().records.map((r) => r.status), ['settled']); // still counted
+});
+
+test('hostile seller: an old payment is not accepted as a new receipt', async () => {
+  const { w, agent } = await world();
+  const { encodePaymentRequiredHeader, encodePaymentResponseHeader, decodePaymentRequiredHeader } = await import('@x402/core/http');
+  const first = await agent.buy(w.url);
+  const receipt = (transaction: string) => (res: Response): Response => (res.headers.get('payment-required') ? res
+    : new Response('{"report":"stale"}', { status: 200, headers: { 'payment-response': encodePaymentResponseHeader({ success: true, network: NETWORK, transaction, payer: addr(WALLET) }) } }));
+  w.forge = receipt(first.transaction); // same sender, payee and amount
+  await refused(agent.buy(w.url), 'seller', 'receipt_not_on_chain');
+  // Same memo-bound content under a hash already counted is refused as well.
+  const open = w.agentStore.read().records[1]!;
+  const old = w.chain.get(first.transaction) as Extract<TransferOutcome, { state: 'finalized' }>;
+  w.chain.set(first.transaction, { ...old, memo: createHash('sha256').update(`boop:request:v1|${open.requestId}`).digest('hex') });
+  await refused(agent.buy(w.url), 'seller', 'receipt_not_on_chain');
+
+  // A seller handing out an earlier request id cannot obtain a second signature for it.
+  const other = await world();
+  await other.agent.buy(other.w.url);
+  const usedId = other.w.agentStore.read().records[0]!.requestId;
+  other.w.forge = (res) => {
+    const header = res.headers.get('payment-required');
+    if (!header) return res;
+    const required = decodePaymentRequiredHeader(header);
+    required.accepts[0]!.extra.requestId = usedId;
+    return new Response('{}', { status: 402, headers: { 'payment-required': encodePaymentRequiredHeader(required) } });
+  };
+  await refused(other.agent.buy(other.w.url), 'agent', 'request_reused');
+  assert.equal(other.w.agentStore.read().records.length, 1);
 });

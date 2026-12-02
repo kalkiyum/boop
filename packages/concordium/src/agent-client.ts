@@ -8,7 +8,7 @@ import { accountHex, presentFor, type BundleFile } from './bundle-file.js';
 import { checkPaymentScope, PermissionRejected, verifyPresentedPermission } from './bundle-verify.js';
 import type { TransferOutcome } from './chain.js';
 import type { Store } from './json-store.js';
-import { buildAgentTransfer, toJsonSafe } from './x402-payment.js';
+import { buildAgentTransfer, requestMemo, toJsonSafe } from './x402-payment.js';
 
 // The agent's own wallet client. It holds only the agent wallet's key, refuses
 // payments outside its device-signed leaf before signing, and never signs a
@@ -113,9 +113,9 @@ export function createAgent(deps: AgentDeps) {
     const time = await deps.chain.finalizedTime();
     const nonce = await deps.chain.finalizedNonce();
     if (nonce > BigInt(record.nonce)) {
-      const outcome = record.transaction ? await deps.chain.outcome(record.transaction) : undefined;
-      if (outcome?.state === 'failed') { update({ ...record, status: 'dropped' }); return 'dropped'; }
-      return 'used'; // Paid: the seller may still owe the delivery.
+      // Spent by this wallet, so it stays counted: a hash named by the seller is
+      // no proof that this payment failed. The seller may still owe the delivery.
+      return 'used';
     }
     if (time > record.expiry) { update({ ...record, status: 'dropped' }); return 'dropped'; }
     return 'may_settle';
@@ -134,11 +134,10 @@ export function createAgent(deps: AgentDeps) {
       update({ ...record, lastError: 'no_response' });
       throw new PurchaseRefused('no_response', 'seller', error instanceof Error ? error.message : undefined);
     }
-    const body = await response.json().catch(() => undefined) as { error?: string; transaction?: string } | undefined;
+    const body = await response.json().catch(() => undefined) as { error?: string } | undefined;
     if (response.status !== 200) {
       const reason = body?.error ?? `http_${response.status}`;
-      const hash = body?.transaction;
-      update({ ...record, lastError: reason, ...(typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash) ? { transaction: hash } : {}) });
+      update({ ...record, lastError: reason }); // Nothing the seller names here is trusted.
       throw new PurchaseRefused(reason, 'seller', body);
     }
     const header = response.headers.get('payment-response');
@@ -148,9 +147,12 @@ export function createAgent(deps: AgentDeps) {
       update({ ...record, lastError: 'missing_receipt' });
       throw new PurchaseRefused('missing_receipt', 'seller');
     }
-    // Do not take the seller's word for settlement.
+    // Do not take the seller's word for settlement: the transaction must be this
+    // payment (request memo), and not one already counted for another purchase.
+    const reused = deps.store.read().records.some((other) => other.transaction === transaction && other.nonce !== record.nonce);
     const outcome = await deps.chain.outcome(transaction);
-    if (outcome.state !== 'finalized' || outcome.sender !== deps.wallet || outcome.recipient !== record.payTo || outcome.amount !== record.amount) {
+    if (reused || outcome.state !== 'finalized' || outcome.sender !== deps.wallet || outcome.recipient !== record.payTo || outcome.amount !== record.amount ||
+        outcome.memo !== requestMemo(record.requestId).toString('hex')) {
       update({ ...record, lastError: 'receipt_not_on_chain' });
       throw new PurchaseRefused('receipt_not_on_chain', 'seller', outcome);
     }
@@ -201,6 +203,7 @@ export function createAgent(deps: AgentDeps) {
       if (verdict !== 'ok') throw new PurchaseRefused(verdict, 'agent', { payTo: requirements.payTo, amount: requirements.amount });
       const expiry = deps.now() + PAYMENT_TTL;
       const requestId = String(requirements.extra.requestId);
+      if (deps.store.read().records.some((r) => r.requestId === requestId)) throw new PurchaseRefused('request_reused', 'agent');
       const signable = buildAgentTransfer({ requirements, sender: deps.wallet, nonce, expiry, requestId });
       const signed = await Transaction.sign(signable, buildBasicAccountSigner(deps.signKey));
       const record: PurchaseRecord = {

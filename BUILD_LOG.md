@@ -477,3 +477,8 @@ Git branch and delivery status (verify with Git):
   user.
 - Blockers: the ESP32 is not visible on USB (upload failed before writing);
   agent wallet account; Agent Card host (repository is private).
+- Security review of the M3 commit: fixed a budget release on a seller-named
+  failed hash, and receipts not bound to the request (now: memo match, hash not
+  already counted, request id never signed twice). Two hostile-seller tests
+  added, 51 tests pass; both fail on the previous code. The node's memo form is
+  read from SDK source and still needs the first live payment to confirm it.

@@ -4,5 +4,5 @@
   "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
   "priceMicroCCD": "50000",
   "service": "http://127.0.0.1:4020/report",
-  "agents": { "researcher": { "wallet": "", "keyFile": "W.signkey", "badge": "1632" } }
+  "agents": { "researcher": { "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC", "keyFile": "W.signkey", "badge": "1632" } }
 }

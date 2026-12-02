@@ -1,0 +1,11 @@
+{
+  "note": "M3 demo: one agent with its own wallet and badge. Short lifetime so the expired-agent refusal uses a genuinely expired bundle.",
+  "epoch": 3,
+  "lifetimeHours": 1,
+  "totalBudgetMicroCCD": "500000",
+  "agents": [
+    { "agentId": "researcher", "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC", "badge": "1632",
+      "dailyCapMicroCCD": "100000", "perPaymentCapMicroCCD": "50000", "walletCapMicroCCD": "100000",
+      "payees": [{ "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj", "label": "Boop demo API" }] }
+  ]
+}

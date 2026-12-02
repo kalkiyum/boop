@@ -502,3 +502,9 @@ the agent wallet account, mint approval and Agent Card host.
 Update: badge #1632 minted, card published (gist) and anchored; owner next nonce
 9. Only missing input: agent wallet account (0 balance is best, the device
 top-up funds it), then `agent:register -- wallet 1632 researcher`.
+
+Update: wallet `4jZQFt…K4wC` bound to #1632 (`e74156e9…`), key in `W.signkey`
+(pasted in chat: keep only capped test funds there). Owner next nonce 10. Next:
+with the user at the board, `npm run bundle:activate -- PORT
+policies/demo-epoch-3.json` (press within 180 s), then `agent:topup` (press
+within 60 s), purchase, refusals, and an expired attempt after the 1 hour lease.

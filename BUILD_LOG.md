@@ -506,3 +506,13 @@ Git branch and delivery status (verify with Git):
   possible without giving the agent the owner's key or the main funded account:
   owner, agent wallet and seller must be three different accounts. One new
   account is still needed.
+- User supplied the agent wallet key in chat (throwaway testnet account). Saved
+  outside the repo as `W.signkey` (0600), not committed; `*.signkey` is now in
+  `.gitignore`. The key is therefore in a chat transcript: never fund this
+  account beyond the wallet cap. Its address `4jZQFt…K4wC` was found from the
+  public key with Concordium's testnet wallet proxy.
+- Bound that wallet to agent #1632 (`e74156e9…`); finalized check ok with the new
+  wallet (`2026-12-02-agent-identity-bound.json`). Owner next nonce 10.
+- Epoch 3 activation (`policies/demo-epoch-3.json`, 1 hour, day and wallet cap
+  0.1 CCD) reached the device: leaf accepted, 4 pages, envelope hash matched the
+  host. No press in 180 s, so it expired without a signature; nothing published.

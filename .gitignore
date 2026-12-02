@@ -17,3 +17,4 @@ secrets/
 .seller-state.json
 # Durable local payment state (top-ups, purchases, seller ledger).
 .boop-state/
+*.signkey

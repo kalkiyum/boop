@@ -1,0 +1,16 @@
+{
+  "id": "3:researcher:1",
+  "agentId": "researcher",
+  "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
+  "amount": "100000",
+  "walletCap": "100000",
+  "balanceBefore": "0",
+  "balanceAfter": "100000",
+  "nonce": "10",
+  "expiry": 1796209435,
+  "signDigest": "474cb85ff16d4a730638a57ae550c0adc1a0425959ea9b1435d24cf0a0553f51",
+  "deviceSignature": "fbb75b41c3246b1e5dc73d9cc5107ce077558aa3bb3f8b618a16b184665898ae05c8df03d1ad762f5714f2b5306b013573813a0c2b4851e47bd9b739d7b21b0f",
+  "transaction": "58d54932f0c7f742e69fa1468c065d464aa2318bfb867e67e5faf8df5ce0c478",
+  "status": "finalized",
+  "explorer": "https://ccdexplorer.io/testnet/transaction/58d54932f0c7f742e69fa1468c065d464aa2318bfb867e67e5faf8df5ce0c478"
+}

@@ -537,3 +537,6 @@ Git branch and delivery status (verify with Git):
   agent cases all refused; wallet nonce and balance unchanged. 52 host tests.
 - Limit: the headless agent runs in this repo, so it also reads CLAUDE.md as
   context; it had no tools other than Boop's.
+- User approved moving the pre-funded 19,999.9 CCD to the main account
+  (`cd329cf7…`). Device-approved top-up then settled: 0 to 0.1 CCD, owner nonce 10
+  (`58d54932…`); a repeat run planned 0. Owner next nonce 11.

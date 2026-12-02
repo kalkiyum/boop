@@ -513,3 +513,7 @@ Update: epoch 3 active until 11:54 UTC; purchases `d7d367e1…`, `26d1f201…` d
 and refusals recorded. Left for M3: expired-agent run (after 11:54 UTC) and a
 real device top-up, which needs the agent wallet below its 0.1 CCD cap (it was
 pre-funded with 20,000 CCD; moving that out needs the user's approval).
+
+Update: agent wallet emptied (`cd329cf7…`) and topped up by device press
+(`58d54932…`), balance 0.1 CCD, owner next nonce 11. Only the expired-agent run
+(after 11:54 UTC) is left for the M3 exit.

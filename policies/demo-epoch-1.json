@@ -1,0 +1,12 @@
+{
+  "note": "Testnet demo bundle. Amounts in microCCD. Payees by account address; labels are shown on the device next to the full address.",
+  "epoch": 1,
+  "lifetimeHours": 12,
+  "totalBudgetMicroCCD": "500000",
+  "agents": [
+    { "agentId": "researcher", "dailyCapMicroCCD": "200000", "perPaymentCapMicroCCD": "50000",
+      "payees": [{ "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj", "label": "Boop demo API" }] },
+    { "agentId": "shopper", "dailyCapMicroCCD": "300000", "perPaymentCapMicroCCD": "100000",
+      "payees": [{ "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj", "label": "Boop demo API" }] }
+  ]
+}

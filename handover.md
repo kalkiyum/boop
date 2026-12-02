@@ -423,3 +423,47 @@ reported settlement, device replied `BOOP_STATUS Paid 9a212d3b`. Tx
 9a212d3b5fa6d5309c551d1ef30e53a639a31ea15d2e75e408771e506520a2e3 finalized
 (independent read retained). Device last signed nonce is now 5 (window
 6..21); bump hardware-pay-cases.ts nonces by one before the next run.
+User visually confirmed the PAID / "Done. Tx 9a212d3b" / "Reported by host"
+screen on December 2. PR #2 is complete and awaiting the user's merge; next
+work is M2 (owner/device binding, signed daily permission bundle).
+
+## December 2 — M2 complete (branch `m2-permission-bundle`, PR #3)
+
+PR #2 was merged into `main`; the last notes commit was carried over. M2
+implements the device-verified daily permission bundle:
+
+- Protocol: `packages/protocol/src/bundle.ts` (binary leaves/envelope, Merkle
+  proofs, golden vector). Seller: `packages/concordium/src/bundle-verify.ts`;
+  commitment publish/check: `commitment.ts`; policy → bundle and constants:
+  `bundle-file.ts`.
+- Firmware: `bundle-begin/leaf/commit`, `bundle`; `pay` now takes an agent id
+  first. Firmware payee allowlist removed (bundle holds payees). NVS namespace
+  `boop-bundle` holds `active` (Bundle struct, format 1) and `spend` (epoch
+  tagged).
+- Host: `npm run bundle:activate -- PORT policies/demo-epoch-N.json`
+  (on-chain binding check, device review + press, seller-equivalent verify,
+  RegisterData commitment from 4U4g… with B.signkey, writes
+  `docs/evidence/<date>-bundle-epoch-N.json`). `npm run x402:pay -- PORT
+  BUNDLE.json AGENT` (seller checks the permission before settling; seller
+  epoch state in gitignored `.seller-state.json`).
+  `scripts/bundle-seller-check.ts OLD.json CURRENT.json` for seller negatives.
+
+Live state after December 2: device active bundle **epoch 2** (expires
+2026-12-02 08:37 UTC, budget 0.6 CCD, spent 0), last signed nonce **6**.
+Bundle 2 expires today; the next activation must use epoch ≥ 3
+(`policies/demo-epoch-2.json` with epoch bumped, or a new file) and issuedAt ≥
+the active one. `hardware-bundle-cases.ts active` needs the current bundle
+file and next nonce (7).
+
+Evidence: epoch 1 commit `ed028e28…`, epoch 2 commit `bf341ec3…`, payment
+`ceb99e6e…` (height 51549160), seller check 9/9, device no-press 42/42 and
+49/49, restart persistence. The early-press rejection was exercised
+physically (a press inside 2 s ignored, the next one signed).
+
+Known limits: no device clock (lease enforced via tx expiry + displayed
+date); renewal starts a fresh spend counter; the chain does not enforce which
+bundle is current; 1-of-2 custody with the owner's wallet key; main account is
+sponsor, publisher and payee; settlement result on OLED is host-reported.
+
+Next: user reviews/merges PR #3; then M3 (agent process makes a real purchase
+with its leaf; seller rejects out-of-scope), dedicated sponsor account.

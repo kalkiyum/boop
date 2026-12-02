@@ -14,6 +14,14 @@ The first transport is USB serial, followed by an outbound Wi-Fi connection. The
 
 Unattended cap is a cumulative budget, auto cap is a per-payment threshold, supervised cap is a per-payment threshold, and daily cap is a hard aggregate limit across all tiers. Explicit approval never bypasses daily cap or scope. Changing these requires a new device-confirmed policy.
 
+## Daily permission bundle v1 (implemented December 2)
+
+`packages/protocol/src/bundle.ts` and the firmware share one binary encoding. One leaf per agent: agent id, daily cap, per-payment cap and 1–3 payees (32-byte account, label). Leaf hash `SHA256(0x00|"boop:leaf:v1"|leaf)`, node `SHA256(0x01|l|r)`, odd node promoted, at most 4 leaves sorted by agent id. The 175-byte envelope binds domain, testnet genesis, owner account, device key, epoch, issue/expiry (at most one day), total budget, leaf count and root.
+
+The host streams leaves; the device parses, validates and hashes them itself and compares its root with the expected one, so the review screens never show host-supplied summaries. After every page is shown and the owner presses, the device stores the bundle, starts that epoch's spend at zero and signs `SHA256(owner|8 zero bytes|envelope)`, Concordium's account-message digest, which cannot be a transaction digest. Sellers verify it with the owner's finalized on-chain keys; this is the owner/device binding and fails if the owner removes the device key or raises the threshold. A RegisterData commitment publishes `BOOP1|epoch|envelope hash`.
+
+Payments name an agent; the device checks payee membership, per-payment cap, agent and total spend (reserved in NVS before signing, never released) and requires transaction expiry within the bundle window, so the chain rejects any authorized payment after the lease ends even though the device has no clock. Epochs and issue times never decrease, across restarts.
+
 ## Enforcement and state
 
 The current evaluator classifies trusted, verified inputs. It does not verify a badge, authenticate an agent, reserve funds, handle a countdown, or submit a transaction. Those are subsequent milestones.

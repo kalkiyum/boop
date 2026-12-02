@@ -1,0 +1,69 @@
+{
+  "checkedAt": "2026-12-01T20:39:07.711Z",
+  "finalizedHeight": "51549218",
+  "owner": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+  "olderEpoch": "1",
+  "currentEpoch": "2",
+  "cases": [
+    {
+      "name": "current bundle, shopper leaf",
+      "got": "accepted:shopper",
+      "want": "accepted:shopper",
+      "pass": true
+    },
+    {
+      "name": "current bundle, researcher leaf",
+      "got": "accepted:researcher",
+      "want": "accepted:researcher",
+      "pass": true
+    },
+    {
+      "name": "older bundle after renewal (superseded)",
+      "got": "rejected:superseded",
+      "want": "rejected:superseded",
+      "pass": true
+    },
+    {
+      "name": "older bundle before renewal was seen",
+      "got": "accepted:shopper",
+      "want": "accepted:shopper",
+      "pass": true
+    },
+    {
+      "name": "modified proof",
+      "got": "rejected:bad_proof",
+      "want": "rejected:bad_proof",
+      "pass": true
+    },
+    {
+      "name": "leaf from the other bundle",
+      "got": "rejected:bad_proof",
+      "want": "rejected:bad_proof",
+      "pass": true
+    },
+    {
+      "name": "modified leaf payee",
+      "got": "rejected:bad_proof",
+      "want": "rejected:bad_proof",
+      "pass": true
+    },
+    {
+      "name": "expired lease (seller clock at expiresAt)",
+      "got": "rejected:expired",
+      "want": "rejected:expired",
+      "pass": true
+    },
+    {
+      "name": "signature from the older bundle",
+      "got": "rejected:bad_signature",
+      "want": "rejected:bad_signature",
+      "pass": true
+    }
+  ],
+  "commitments": {
+    "current": true,
+    "older": true,
+    "currentEnvelopeWithOlderCommitment": false
+  },
+  "pass": true
+}

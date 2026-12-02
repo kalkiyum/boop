@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createPublicKey, verify } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { createInterface } from 'node:readline';
@@ -20,21 +20,30 @@ import { CONCORDIUM_TESTNET_CAIP2, getExplorerTxUrl, toConcordiumFacilitatorSign
 import { ExactConcordiumScheme as FacilitatorScheme } from '@x402/concordium/exact/facilitator';
 import { assertTestnet, TESTNET_GENESIS, TESTNET_HOST, TESTNET_PORT } from '../packages/concordium/src/network.js';
 import { BlockHash } from '@concordium/web-sdk';
+import { commitmentData } from '../packages/protocol/src/bundle.js';
+import { accountHex, OWNER_ACCOUNT, presentFor, type BundleFile } from '../packages/concordium/src/bundle-file.js';
+import { checkPaymentScope, PermissionRejected, verifyPresentedPermission, type PresentedPermission } from '../packages/concordium/src/bundle-verify.js';
+import { checkCommitment } from '../packages/concordium/src/commitment.js';
 
 // One real x402 paid request on Concordium testnet:
 //   local facilitator (fee sponsor)  <-  local paid resource  <-  client
 // The client's sender signature comes only from the ESP32 after a physical
-// press; the host never holds the device account's payment key.
-const DEVICE_ACCOUNT = '39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8';
+// press; the host never holds the device account's payment key. The agent also
+// presents its leaf of the device-signed daily bundle, which the resource
+// checks (signature against the owner's chain keys, proof, expiry, epoch,
+// on-chain commitment, payment scope) before asking the facilitator to settle.
+const DEVICE_ACCOUNT = OWNER_ACCOUNT;
 const DEVICE_KEY = 'fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466';
 const DEVICE_KEY_INDEX = 1;
 const SPONSOR_ACCOUNT = '4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj';
 const PAY_TO = SPONSOR_ACCOUNT;
 const PRICE_MICROCCD = '50000'; // 0.05 test CCD
-const CLIENT_LIMIT_MICROCCD = 1_000_000n; // Matches the device cap.
+const SELLER_STATE = '.seller-state.json'; // Highest bundle epoch seen; not committed.
 
-const port = process.argv[2];
-if (!port) throw new Error('Usage: npm run x402:pay -- /dev/cu.YOUR_PORT');
+const [port, bundlePath, agentId] = process.argv.slice(2);
+if (!port || !bundlePath || !agentId) throw new Error('Usage: npm run x402:pay -- /dev/cu.YOUR_PORT docs/evidence/BUNDLE.json AGENT_ID');
+const bundleFile = JSON.parse(readFileSync(bundlePath, 'utf8')) as BundleFile;
+const permission = presentFor(bundleFile, agentId);
 if (CONCORDIUM_TESTNET_CAIP2 !== `ccd:${TESTNET_GENESIS.slice(0, 32)}`) throw new Error('x402 testnet id mismatch');
 
 const node = new ConcordiumGRPCNodeClient(TESTNET_HOST, TESTNET_PORT, credentials.createSsl(), { timeout: 15000 });
@@ -72,6 +81,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (JSON.stringify(payload.accepted) !== JSON.stringify(requirements)) {
     res.writeHead(402).end('{"error":"requirements mismatch"}'); return;
   }
+  const scope = await checkPermission(req.headers['boop-permission'], payload);
+  if (scope !== 'ok') { res.writeHead(403).end(JSON.stringify({ error: scope })); return; }
   const verification = await facilitator.verify(payload, requirements);
   if (!verification.isValid) {
     res.writeHead(402).end(JSON.stringify({ error: verification.invalidReason, message: verification.invalidMessage })); return;
@@ -84,6 +95,37 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   res.writeHead(200, { 'Content-Type': 'application/json', 'PAYMENT-RESPONSE': encodePaymentResponseHeader(settlement) })
     .end(JSON.stringify({ report: 'Boop paid data: hello from the testnet', paidBy: settlement.payer, transaction: settlement.transaction }));
 }
+// Seller-side Boop permission check, all from the seller's own view: its
+// clock, its highest seen epoch, and finalized chain state.
+const sellerChecks: Record<string, unknown>[] = [];
+async function checkPermission(header: string | string[] | undefined, payload: PaymentPayload): Promise<string> {
+  if (typeof header !== 'string' || header.length > 4096) return 'boop_permission_required';
+  let presented: PresentedPermission & { commitment: string };
+  try {
+    presented = JSON.parse(Buffer.from(header, 'base64').toString('utf8'));
+  } catch { return 'bad_permission_encoding'; }
+  const state = existsSync(SELLER_STATE) ? JSON.parse(readFileSync(SELLER_STATE, 'utf8')) as { latestEpoch: string } : { latestEpoch: '0' };
+  const block = (await node.getConsensusStatus()).lastFinalizedBlock;
+  const ownerAccount = await node.getAccountInfo(AccountAddress.fromBase58(OWNER_ACCOUNT), block);
+  try {
+    if (!(await checkCommitment(node, presented.commitment, commitmentData(Buffer.from(presented.envelope, 'hex'))))) return 'commitment_missing';
+    const { envelope, leaf } = await verifyPresentedPermission(presented, {
+      now: BigInt(Math.floor(Date.now() / 1000)), latestEpoch: BigInt(state.latestEpoch), ownerAccount,
+    });
+    const tx = (payload.payload as { signedTransaction: { header: { sender: string; expiry: number }; payload: { type: string; toAddress: string; amount: string } } }).signedTransaction;
+    if (tx.payload.type !== 'transfer' || tx.payload.toAddress !== PAY_TO || tx.payload.amount !== PRICE_MICROCCD) return 'payment_mismatch';
+    const result = checkPaymentScope(envelope, leaf, {
+      sender: accountHex(tx.header.sender), recipient: accountHex(tx.payload.toAddress), amount: BigInt(tx.payload.amount), expiry: BigInt(tx.header.expiry),
+    });
+    sellerChecks.push({ agentId: leaf.agentId, epoch: envelope.epoch.toString(), commitment: presented.commitment, scope: result });
+    if (result === 'ok' && envelope.epoch > BigInt(state.latestEpoch)) writeFileSync(SELLER_STATE, JSON.stringify({ latestEpoch: envelope.epoch.toString() }));
+    return result;
+  } catch (error) {
+    if (error instanceof PermissionRejected) { sellerChecks.push({ rejected: error.reason }); return error.reason; }
+    throw error;
+  }
+}
+
 const server = createServer((req, res) => {
   handle(req, res).catch((error: unknown) => {
     res.writeHead(500).end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
@@ -122,7 +164,7 @@ function startDevice(command: string, expectedDigest: string) {
           const [, digest = '', recipient = '', sponsor = ''] = line.split(' ');
           if (digest !== expectedDigest) throw new Error('Device digest differs from SDK digest');
           if (recipient !== PAY_TO || sponsor !== feePayer) throw new Error('Device decoded different accounts');
-          console.error(`\n>>> OLED shows 0.050000 CCD, To: Boop demo API, Fee 0 CCD, sponsored, ` +
+          console.error(`\n>>> OLED shows PAY 0.05 CCD, To: Boop demo API, By: ${agentId}, Fee 0, ` +
             `code ${digest.slice(0, 8)}. Check it, then press the button once.\n`);
         }
         if (line.startsWith('BOOP_PAYSIG ')) {
@@ -149,7 +191,8 @@ try {
   if (first.status !== 402 || !requiredHeader) throw new Error(`Expected 402, got ${first.status}`);
   const required = decodePaymentRequiredHeader(requiredHeader) as PaymentRequired;
   const accepted = required.accepts.find((r) => r.scheme === 'exact' && r.network === CONCORDIUM_TESTNET_CAIP2 && r.asset === 'CCD');
-  if (!accepted || BigInt(accepted.amount) > CLIENT_LIMIT_MICROCCD) throw new Error('No acceptable CCD requirement within limit');
+  const leafCap = BigInt(bundleFile.agents.find((a) => a.agentId === agentId)?.perPaymentCap ?? '0');
+  if (!accepted || BigInt(accepted.amount) > leafCap) throw new Error('No acceptable CCD requirement within the agent cap');
   evidence.paymentRequired = accepted;
 
   const sender = AccountAddress.fromBase58(DEVICE_ACCOUNT);
@@ -161,7 +204,7 @@ try {
     .build();
   if (signable.version !== 1) throw new Error('Expected V1 sponsored transaction');
   const digest = Buffer.from(AccountTransactionV1.signDigest(Transaction.preFinalized(signable)));
-  const command = ['pay', hex(DEVICE_ACCOUNT), hex(String(accepted.extra.feePayer)), hex(accepted.payTo), accepted.amount, nonce.value.toString(), expiry.toString()].join(' ');
+  const command = ['pay', agentId, hex(DEVICE_ACCOUNT), hex(String(accepted.extra.feePayer)), hex(accepted.payTo), accepted.amount, nonce.value.toString(), expiry.toString()].join(' ');
   device = startDevice(command, digest.toString('hex'));
   const signature = await device.signature;
   signedByDevice = true;
@@ -173,11 +216,14 @@ try {
     x402Version: 2, resource: required.resource, accepted,
     payload: { signedTransaction: toJsonSafe(Transaction.toJSON(signed)) as Record<string, unknown> },
   };
-  const paid = await fetch(url, { headers: { 'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(payment) } });
+  const paid = await fetch(url, { headers: {
+    'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(payment),
+    'BOOP-PERMISSION': Buffer.from(JSON.stringify(permission)).toString('base64'),
+  } });
   const body = await paid.text();
   const responseHeader = paid.headers.get('payment-response');
   const settlement = responseHeader ? decodePaymentResponseHeader(responseHeader) : undefined;
-  Object.assign(evidence, { paidStatus: paid.status, body: JSON.parse(body), settlement });
+  Object.assign(evidence, { paidStatus: paid.status, body: JSON.parse(body), settlement, agentId, bundleEpoch: bundleFile.epoch, bundleCommitment: bundleFile.commitment.transactionHash, sellerChecks });
   if (paid.status !== 200 || !settlement?.success) throw new Error(`Paid request failed: ${paid.status} ${body}`);
   evidence.explorer = getExplorerTxUrl(CONCORDIUM_TESTNET_CAIP2, settlement.transaction);
   evidence.ccdscan = `https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=${settlement.transaction}`;

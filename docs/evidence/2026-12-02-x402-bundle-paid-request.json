@@ -1,0 +1,46 @@
+{
+  "startedAt": "2026-12-01T20:36:48.853Z",
+  "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+  "resource": "http://127.0.0.1:59245/report",
+  "paymentRequired": {
+    "scheme": "exact",
+    "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+    "asset": "CCD",
+    "amount": "50000",
+    "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+    "maxTimeoutSeconds": 180,
+    "extra": {
+      "feePayer": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+    }
+  },
+  "nonce": "6",
+  "expiry": "1796157529",
+  "signDigest": "d121e59d32f8e9324e938c608c2cc684282c90e388f3de3f8b99e44baf1a8c77",
+  "deviceSignature": "c28d1a158c56dd034d5e80e9f86e93d70c8b81a4453a2a427ffcb9123db1d315dfdee392b990cff0992a0273ce3ed121eac91d7b944fc93f8c4277aaa5d93d09",
+  "deviceKeyIndex": 1,
+  "paidStatus": 200,
+  "body": {
+    "report": "Boop paid data: hello from the testnet",
+    "paidBy": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+    "transaction": "ceb99e6ee6098f27540498582d9269a697ebec6c274a1dc27bc05ecb84abc358"
+  },
+  "settlement": {
+    "success": true,
+    "network": "ccd:4221332d34e1694168c2a0c0b3fd0f27",
+    "transaction": "ceb99e6ee6098f27540498582d9269a697ebec6c274a1dc27bc05ecb84abc358",
+    "payer": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8"
+  },
+  "agentId": "researcher",
+  "bundleEpoch": "1",
+  "bundleCommitment": "ed028e2879ad38884c33514a5a6ec21f686c2ca1adfc4acdc9c155b43a217b27",
+  "sellerChecks": [
+    {
+      "agentId": "researcher",
+      "epoch": "1",
+      "commitment": "ed028e2879ad38884c33514a5a6ec21f686c2ca1adfc4acdc9c155b43a217b27",
+      "scope": "ok"
+    }
+  ],
+  "explorer": "https://ccdexplorer.io/testnet/transaction/ceb99e6ee6098f27540498582d9269a697ebec6c274a1dc27bc05ecb84abc358",
+  "ccdscan": "https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=ceb99e6ee6098f27540498582d9269a697ebec6c274a1dc27bc05ecb84abc358"
+}

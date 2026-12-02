@@ -2,6 +2,7 @@
 // Usage: npx tsx scripts/hardware-bundle-cases.ts pre NEWEST_EPOCH NEWEST_ISSUED_AT > cases.json  (no usable bundle)
 //        npx tsx scripts/hardware-bundle-cases.ts active docs/evidence/BUNDLE.json NEXT_NONCE > cases.json
 //        .venv/bin/python scripts/hardware-pay-check.py PORT cases.json
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AccountAddress, CcdAmount, SequenceNumber, TransactionExpiry } from '@concordium/web-sdk';
 import { AccountTransactionV1, Transaction } from '@concordium/web-sdk/transactions';
@@ -13,7 +14,7 @@ const M = '4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj';
 const owner = accountHex(OWNER_ACCOUNT);
 const api = { address: accountHex(M), label: 'Boop demo API' };
 const leaf = (agentId: string, perPaymentCap = 50_000n, payees = [api]): AgentLeaf => ({
-  agentId, wallet: Buffer.alloc(32, agentId).toString('hex'), badge: 7n, dailyCap: 200_000n, perPaymentCap, walletCap: 100_000n, payees,
+  agentId, wallet: createHash('sha256').update(agentId).digest('hex'), badge: 7n, dailyCap: 200_000n, perPaymentCap, walletCap: 100_000n, payees,
 });
 const leafCmd = (l: AgentLeaf) => `bundle-leaf ${encodeLeaf(l, owner).toString('hex')}`;
 const raw = (l: AgentLeaf) => encodeLeaf(l, owner).toString('hex');

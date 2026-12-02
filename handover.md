@@ -497,3 +497,5 @@ by the device afterwards.
 Update: M3 firmware is now flashed (keys, epoch 2, nonce 6 kept; payments
 blocked until a v2 bundle). OLED fails: SDA/GPIO8 is intermittently stuck LOW or
 silent; user is rechecking the wiring. Next: restored OLED, then `pre` cases.
+Update: OLED answers again (marginal wiring), M3 pre cases 60/60. Waiting on
+the agent wallet account, mint approval and Agent Card host.

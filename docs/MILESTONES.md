@@ -56,7 +56,7 @@ Evidence (December 2): epoch 1 activated by press (commitment `ed028e28…`), x4
 - [ ] Top up each unattended wallet to a balance cap, never blindly add a full allowance.
 - [ ] Persist funding idempotency and account for fees and pending transfers.
 
-Progress (December 2, branch `m3-real-purchase`): code and tests for every item exist (bundle v2, badge and card verifier, seller, agent client, MCP server, top-up, registration tool), but no item is ticked because nothing has run on the board or settled on testnet yet. Blocked on: OLED wiring (SDA fault), an agent wallet account, a public host for the Agent Card, and approval to mint the badge with the owner account's key.
+Progress (December 2, branch `m3-real-purchase`): code and tests for every item exist (bundle v2, badge and card verifier, seller, agent client, MCP server, top-up, registration tool), but no item is ticked because nothing has been approved on the board or settled on testnet yet. M3 firmware is flashed and passes 60/60 no-press device cases. Blocked on: an agent wallet account, a public host for the Agent Card, and approval to mint the badge with the owner account's key.
 
 Exit: a real agent buys a service on testnet; an expired agent is refused. No simulated transaction hashes. If this slips, cut UI polish, agent count and Wi-Fi extras first.
 

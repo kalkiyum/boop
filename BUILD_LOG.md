@@ -489,3 +489,10 @@ Git branch and delivery status (verify with Git):
   button read normal. Consistent with an intermittent wiring fault; cause not
   yet proven. Capture: `firmware/diagnostics/2026-12-02-oled-intermittent.txt`
   (four of the five). Device cases wait for the display.
+- OLED recovered: after the user's rewiring, seven resets gave no ACK on six,
+  then 0x3C; the next five plus one later reset were all good
+  (`2026-12-02-oled-recovered.txt`). Connection treated as marginal.
+- M3 firmware no-press device cases: 60/60
+  (`2026-12-02-bundle-v2-pre.txt`). A first run was 58/60 from a test-data bug
+  (fake wallet repeated the agent id, so a replace hit the id); device behavior
+  was correct, test fixed. 51 host tests pass.

@@ -587,3 +587,8 @@ Git branch and delivery status (verify with Git):
   nonce 14 before and after. Device caps, reset recovery and an unplugged board:
   `docs/evidence/2026-12-04-m4-device-spending.json`.
 - 64 host tests, both firmware profiles build.
+- Follow-up security finding fixed: a veto settles on the raw button edge, and the
+  debounced press that followed looked like an idle press and refilled the
+  countdowns. A press now counts as idle only after 300 ms of stable release with
+  no request waiting. Flashed; the physical check (veto, then `countdowns=0`) is
+  still to do.

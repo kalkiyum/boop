@@ -188,6 +188,11 @@ uint32_t pressedAt = 0;
 uint32_t countdownAt = 0;
 uint32_t shownSecond = UINT32_MAX;
 uint8_t countdownsLeft = 0;
+// While a request waits, and until the button has then been up for IDLE_MS, a
+// press belongs to that request and cannot count as an idle press.
+constexpr uint32_t IDLE_MS = 300;
+bool pressAnswers = true;
+uint32_t pressAnswersAt = 0;
 // Any falling edge, even one shorter than a screen update, vetoes a countdown.
 volatile bool vetoEdge = false;
 void IRAM_ATTR onButtonEdge() { vetoEdge = true; }
@@ -1374,6 +1379,7 @@ void loop() {
   readCommands(Serial0, uartCommand);
   readCommands(Serial, usbCommand);
   const uint32_t now = millis();
+  if (pending) { pressAnswers = true; pressAnswersAt = now; }
   const bool sampled = digitalRead(BUTTON_PIN) == LOW;
   if (sampled != rawPressed) {
     rawPressed = sampled;
@@ -1396,7 +1402,7 @@ void loop() {
       pressedAt = now;
       // The button works and someone is here. A press that answers a request
       // counts only once it has approved it; a veto or decline earns nothing.
-      if (!pending) countdownsLeft = COUNTDOWN_RUN;
+      if (!pending && !pressAnswers) countdownsLeft = COUNTDOWN_RUN;
       logPrintf("button_pressed count=%lu\n", static_cast<unsigned long>(presses));
       if (pending && requestReleased && !(requestKind == RequestKind::Payment && payment.countdown)) {
         holdTracking = true;
@@ -1404,6 +1410,8 @@ void loop() {
       }
     }
   }
+  if (!pending && pressAnswers && !rawPressed && !stablePressed && digitalRead(BUTTON_PIN) == HIGH &&
+      static_cast<uint32_t>(now - lastChange) >= IDLE_MS && static_cast<uint32_t>(now - pressAnswersAt) >= IDLE_MS) pressAnswers = false;
   if (pending && holdTracking && stablePressed && rawPressed && static_cast<uint32_t>(now - pressedAt) >= HOLD_MS) {
     holdTracking = false;
     approveRequest();

@@ -1,0 +1,158 @@
+2026-12-02T09:22:05Z
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE none
+boop_alive controller=SH1106 display_initialized=0 presses=0
+2026-12-02T09:22:22Z
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE none
+boop_alive controller=SH1106 display_initialized=0 presses=0
+2026-12-02T09:22:40Z
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE none
+boop_alive controller=SH1106 display_initialized=0 presses=0
+2026-12-02T09:23:16Z
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE none
+boop_alive controller=SH1106 display_initialized=0 presses=0
+2026-12-02T09:23:45Z
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE none
+boop_alive controller=SH1106 display_initialized=0 presses=0
+2026-12-02T09:24:15Z
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+Display scan complete: candidates=0
+Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.
+boop_alive controller=SH1106 display_initialized=0 presses=0
+boop_alive controller=SH1106 display_initialized=0 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE none
+boop_alive controller=SH1106 display_initialized=0 presses=0
+2026-12-02T09:24:44Z
+Boop bundle v2; controller=SH1106; testnet payments (max 1 CCD each)
+Flash=16777216 bytes PSRAM_heap=8386279 bytes
+Test key ready (public export only)
+Payment key ready; enrolled sender only; press to sign
+No usable bundle (newest epoch=2); payments blocked until one is confirmed
+Last signed payment nonce=6
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+HIGH does not prove jumper continuity or OLED power.
+ACK SDA=8 SCL=9 Hz=100000 address=0x3C
+Scan SDA=8 SCL=9 Hz=100000: ACK=1 NACK=111 timeout=0 other=0
+ACK SDA=8 SCL=9 Hz=10000 address=0x3C
+Scan SDA=8 SCL=9 Hz=10000: ACK=1 NACK=111 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Diagnostic complete; restoring SDA=8 SCL=9. Reset to repeat diagnostics after fixing wiring.
+I2C device at 0x3C
+Display scan complete: candidates=1
+Starting OLED initialization
+OLED initialization returned
+Drawing first frame
+Display initialized; visually confirm text. Address does not identify controller.
+boop_alive controller=SH1106 display_initialized=1 presses=0
+boop_alive controller=SH1106 display_initialized=1 presses=0
+BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+BOOP_BUNDLE none
+boop_alive controller=SH1106 display_initialized=1 presses=0
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1 I2C device at 0x3C boop_alive controller=SH1106 display_initialized=1 presses=0 
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1 I2C device at 0x3C boop_alive controller=SH1106 display_initialized=1 presses=0 
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1 I2C device at 0x3C boop_alive controller=SH1106 display_initialized=1 presses=0 
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1 I2C device at 0x3C boop_alive controller=SH1106 display_initialized=1 presses=0 
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1 I2C device at 0x3C boop_alive controller=SH1106 display_initialized=1 presses=0 

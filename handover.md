@@ -467,3 +467,58 @@ sponsor, publisher and payee; settlement result on OLED is host-reported.
 
 Next: user reviews/merges PR #3; then M3 (agent process makes a real purchase
 with its leaf; seller rejects out-of-scope), dedicated sponsor account.
+
+## December 2 — M3 in progress (branch `m3-real-purchase`)
+
+PR #3 merged. All M3 code is written and tested in software; **no M3 live or
+hardware evidence exists yet**. Design and limits: `docs/ARCHITECTURE.md`
+("Agent wallets, purchases and bundle v2"); commands: `docs/INTEGRATIONS.md`
+("Agent purchase (M3)").
+
+The board still runs M2 firmware (format 1, epoch 2 expired). After flashing,
+format 1 is no longer active but epoch/issue time stay monotonic: next epoch is
+3 or higher. Owner next nonce 7, device last signed 6.
+
+Needed from the user: (1) board back on USB; (2) a throwaway testnet wallet
+account for the agent, small balance, key in `~/boop-secrets/W.signkey`, address
+in `config/testnet.json`; preferably another for the sponsor; (3) a public https
+host for the Agent Card (repo is private); (4) approval to mint the badge with
+`A.signkey`.
+
+Then: flash sh1106; run `hardware-bundle-cases.ts pre 2 ISSUED_AT`; mint; card,
+host, uri, wallet, check; write `policies/demo-epoch-3.json` with wallet and
+badge; activate (press); active cases; `agent:topup` (press); `npm run seller`;
+real purchase by headless Claude Code through MCP; refusals for expired agent,
+wrong payee and over-cap; retain evidence in `docs/evidence/`.
+
+`bundle-seller-check.ts` still expects a two-agent bundle (shopper, researcher).
+Known for M4: a device-signed nonce whose transaction expires unused is refused
+by the device afterwards.
+Update: M3 firmware is now flashed (keys, epoch 2, nonce 6 kept; payments
+blocked until a v2 bundle). OLED fails: SDA/GPIO8 is intermittently stuck LOW or
+silent; user is rechecking the wiring. Next: restored OLED, then `pre` cases.
+Update: OLED answers again (marginal wiring), M3 pre cases 60/60. Waiting on
+the agent wallet account, mint approval and Agent Card host.
+Update: badge #1632 minted, card published (gist) and anchored; owner next nonce
+9. Only missing input: agent wallet account (0 balance is best, the device
+top-up funds it), then `agent:register -- wallet 1632 researcher`.
+
+Update: wallet `4jZQFt…K4wC` bound to #1632 (`e74156e9…`), key in `W.signkey`
+(pasted in chat: keep only capped test funds there). Owner next nonce 10. Next:
+with the user at the board, `npm run bundle:activate -- PORT
+policies/demo-epoch-3.json` (press within 180 s), then `agent:topup` (press
+within 60 s), purchase, refusals, and an expired attempt after the 1 hour lease.
+
+Update: epoch 3 active until 11:54 UTC; purchases `d7d367e1…`, `26d1f201…` done
+and refusals recorded. Left for M3: expired-agent run (after 11:54 UTC) and a
+real device top-up, which needs the agent wallet below its 0.1 CCD cap (it was
+pre-funded with 20,000 CCD; moving that out needs the user's approval).
+
+Update: agent wallet emptied (`cd329cf7…`) and topped up by device press
+(`58d54932…`), balance 0.1 CCD, owner next nonce 11. Only the expired-agent run
+(after 11:54 UTC) is left for the M3 exit.
+
+Update: M3 complete; evidence `docs/evidence/2026-12-02-agent-*`. Bundle epoch 3
+has expired; the next activation is epoch >= 4. Owner next nonce 11, agent wallet
+0.1 CCD (nonce 4). OLED wiring is marginal: check it before any press. Next: user
+reviews and merges the M3 PR, then M4.

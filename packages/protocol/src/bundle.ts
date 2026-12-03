@@ -1,22 +1,25 @@
 import { createHash } from 'node:crypto';
 
-// Daily permission bundle v1. Binary, fixed-order, big-endian; the firmware
+// Daily permission bundle v2. Binary, fixed-order, big-endian; the firmware
 // (firmware/src/main.cpp) reproduces these bytes exactly. One leaf per agent.
 //
-// leaf     = 0x01 | u8 len | agentId | u64 dailyCap | u64 perPaymentCap
+// leaf     = 0x02 | u8 len | agentId | 32 wallet account | u64 badge token id
+//            | u64 dailyCap | u64 perPaymentCap | u64 walletCap
 //            | u8 n | n x (32 payee address | u8 len | label)
-// leafHash = SHA256(0x00 | "boop:leaf:v1" | leaf)
+// v2 adds the agent's own unattended wallet, its CIS-8004 badge and the most
+// that one top-up may move. v1 bundles are not accepted.
+// leafHash = SHA256(0x00 | "boop:leaf:v2" | leaf)
 // node     = SHA256(0x01 | left | right); an odd last node is promoted as is
 //            (the leaf count is committed in the envelope)
-// envelope = "boop:bundle:v1" | 32 genesis | 32 owner account | 32 device key
+// envelope = "boop:bundle:v2" | 32 genesis | 32 owner account | 32 device key
 //            | u64 epoch | u64 issuedAt | u64 expiresAt | u64 totalBudget
 //            | u8 leafCount | 32 root
 // The device signs the envelope as a Concordium account message for the owner
 // account: SHA256(owner | 8 zero bytes | envelope), so it can never be a
 // transaction digest and sellers verify it against the owner's on-chain keys.
 
-export const BUNDLE_DOMAIN = 'boop:bundle:v1';
-export const LEAF_DOMAIN = 'boop:leaf:v1';
+export const BUNDLE_DOMAIN = 'boop:bundle:v2';
+export const LEAF_DOMAIN = 'boop:leaf:v2';
 export const MAX_LEAVES = 4;
 export const MAX_PAYEES = 3;
 export const MAX_LIFETIME_SECONDS = 86_400;
@@ -32,8 +35,11 @@ const U64_MAX = 0xffffffffffffffffn;
 export interface Payee { address: string; label: string } // address: 32-byte hex
 export interface AgentLeaf {
   agentId: string;
-  dailyCap: bigint; // microCCD
+  wallet: string; // 32-byte hex account the agent itself controls
+  badge: bigint; // CIS-8004 token id
+  dailyCap: bigint; // microCCD the owner account may spend for this agent, top-ups included
   perPaymentCap: bigint;
+  walletCap: bigint; // unattended balance cap; also the most one top-up may move
   payees: Payee[]; // sorted by address, unique
 }
 export interface Envelope {
@@ -68,12 +74,17 @@ export function validateLeaf(leaf: AgentLeaf, owner: string): void {
   if (!AGENT_ID.test(leaf.agentId)) throw new Error('Invalid agent id');
   if (leaf.perPaymentCap < 1n || leaf.perPaymentCap > MAX_PER_PAYMENT) throw new Error('Per-payment cap out of range');
   if (leaf.dailyCap < leaf.perPaymentCap || leaf.dailyCap > MAX_TOTAL_BUDGET) throw new Error('Daily cap out of range');
+  if (leaf.walletCap < leaf.perPaymentCap || leaf.walletCap > leaf.dailyCap || leaf.walletCap > MAX_PER_PAYMENT) throw new Error('Wallet cap out of range');
+  hex32(leaf.wallet, 'Agent wallet');
+  if (leaf.wallet === owner) throw new Error('Owner account cannot be an agent wallet');
+  if (leaf.badge < 0n || leaf.badge > U64_MAX) throw new Error('Badge token id out of range');
   if (leaf.payees.length < 1 || leaf.payees.length > MAX_PAYEES) throw new Error('Payee count out of range');
   let previous = '';
   for (const payee of leaf.payees) {
     hex32(payee.address, 'Payee address');
     if (!LABEL.test(payee.label)) throw new Error('Invalid payee label');
     if (payee.address === owner) throw new Error('Owner account cannot be a payee');
+    if (payee.address === leaf.wallet) throw new Error('Agent wallet cannot be its own payee');
     if (payee.address <= previous) throw new Error('Payees must be sorted by address and unique');
     previous = payee.address;
   }
@@ -82,8 +93,9 @@ export function validateLeaf(leaf: AgentLeaf, owner: string): void {
 export function encodeLeaf(leaf: AgentLeaf, owner: string): Buffer {
   validateLeaf(leaf, owner);
   const parts: Buffer[] = [
-    Buffer.from([1, leaf.agentId.length]), Buffer.from(leaf.agentId, 'ascii'),
-    u64(leaf.dailyCap), u64(leaf.perPaymentCap), Buffer.from([leaf.payees.length]),
+    Buffer.from([2, leaf.agentId.length]), Buffer.from(leaf.agentId, 'ascii'),
+    Buffer.from(leaf.wallet, 'hex'), u64(leaf.badge),
+    u64(leaf.dailyCap), u64(leaf.perPaymentCap), u64(leaf.walletCap), Buffer.from([leaf.payees.length]),
   ];
   for (const payee of leaf.payees) {
     parts.push(Buffer.from(payee.address, 'hex'), Buffer.from([payee.label.length]), Buffer.from(payee.label, 'ascii'));
@@ -99,10 +111,13 @@ export function decodeLeaf(bytes: Buffer, owner: string): AgentLeaf {
     at += n;
     return out;
   };
-  if (take(1)[0] !== 1) throw new Error('Unknown leaf version');
+  if (take(1)[0] !== 2) throw new Error('Unknown leaf version');
   const agentId = take(take(1)[0]!).toString('ascii');
+  const wallet = take(32).toString('hex');
+  const badge = take(8).readBigUInt64BE();
   const dailyCap = take(8).readBigUInt64BE();
   const perPaymentCap = take(8).readBigUInt64BE();
+  const walletCap = take(8).readBigUInt64BE();
   const count = take(1)[0]!;
   const payees: Payee[] = [];
   for (let i = 0; i < count; ++i) {
@@ -110,7 +125,7 @@ export function decodeLeaf(bytes: Buffer, owner: string): AgentLeaf {
     payees.push({ address, label: take(take(1)[0]!).toString('ascii') });
   }
   if (at !== bytes.length) throw new Error('Trailing leaf bytes');
-  const leaf = { agentId, dailyCap, perPaymentCap, payees };
+  const leaf = { agentId, wallet, badge, dailyCap, perPaymentCap, walletCap, payees };
   validateLeaf(leaf, owner);
   return leaf;
 }
@@ -127,10 +142,13 @@ export function checkLeafSet(leaves: AgentLeaf[], owner: string, totalBudget: bi
   if (leaves.length < 1 || leaves.length > MAX_LEAVES) throw new Error('Leaf count out of range');
   if (totalBudget < 1n || totalBudget > MAX_TOTAL_BUDGET) throw new Error('Total budget out of range');
   let previous = '';
+  const wallets = new Set<string>();
   for (const leaf of leaves) {
     validateLeaf(leaf, owner);
     if (leaf.agentId === previous) throw new Error(`Duplicate agent ${leaf.agentId}`);
     if (leaf.agentId < previous) throw new Error('Leaves must be sorted by agent id');
+    if (wallets.has(leaf.wallet)) throw new Error('Two agents share a wallet');
+    wallets.add(leaf.wallet);
     if (leaf.dailyCap > totalBudget) throw new Error('Agent daily cap exceeds total budget');
     previous = leaf.agentId;
   }
@@ -211,7 +229,7 @@ export const ENVELOPE_SIZE = BUNDLE_DOMAIN.length + 32 * 3 + 8 * 4 + 1 + 32;
 
 export function decodeEnvelope(bytes: Buffer): Envelope {
   if (bytes.length !== ENVELOPE_SIZE || bytes.subarray(0, 14).toString('ascii') !== BUNDLE_DOMAIN) {
-    throw new Error('Not a v1 bundle envelope');
+    throw new Error('Not a v2 bundle envelope');
   }
   const h = (from: number) => bytes.subarray(from, from + 32).toString('hex');
   const n = (from: number) => bytes.readBigUInt64BE(from);

@@ -1,0 +1,10 @@
+{"agentId":"researcher","wallet":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC","walletCap":"100000","finalizedBalance":"0","topUp":"100000"}
+device: BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+device: BOOP_PAY_PENDING 474cb85ff16d4a730638a57ae550c0adc1a0425959ea9b1435d24cf0a0553f51 4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj
+>>> OLED shows FUND 0.1 CCD, To: agent wallet, Of: researcher, Fee 0, code 474cb85f. Check it, then press the button once.
+device: button_pressed count=3 (test only)
+device: BOOP_PAYSIG 474cb85ff16d4a730638a57ae550c0adc1a0425959ea9b1435d24cf0a0553f51 fbb75b41c3246b1e5dc73d9cc5107ce077558aa3bb3f8b618a16b184665898ae05c8df03d1ad762f5714f2b5306b013573813a0c2b4851e47bd9b739d7b21b0f
+device: BOOP_STATUS Paid 58d54932
+Repeat run after the top-up (no press, nothing submitted):
+{"agentId":"researcher","wallet":"4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC","walletCap":"100000","finalizedBalance":"100000","topUp":"0"}
+{"agentId":"researcher","topUp":"0","submitted":false}

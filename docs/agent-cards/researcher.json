@@ -1,0 +1,13 @@
+{
+  "name": "Boop researcher",
+  "description": "Testnet demo agent whose spending is limited by a Boop hardware-signed daily permission.",
+  "version": "0.1.0",
+  "active": true,
+  "registrations": [
+    {
+      "agentId": 1632,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ],
+  "ownerAccount": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8"
+}

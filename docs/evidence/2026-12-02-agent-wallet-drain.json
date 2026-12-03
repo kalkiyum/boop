@@ -1,0 +1,13 @@
+{
+  "purpose": "User-approved move of pre-funded test CCD out of the agent wallet",
+  "hash": "cd329cf7f4cebbda8d78d78cd2c332ca93f925c5c62fb793e2c5d836585dd3bc",
+  "precomputedHashMatched": true,
+  "balanceBefore": "19999900000",
+  "outcome": {
+    "state": "finalized",
+    "sender": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
+    "recipient": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+    "amount": "19999900000"
+  },
+  "balanceAfter": "0"
+}

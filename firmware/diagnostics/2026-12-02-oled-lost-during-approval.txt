@@ -1,0 +1,16 @@
+2026-12-02 epoch 3 activation attempt 2: press refused, display lost
+device: BOOP_STATUS Idle
+device: BOOP_PAYMENT_KEY fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466
+device: BOOP_BUNDLE_READY
+device: BOOP_BUNDLE_LEAF 1
+device: BOOP_BUNDLE_PENDING fae8511fdc0ecab1ef1d4c63a76a6cb01b3eb5b716b87b33b550a9ad15b9bf9e pages=4
+device: button_pressed count=6 (test only)
+device: BOOP_STATUS Display unavailable
+Device refused: BOOP_STATUS Display unavailable
+
+After reset (both lines HIGH, no ACK at either pin order):
+Idle with internal pullups: GPIO8 HIGH=100/100 GPIO9 HIGH=100/100 button=1
+Scan SDA=8 SCL=9 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=8 SCL=9 Hz=10000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=100000: ACK=0 NACK=112 timeout=0 other=0
+Scan SDA=9 SCL=8 Hz=10000: ACK=0 NACK=112 timeout=0 other=0

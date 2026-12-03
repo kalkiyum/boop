@@ -61,6 +61,18 @@ account) + client whose sender signature comes from the ESP32 key at
 credential 0/key 1 via a custom `AccountSigner`. Package inspected from an
 isolated `npm pack` only; not yet installed.
 
+### Agent purchase (M3)
+
+Public setup is `config/testnet.json`; keys stay in `~/boop-secrets` and each process reads only its own.
+
+1. `npm run agent:register -- mint|card|uri|wallet|check ...`: CIS-8004 identity. Dry run unless `--submit CODE`.
+2. `npm run bundle:activate -- PORT policies/FILE.json`: v2 bundle naming the wallet and badge.
+3. `npm run agent:topup -- PORT BUNDLE.json AGENT [--plan]`
+4. `npm run seller`: paid service, holds only the sponsor key.
+5. `npm run agent:buy -- BUNDLE.json AGENT` (no model), or an existing agent through MCP: `claude -p "..." --mcp-config FILE --strict-mcp-config --tools "" --allowedTools "mcp__boop__*"` with `tsx scripts/agent-mcp.ts BUNDLE.json AGENT` as the server. The model sees no key and cannot choose payee, amount or URL.
+
+State lives in gitignored `.boop-state/`. Do not delete it while a payment or top-up is open.
+
 ## Audit
 
 Select a supported transaction/contract recording mechanism after testing SDK access. Preserve audit content locally, record anchoring retries, and retain Merkle proofs if batches are used. No assumed explorer write API. Indexer reads are evidence of observed chain state, not a signing authority.

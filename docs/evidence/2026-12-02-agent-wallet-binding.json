@@ -1,0 +1,8 @@
+{
+  "method": "setAgentWallet",
+  "tokenId": "1632",
+  "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
+  "deadlineMs": "1796211000000",
+  "transactionHash": "e74156e9a75578e29d869ed5cbe85107cecfc7818a2c220e9ff151ff387631a8",
+  "block": "a6d336c38e03f576be5d684b9d8e50c0d73de23189b2eeb6398551916e07c87b"
+}

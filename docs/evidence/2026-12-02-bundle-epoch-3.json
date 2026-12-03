@@ -1,0 +1,51 @@
+{
+  "envelope": "626f6f703a62756e646c653a76324221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f7961b4b7e8d5951f04c5a6827d10447b7026d59713716b67047670a898ea3407fb1fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc4660000000000000003000000006b0ff8cf000000006b1006df000000000007a1200112118476ef25c811c2b8922c32c445f18eece7719651829a621d9c3b70719eb2",
+  "envelopeHash": "e2b0b6f4c3e529850a5d734dd5b8285277f1826d5be606777c9b975850de2f3d",
+  "signature": "2b61d4b12b19bb48237602c91645615562c964d55c3b3e7447ab559b2d3cfa8fd3db556ae808071c8c1c3d2f4166e4e37dda82b8a2f147dfc0c4bc3aceda8300",
+  "epoch": "3",
+  "issuedAt": "1796208847",
+  "expiresAt": "1796212447",
+  "leaves": [
+    {
+      "agentId": "researcher",
+      "index": 0,
+      "leaf": "020a72657365617263686572ebb90e9503beb8ba82028128e1d982af0f76e759b28967c633cd8aeb20eb8786000000000000066000000000000186a0000000000000c35000000000000186a001c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be0d426f6f702064656d6f20415049",
+      "proof": []
+    }
+  ],
+  "commitment": {
+    "transactionHash": "6bcca9bed5597a5c96a236916dacf046e5000ff3bafbeca55a09356554b8ee64",
+    "blockHash": "d9bcf85128b44c28559fc9b99d07e71b7ff967de2a6e98a34b148769f0f30b1c",
+    "data": "424f4f50310000000000000003e2b0b6f4c3e529850a5d734dd5b8285277f1826d5be606777c9b975850de2f3d"
+  },
+  "totalBudgetMicroCCD": "500000",
+  "root": "12118476ef25c811c2b8922c32c445f18eece7719651829a621d9c3b70719eb2",
+  "agents": [
+    {
+      "agentId": "researcher",
+      "wallet": "ebb90e9503beb8ba82028128e1d982af0f76e759b28967c633cd8aeb20eb8786",
+      "badge": "1632",
+      "dailyCap": "100000",
+      "perPaymentCap": "50000",
+      "walletCap": "100000",
+      "payees": [
+        {
+          "address": "c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be",
+          "label": "Boop demo API"
+        }
+      ]
+    }
+  ],
+  "binding": {
+    "owner": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+    "deviceKey": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466",
+    "credentialIndex": 0,
+    "keyIndex": 1,
+    "accountThreshold": 1,
+    "finalizedBlock": "2ea1f6f3654ecddfdf9cfaf97319f58890f71160081e2464bb18bbada123c66e",
+    "finalizedHeight": "51574860"
+  },
+  "sellerVerified": true,
+  "ccdscan": "https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=6bcca9bed5597a5c96a236916dacf046e5000ff3bafbeca55a09356554b8ee64",
+  "activatedAt": "2026-12-02T10:54:31.798Z"
+}

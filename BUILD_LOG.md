@@ -453,3 +453,93 @@ Git branch and delivery status (verify with Git):
   press (user not yet at the prompt; retried). Bundle evidence filenames now
   use the local date.
 - M2 marked complete in docs/MILESTONES.md. Next: M3.
+
+## 2026-12-02 — M3 host and firmware code (branch `m3-real-purchase`)
+
+- PR #3 merged; branch from `main` `71f1695`.
+- Bundle v2 (wallet, badge, wallet cap per agent) in protocol and firmware;
+  golden vector recomputed independently in Python. Firmware `fund` command.
+- Added CIS-8004 badge/Agent Card verifier (layouts checked against live
+  registry records and the registry service's own builders), durable JSON
+  state, top-up planner/reconciler, paid seller, agent client, MCP server,
+  registration tool. `x402-paid-request.ts` now pays the shared seller.
+- A `setAgentURI` encoding slip (missing option tag) was caught against the
+  captured registry vector and fixed before use.
+- Validation: `npm run check`; `npm test` 49 pass (purchase tests use real HTTP
+  with software chain/facilitator/device stand-ins: not settlement proof); demo
+  ok; sh1106 and ssd1306 build. Live: seller returned a 402 offer, `mint`
+  simulated successfully on testnet (not submitted), MCP handshake and refusal
+  of an undecodable (v1) bundle. Nothing signed, submitted, flashed or spent.
+- Dependency: `@modelcontextprotocol/sdk` 1.32.2 pinned. npm audit: 3 moderate,
+  all the known SDK uuid chain.
+- Decisions: existing agent = Claude Code headless through MCP. The owner's
+  exported key was approved for enrollment, so minting with it waits for the
+  user.
+- Blockers: the ESP32 is not visible on USB (upload failed before writing);
+  agent wallet account; Agent Card host (repository is private).
+- Security review of the M3 commit: fixed a budget release on a seller-named
+  failed hash, and receipts not bound to the request (now: memo match, hash not
+  already counted, request id never signed twice). Two hostile-seller tests
+  added, 51 tests pass; both fail on the previous code. The node's memo form is
+  read from SDK source and still needs the first live payment to confirm it.
+- Board back on USB; M3 firmware (bundle v2) flashed to sh1106, hashes verified.
+  Boot: keys kept, epoch 2 and nonce 6 kept, old bundle refused ("No usable
+  bundle (newest epoch=2)"). OLED does not work: across five resets GPIO8 (SDA)
+  alternates between stuck LOW (four) and HIGH with no ACK (one). GPIO9 and the
+  button read normal. Consistent with an intermittent wiring fault; cause not
+  yet proven. Capture: `firmware/diagnostics/2026-12-02-oled-intermittent.txt`
+  (four of the five). Device cases wait for the display.
+- OLED recovered: after the user's rewiring, seven resets gave no ACK on six,
+  then 0x3C; the next five plus one later reset were all good
+  (`2026-12-02-oled-recovered.txt`). Connection treated as marginal.
+- M3 firmware no-press device cases: 60/60
+  (`2026-12-02-bundle-v2-pre.txt`). A first run was 58/60 from a test-data bug
+  (fake wallet repeated the agent id, so a replace hit the id); device behavior
+  was correct, test fixed. 51 host tests pass.
+- User approved minting with `A.signkey` (and the two follow-up updates) and a
+  public gist for the card. Minted CIS-8004 agent **#1632** (`27b594b2…`),
+  published the card at a revision-pinned gist URL, anchored URL and hash
+  (`6eb4fb57…`). Live seller-side check: ok; wrong owner, wrong wallet, tampered
+  card and another agent's token all refused (`2026-12-02-agent-card-check.txt`).
+  Owner next nonce 9 (device last signed 6, window up to 22).
+- User suggested reusing the two existing accounts for the agent wallet. Not
+  possible without giving the agent the owner's key or the main funded account:
+  owner, agent wallet and seller must be three different accounts. One new
+  account is still needed.
+- User supplied the agent wallet key in chat (throwaway testnet account). Saved
+  outside the repo as `W.signkey` (0600), not committed; `*.signkey` is now in
+  `.gitignore`. The key is therefore in a chat transcript: never fund this
+  account beyond the wallet cap. Its address `4jZQFt…K4wC` was found from the
+  public key with Concordium's testnet wallet proxy.
+- Bound that wallet to agent #1632 (`e74156e9…`); finalized check ok with the new
+  wallet (`2026-12-02-agent-identity-bound.json`). Owner next nonce 10.
+- Epoch 3 activation (`policies/demo-epoch-3.json`, 1 hour, day and wallet cap
+  0.1 CCD) reached the device: leaf accepted, 4 pages, envelope hash matched the
+  host. No press in 180 s, so it expired without a signature; nothing published.
+- Epoch 3 attempt 2: one press was seen, but the OLED stopped acknowledging while
+  the request was pending, so the device cancelled it ("Display unavailable") and
+  signed nothing; nothing published. After a reset: both I2C lines HIGH, no ACK.
+  Wiring fault again (`firmware/diagnostics/2026-12-02-oled-lost-during-approval.txt`).
+- After rewiring: five good resets in a row, then epoch 3 approved on the device
+  (an early press was ignored because not every page had been shown).
+  Commitment `6bcca9be…`. 69/69 active no-press device cases.
+- Top-up planned 0: the new wallet was pre-funded with 20,000 test CCD, above its
+  0.1 CCD cap. Until it is emptied the wallet cap does not bound this agent.
+- First live purchase (`d7d367e1…`) settled, but the seller answered
+  `settlement_unknown`: the SDK's getAccountTransactionHash omits the block item
+  prefix, so the precomputed hash never appears on chain. The agent did not pay
+  again and kept the amount counted. Fixed with `blockItemHash` (seller and
+  top-up), regression test uses that transaction. One manual step: the wrong hash
+  in the local seller ledger was replaced with the proven one; the agent's retry
+  then received the report with no second payment.
+- Second purchase clean (`26d1f201…`). Memo confirmed as unprefixed hex. Third
+  refused (`daily_cap`). `scripts/agent-refusals.ts`: hostile seller and hostile
+  agent cases all refused; wallet nonce and balance unchanged. 52 host tests.
+- Limit: the headless agent runs in this repo, so it also reads CLAUDE.md as
+  context; it had no tools other than Boop's.
+- User approved moving the pre-funded 19,999.9 CCD to the main account
+  (`cd329cf7…`). Device-approved top-up then settled: 0 to 0.1 CCD, owner nonce 10
+  (`58d54932…`); a repeat run planned 0. Owner next nonce 11.
+- Expired-agent run after the real lease end: Claude Code refused (`expired`),
+  hostile agent with the unchanged expired permission refused by the seller (403
+  `expired`), wallet (0.1 CCD, nonce 4) unchanged. M3 exit met.

@@ -14,6 +14,17 @@ The first transport is USB serial, followed by an outbound Wi-Fi connection. The
 
 Unattended cap is a cumulative budget, auto cap is a per-payment threshold, supervised cap is a per-payment threshold, and daily cap is a hard aggregate limit across all tiers. Explicit approval never bypasses daily cap or scope. Changing these requires a new device-confirmed policy.
 
+## Agent wallets, purchases and bundle v2 (host and firmware code December 2; firmware flashed, nothing run live)
+
+Bundle v2 (`boop:bundle:v2`, `boop:leaf:v2`) adds three values to each leaf: the agent's own wallet, its CIS-8004 badge id and a wallet balance cap. Order per-payment cap ≤ wallet cap ≤ daily cap, wallet cap ≤ 1 CCD; a wallet cannot be the owner, its own payee or shared. v1 bundles no longer decode, so the M2 evidence files verify only with the M2 code. The rest of the v1 description below still holds.
+
+- **Two ways to pay.** An unattended agent pays from its own wallet with its own key. An owner payment is still a device press. Sellers accept either sender and nothing else.
+- **Top-up.** The device command `fund` has no recipient field: it pays only the wallet in the stored leaf, at most the wallet cap, counted against the agent and total budgets, after a press. The host tops up to the cap from a finalized balance and never adds a fixed allowance. One open record per agent is stored before the device signs and before submission; a timeout never releases it, only a finalized result or a finalized block past the expiry. A lost submission is repeated with identical bytes. Transfers are sponsored, so the wallet needs no fee headroom.
+- **Agent.** Checks signature, commitment, expiry, payee, caps, its daily ledger and balance before signing, stores the payment before sending it, and resumes an unresolved payment rather than signing another. It confirms settlement on chain by request memo instead of trusting the receipt; once its nonce is used the amount stays counted.
+- **Seller.** Checks, in order: signed permission and expiry, payment scope, commitment, on-chain badge (active, right owner, right wallet) and the Agent Card's anchored hash and identity, then the x402 payment. Each `sender:nonce` settles at most once; the settlement hash is recorded before submission and a repeat of the same payment is redelivered. Agent payments carry a memo derived from the seller's request id.
+
+Limits: the device cannot see balances, so a lying host could overfill a wallet up to the agent's daily cap. A wallet funded earlier keeps its balance after its lease ends; the seller check, not the chain, refuses the expired agent, so the exposure is the wallet cap towards recipients that do not check Boop. The per-day ledger is kept by the agent host. The seller's epoch memory is its own.
+
 ## Daily permission bundle v1 (implemented December 2)
 
 `packages/protocol/src/bundle.ts` and the firmware share one binary encoding. One leaf per agent: agent id, daily cap, per-payment cap and 1–3 payees (32-byte account, label). Leaf hash `SHA256(0x00|"boop:leaf:v1"|leaf)`, node `SHA256(0x01|l|r)`, odd node promoted, at most 4 leaves sorted by agent id. The 175-byte envelope binds domain, testnet genesis, owner account, device key, epoch, issue/expiry (at most one day), total budget, leaf count and root.

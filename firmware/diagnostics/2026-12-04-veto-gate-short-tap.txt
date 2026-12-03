@@ -1,0 +1,22 @@
+BOOP_STATE epoch=4 spent=500000 budget=800000 nonce=13 pending=0 countdowns=3 records=22/32 display=1 ok=1
+# start countdowns=3
+# waiting for an idle tap
+BOOP_AGENT researcher spent=500000 day=600000
+BOOP_AGENT sim-shopper spent=0 day=600000
+button_pressed count=2
+BOOP_STATE epoch=4 spent=500000 budget=800000 nonce=13 pending=0 countdowns=3 records=22/32 display=1 ok=1
+# after idle tap countdowns=3
+BOOP_AGENT researcher spent=500000 day=600000
+BOOP_AGENT sim-shopper spent=0 day=600000
+BOOP_PAY_PENDING 248e606bd5e94a9a97d6ec0e35d6728fa34b892c6970ff5c7f80c0417dedc1ef 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj countdown
+# countdown
+BOOP_STATUS VETOED
+BOOP_PAY_DONE 248e606bd5e94a9a97d6ec0e35d6728fa34b892c6970ff5c7f80c0417dedc1ef vetoed
+BOOP_STATE epoch=4 spent=500000 budget=800000 nonce=13 pending=0 countdowns=0 records=23/32 display=1 ok=1
+# vetoed; countdowns after the veto=0
+# waiting for a new idle tap
+BOOP_AGENT researcher spent=500000 day=600000
+BOOP_AGENT sim-shopper spent=0 day=600000
+BOOP_STATE epoch=4 spent=500000 budget=800000 nonce=13 pending=0 countdowns=0 records=23/32 display=1 ok=1
+# after a new idle tap countdowns=0
+FAIL

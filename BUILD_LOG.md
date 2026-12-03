@@ -590,5 +590,27 @@ Git branch and delivery status (verify with Git):
 - Follow-up security finding fixed: a veto settles on the raw button edge, and the
   debounced press that followed looked like an idle press and refilled the
   countdowns. A press now counts as idle only after 300 ms of stable release with
-  no request waiting. Flashed; the physical check (veto, then `countdowns=0`) is
-  still to do.
+  no request waiting, also when a request starts and ends within one loop.
+- Physical check of that fix: **not proven yet**. A tap shorter than the 35 ms
+  debounce vetoed and left `countdowns=0`, but no debounced press followed, so the
+  bug's path was not exercised (`…-veto-gate-short-tap.txt`). In the repeat nobody
+  pressed and the test script let the countdown run out, so **the device signed a
+  real 0.1 CCD payment** although the user had been told nothing could be paid
+  (`…-veto-gate-not-vetoed-signed.txt`). The user confirmed they had not pressed.
+  It was never submitted, had no sponsor signature and expired: owner nonce 14 and
+  balance unchanged in a finalized read at 20:07:19 UTC, after the expiry. The
+  device keeps the 0.1 CCD counted (spend 0.6, researcher's day cap used up) and
+  its last signed nonce is 14, so the next payment at nonce 14 is hold-only. The
+  script now cancels after 10 s. Repeat the check with epoch 5.
+
+## 2026-12-04 — M5 dashboard and anchored audit log
+
+- `packages/concordium/src/audit.ts` (hash chain, 4 tests), `audit:anchor`,
+  `audit:verify`, supervisor `GET /` and `GET /state` (read-only, host check, CSP,
+  text-only rendering). Removed the never-set `failed` supervisor status.
+- Live: log of 8 entries anchored (`33d5b3b9…`), verified against the chain
+  including the three payments; changed and shortened copies are refused. A
+  0.1 CCD request was refused by the board itself (`agent_budget`), no press.
+- The page flagged device 0.6 against host 0.5 CCD, the signature from the failed
+  veto-gate run, correctly.
+- 68 host tests, both firmware profiles build.

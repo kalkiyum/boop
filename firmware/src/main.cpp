@@ -193,6 +193,11 @@ uint8_t countdownsLeft = 0;
 constexpr uint32_t IDLE_MS = 300;
 bool pressAnswers = true;
 uint32_t pressAnswersAt = 0;
+void setPending(bool value) {
+  pending = value;
+  pressAnswers = true; // Also when a request starts and ends between two loops.
+  pressAnswersAt = millis();
+}
 // Any falling edge, even one shorter than a screen update, vetoes a countdown.
 volatile bool vetoEdge = false;
 void IRAM_ATTR onButtonEdge() { vetoEdge = true; }
@@ -824,7 +829,7 @@ void drawScreen() {
 
 // End the current request with a visible reason.
 void finishRequest(const char *reason) {
-  pending = false;
+  setPending(false);
   requestReleased = false;
   signStatus = reason;
   logPrintf("BOOP_STATUS %s\n", reason);
@@ -875,7 +880,7 @@ const char *paymentProblem() {
 }
 
 void approvePayment() {
-  pending = false; // Consume before signing: holds cannot sign twice.
+  setPending(false); // Consume before signing: holds cannot sign twice.
   if (const char *problem = paymentProblem()) { settleRequest(RecordState::Aborted, problem); return; }
   // Reserve durably before a signature exists: after this write the request
   // can only ever produce this one signature.
@@ -913,7 +918,7 @@ void approvePayment() {
 
 // Store the reviewed bundle, start its epoch's spend at zero, then sign it.
 void approveBundle() {
-  pending = false;
+  setPending(false);
   if (staged.epoch <= newest.epoch) { finishRequest("Bundle superseded"); return; }
   staged.format = BUNDLE_FORMAT;
   Preferences prefs;
@@ -967,7 +972,7 @@ void approveRequest() {
   char message[180];
   const int length = snprintf(message, sizeof(message),
       "[\"boop:hardware-demo:v1\",\"testnet\",\"CCD\",\"data-service\",\"50000\",\"%s\"]", challenge);
-  pending = false; // Consume before signing: holds cannot sign twice.
+  setPending(false); // Consume before signing: holds cannot sign twice.
   uint8_t signature[64];
   Ed25519::sign(signature, privateKey, publicKey, message, length);
   char encoded[129];
@@ -1084,7 +1089,7 @@ void handleCommand(const char *line) {
     buildEnvelope(staged);
     computeChanges();
     requestKind = RequestKind::Bundle;
-    pending = true;
+    setPending(true);
     requestReleased = false;
     holdTracking = false;
     requestedAt = millis();
@@ -1183,7 +1188,7 @@ void handleCommand(const char *line) {
     payment = request;
     requestKind = RequestKind::Payment;
     paymentOutcome = PaymentOutcome::None;
-    pending = true;
+    setPending(true);
     requestReleased = false;
     holdTracking = false;
     linkSeen = false;
@@ -1229,7 +1234,7 @@ void handleCommand(const char *line) {
     if (!keyReady || !displayReady) { logLine("BOOP_ERROR unavailable"); return; }
     memcpy(challenge, nonce, 65);
     requestKind = RequestKind::Demo;
-    pending = true;
+    setPending(true);
     requestReleased = false;
     holdTracking = false;
     requestedAt = millis();

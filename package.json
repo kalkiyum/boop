@@ -20,6 +20,8 @@
     "seller": "tsx scripts/seller.ts",
     "agent:buy": "tsx scripts/agent-buy.ts",
     "agent:mcp": "tsx scripts/agent-mcp.ts",
+    "audit:anchor": "tsx scripts/audit-anchor.ts",
+    "audit:verify": "tsx scripts/audit-verify.ts",
     "agent:topup": "tsx scripts/agent-topup.ts",
     "agent:register": "tsx scripts/agent-register.ts"
   },

@@ -113,7 +113,19 @@ export class DeviceLink implements SupervisorDevice {
     await this.listen(3000, (line) => { this.log(line); return line.startsWith('BOOP_STATUS ') || line.startsWith('BOOP_ERROR ') ? true : undefined; },
       `pay-result ${digest} ${result}${transaction ? ` ${transaction}` : ''}`);
   }
-  async state(): Promise<{ [key: string]: string } | undefined> {
-    return this.listen(3000, (line) => (line.startsWith('BOOP_STATE ') ? Object.fromEntries(line.slice(11).split(' ').map((pair) => pair.split('=') as [string, string])) : undefined), 'state');
+  /** The device's own counters, as it reports them. */
+  async state(): Promise<{ values: Record<string, string>; agents: { agentId: string; spent: string }[] } | undefined> {
+    const agents: { agentId: string; spent: string }[] = [];
+    const collect = (line: string | undefined) => {
+      const match = /^BOOP_AGENT (\S+) spent=(\d+) day=\d+$/.exec(line ?? '');
+      if (match) agents.push({ agentId: match[1]!, spent: match[2]! });
+    };
+    this.listeners.add(collect);
+    try {
+      const values = await this.listen(3000, (line) => (line.startsWith('BOOP_STATE ') ? Object.fromEntries(line.slice(11).split(' ').map((pair) => pair.split('=') as [string, string])) : undefined), 'state');
+      if (!values) return undefined;
+      await new Promise((resolve) => setTimeout(resolve, 200)); // Its agent lines follow.
+      return { values, agents };
+    } finally { this.listeners.delete(collect); }
   }
 }

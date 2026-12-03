@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boop</title>
+<style>
+:root{color-scheme:light;--page:#f6f6f4;--card:#fff;--ink:#191919;--ink2:#666;--line:#e7e7e7;--bar:#257de0;--track:#dbe9fa;--good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--page:#101010;--card:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--bar:#338ced;--track:#1d3147}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 16px 64px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;margin-bottom:20px}
+h1{font-size:22px;margin:0}h2{font-size:16px;margin:32px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.muted{color:var(--ink2);font-size:13px}.num{font-size:24px}
+.track{height:8px;border-radius:4px;background:var(--track);margin:8px 0 6px;overflow:hidden}.track i{display:block;height:100%;background:var(--bar);border-radius:0 4px 4px 0}
+.tag{font-size:12px;border:1px solid var(--ink2);border-radius:4px;padding:0 6px;margin-left:8px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:720px}
+th{text-align:left;font-weight:500;color:var(--ink2);font-size:13px}th,td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums}code{font:13px ui-monospace,Menlo,monospace}a{color:inherit}
+.st{white-space:nowrap}.st b{display:inline-block;width:18px;font-weight:700}
+.good b{color:var(--good)}.warn b{color:var(--warn)}.serious b{color:var(--serious)}.crit b{color:var(--crit)}.off b{color:var(--ink2)}
+#alert{border-left:4px solid var(--crit);margin-bottom:16px}
+</style></head><body><main>
+<header><h1>Boop</h1><span class="muted" id="sub"></span></header>
+<div class="card" id="alert" hidden></div>
+<div class="grid" id="top"></div>
+<h2>Agents</h2><div class="grid" id="agents"></div>
+<h2>Owner payments</h2><div class="card scroll"><table><thead><tr><th>Time</th><th>Agent</th><th>Amount</th><th>Approval</th><th>State</th><th>Request</th><th>Transaction</th></tr></thead><tbody id="records"></tbody></table></div>
+<h2>Agent wallet payments <span class="muted">reported by the agent, not seen by the device</span></h2><div class="card scroll"><table><thead><tr><th>Agent</th><th>Epoch</th><th>Amount</th><th>State</th><th>Transaction</th></tr></thead><tbody id="wallet"></tbody></table></div>
+<h2>Audit log</h2><p class="muted" id="auditsum"></p><div class="card scroll"><table><thead><tr><th>#</th><th>Time</th><th>Agent</th><th>Recorded state</th><th>Amount</th><th>Entry hash</th><th>On chain</th></tr></thead><tbody id="audit"></tbody></table></div>
+</main><script>
+const $=(id)=>document.getElementById(id);
+// All values go through textContent: nothing reported by an agent becomes markup.
+const el=(tag,cls,...kids)=>{const e=document.createElement(tag);if(cls)e.className=cls;for(const k of kids)e.append(k);return e};
+const ccd=(m)=>{const s=String(m??0).padStart(7,'0');return (s.slice(0,-6)+'.'+s.slice(-6)).replace(/\.?0+$/,'')+' CCD'};
+const time=(t)=>new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const tx=(h)=>{if(!/^[0-9a-f]{64}$/.test(h||''))return el('span','muted','none');const a=el('a','',el('code','',h.slice(0,10)));a.href='https://ccdexplorer.io/testnet/transaction/'+h;a.target='_blank';a.rel='noreferrer';return a};
+const STATES={prepared:['warn','…','Waiting for the device'],signed:['warn','→','Signed, not yet on chain'],submitted:['warn','→','Submitted'],confirmed:['good','✓','Confirmed on chain'],
+ unknown:['serious','?','Unknown: nonce used, stays counted'],dropped:['off','×','Failed: expired unused'],refused:['off','×','Refused'],vetoed:['crit','■','Vetoed by owner'],declined:['crit','■','Declined by owner'],expired:['off','×','No answer in time'],aborted:['off','×','Aborted'],
+ settled:['good','✓','Settled, as checked by the agent'],paid:['warn','→','Submitted']};
+const state=(s,reason)=>{const [c,i,t]=STATES[s]||['serious','?',s];return el('span','st '+c,el('b','',i),t+(reason&&reason!=='expired_unused'&&reason!=='nonce_used'?' ('+reason+')':''))};
+const row=(...cells)=>{const r=el('tr');for(const c of cells){const d=el('td');if(c instanceof Node)d.append(c);else d.textContent=c;r.append(d)}return r};
+const meter=(used,cap)=>{const t=el('div','track'),i=el('i');i.style.width=Math.min(100,Number(cap)?100*Number(used)/Number(cap):0)+'%';t.append(i);return t};
+// Same agent, same quiet outcome in a row: one line.
+const QUIET=new Set(['refused','expired','aborted','dropped']);
+function grouped(list){const out=[];for(const r of list){const g=out.at(-1);if(g&&QUIET.has(r.status)&&g[0].status===r.status&&g[0].agentId===r.agentId&&g[0].reason===r.reason)g.push(r);else out.push([r])}return out}
+function draw(s){
+ const d=s.device,v=d.values||{},expired=s.now>Number(s.bundle.expiresAt);
+ $('sub').textContent='Concordium testnet. Owner '+s.owner.slice(0,8)+'…'+s.owner.slice(-4);
+ const approved=s.records.filter(r=>r.epoch===s.bundle.epoch&&['signed','submitted','confirmed','unknown','dropped'].includes(r.status)).reduce((a,r)=>a+Number(r.amount),0);
+ const problems=[];
+ if(!d.connected)problems.push('Device not connected: owner payments are refused, not queued.');
+ if(d.connected&&v.epoch&&v.epoch!==s.bundle.epoch)problems.push('The device is on epoch '+v.epoch+', this supervisor on '+s.bundle.epoch+'.');
+ if(v.ok==='0')problems.push('The device cannot read its own records.');
+ if(d.connected&&!d.approving&&v.spent&&v.epoch===s.bundle.epoch&&Number(v.spent)!==approved)problems.push('The device counts '+ccd(v.spent)+' approved, this host '+ccd(approved)+' (top-ups and payments outside this supervisor are counted only by the device).');
+ if(s.audit.broken)problems.push('Audit log broken at entry '+s.audit.broken+'.');if(s.audit.problem)problems.push(s.audit.problem);
+ $('alert').hidden=!problems.length;$('alert').textContent=problems.join(' ');
+ $('top').replaceChildren(
+  el('div','card',el('div','muted','Device'),el('div','num',d.connected?(d.approving?'Asking the owner':'Connected'):'Offline'),el('div','muted',d.connected&&v.epoch?'Requests stored '+v.records+'. Countdowns left '+v.countdowns+'. Last signed nonce '+v.nonce:'No device report')),
+  el('div','card',el('div','muted','Budget, as counted by the device'),el('div','num',v.spent?ccd(v.spent)+' of '+ccd(v.budget):'Not reported'),v.spent?meter(v.spent,v.budget):'',el('div','muted','This host counts '+ccd(approved))),
+  el('div','card',el('div','muted','Permission bundle'),el('div','num','Epoch '+s.bundle.epoch+(expired?', expired':'')),el('div','muted',(expired?'Ended ':'Ends ')+time(Number(s.bundle.expiresAt))+'. Commitment '),tx(s.bundle.commitment)));
+ $('agents').replaceChildren(...s.bundle.agents.map(a=>{const spent=(d.agents||[]).find(x=>x.agentId===a.agentId)?.spent;
+  const name=el('div','',a.agentId);if(a.simulated)name.append(el('span','tag','simulated'));else name.append(el('span','tag','badge #'+a.badge));
+  return el('div','card',name,el('div','num',spent===undefined?'Not reported':ccd(spent)+' of '+ccd(a.dailyCap)),spent===undefined?'':meter(spent,a.dailyCap),
+   el('div','muted','Own wallet up to '+ccd(a.autoCap)+' each. '+(a.supervisedCap==='0'?'No countdown':'Countdown up to '+ccd(a.supervisedCap))+'. Hold up to '+ccd(a.perPaymentCap)+'. Pays '+a.payees.map(p=>p.label).join(', ')))}));
+ const recs=grouped([...s.records].reverse());
+ $('records').replaceChildren(...(recs.length?recs:[]).map(g=>{const r=g[0];return row(time(r.updatedAt)+(g.length>1?' (×'+g.length+')':''),r.agentId,ccd(r.amount),r.approval||'none',state(r.status,r.reason),el('code','',r.id.slice(0,10)),tx(r.transaction))}));
+ $('wallet').replaceChildren(...[...s.walletPurchases].reverse().map(r=>row(r.agentId,r.epoch,ccd(r.amount),state(r.status),tx(r.transaction))));
+ const e=s.audit.entries;
+ $('auditsum').textContent=e.length+' entries, '+s.audit.through+' fixed on chain, '+(e.length-s.audit.through)+' not yet anchored. Anchors prove what was recorded; they cannot prove that nothing was left out.';
+ $('audit').replaceChildren(...[...e].reverse().map(x=>{const a=s.audit.anchors.find(y=>y.seq>=x.seq);return row(String(x.seq),time(x.at)+(x.source==='recovered'?' (added later)':''),x.agentId,state(x.status,x.reason),ccd(x.amount),el('code','',x.hash.slice(0,12)),x.seq<=s.audit.through&&a?tx(a.transaction):el('span','st warn',el('b','','…'),'Not anchored'))}));
+}
+async function tick(){try{const r=await fetch('/state');if(!r.ok)throw 0;draw(await r.json())}catch{$('alert').hidden=false;$('alert').textContent='Supervisor not answering. What is shown may be old.'}setTimeout(tick,2000)}
+tick();
+</script></body></html>

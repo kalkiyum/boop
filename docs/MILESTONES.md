@@ -69,18 +69,20 @@ Exit: a real agent buys a service on testnet; an expired agent is refused. No si
 - [x] Recheck expiry, payee, limits and connectivity before signing. `paymentProblem()` runs after the approval and before the signature; `Link lost` live in the device cases (no heartbeat for 6 s). Chain time is host-reported; the chain enforces the expiry. The other recheck branches share the code of the checks proved at request time.
 - [x] Decline large payments while offline; no offline pool. Board unplugged: `device_offline`, nothing queued, nothing appeared after replug (button presses 0, owner nonce 14).
 
-Progress (December 4, branch `m4-device-spending`): complete. PR #4 (M3) is merged. Device active cases 100/100, no-press 70/70, host tests 64. Duplicate deliveries (3 concurrent per request at the supervisor, a changed-amount request, a repeat at the seller) left the owner nonce at 14.
+Progress (December 4, branch `m4-device-spending`): complete. PR #4 (M3) is merged. Device active cases 100/100, no-press 70/70, host tests 64 (device cases ran before two later countdown-gate fixes; after the first, caps and reboot passed; the fix itself is not yet proven by a press, see BUILD_LOG). Duplicate deliveries (3 concurrent per request at the supervisor, a changed-amount request, a repeat at the seller) left the owner nonce at 14.
 
 Exit: supervised payment settles, veto does not, duplicate delivery cannot cause a second spend. A generic approval signature without settlement enforcement is insufficient.
 
 ## M5 Fleet view and evidence — Day 5
 
-- [ ] Build minimal fleet, request details and audit views.
-- [ ] Separate submitted, confirmed, failed and unknown settlement states. (Device OLED already shows a host-reported paid/failed result per signed payment since December 2; the device cannot verify it independently.)
-- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable.
-- [ ] Add reconnect reconciliation and grouped routine notifications.
-- [ ] Persist decisions and anchor individual records or batch commitments on-chain.
-- [ ] Provide retained audit records and proofs if batching; show unanchored state honestly.
+- [x] Build minimal fleet, request details and audit views. Read-only page served by the supervisor; checked in Chrome against the board (device counters, agents, requests, audit log; simulated agent labelled). `docs/evidence/2026-12-04-m5-dashboard-state.json`.
+- [x] Separate submitted, confirmed, failed and unknown settlement states. "Failed" means proven never executed (expired unused); a transaction the chain rejected shows as unknown and stays counted, because the host cannot prove it is that payment. Only confirmed, refused, vetoed and declined were seen live; the rest are unit-tested. (Device OLED already shows a host-reported paid/failed result per signed payment since December 2; the device cannot verify it independently.)
+- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable. **Cut for this sprint** (secondary per scope).
+- [x] Add reconnect reconciliation and grouped routine notifications. Reconciliation live in M4 (kill and restart, replug). Repeated quiet outcomes collapse to one line (page code; not yet seen live with a repeat).
+- [x] Persist decisions and anchor individual records or batch commitments on-chain. Hash-chained log, head anchored by RegisterData `33d5b3b9…` (entry 8). `npm run audit:anchor`.
+- [x] Provide retained audit records and proofs if batching; show unanchored state honestly. `docs/evidence/2026-12-04-audit-log.json`; `npm run audit:verify -- FILE` checks it without keys or the supervisor, and refused a changed and a shortened copy.
+
+Progress (December 4, branch `m5-dashboard`): done except the cut item. Entries 1–6 of the log were added later from stored records and are marked so; 7–8 were written live. A full paid request logged live is still to be recorded with epoch 5.
 
 Exit: UI matches device and settlement state; recorded decisions have verifiable chain evidence. Simulated agents must be labeled.
 

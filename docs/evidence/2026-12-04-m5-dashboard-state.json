@@ -1,0 +1,346 @@
+{
+  "now": 1796328582,
+  "owner": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+  "bundle": {
+    "epoch": "4",
+    "expiresAt": "1796412726",
+    "commitment": "d58d4c19f18ebf516cde537bb1834856c0b7e060e3e9e2ce3820fa8a1297e4fe",
+    "agents": [
+      {
+        "agentId": "researcher",
+        "wallet": "ebb90e9503beb8ba82028128e1d982af0f76e759b28967c633cd8aeb20eb8786",
+        "badge": "1632",
+        "dailyCap": "600000",
+        "perPaymentCap": "300000",
+        "walletCap": "100000",
+        "autoCap": "50000",
+        "supervisedCap": "100000",
+        "payees": [
+          {
+            "address": "c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be",
+            "label": "Boop demo API"
+          }
+        ],
+        "simulated": false
+      },
+      {
+        "agentId": "sim-shopper",
+        "wallet": "6cf50a1140c29f2d96314122fc5819ea1d7876e626aa13371742f0d043bf68f0",
+        "badge": "0",
+        "dailyCap": "600000",
+        "perPaymentCap": "400000",
+        "walletCap": "100000",
+        "autoCap": "50000",
+        "supervisedCap": "0",
+        "payees": [
+          {
+            "address": "c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be",
+            "label": "Boop demo API"
+          }
+        ],
+        "simulated": true
+      }
+    ]
+  },
+  "device": {
+    "connected": true,
+    "approving": false,
+    "at": 1796328559917,
+    "values": {
+      "epoch": "4",
+      "spent": "600000",
+      "budget": "800000",
+      "nonce": "14",
+      "pending": "0",
+      "countdowns": "3",
+      "records": "24/32",
+      "display": "1",
+      "ok": "1"
+    },
+    "agents": [
+      {
+        "agentId": "researcher",
+        "spent": "600000"
+      },
+      {
+        "agentId": "sim-shopper",
+        "spent": "0"
+      }
+    ]
+  },
+  "records": [
+    {
+      "id": "e5ea2b3c23ffe5273d81c754315bedb5085b889626524ecaf5dff6953d021cae",
+      "requestId": "1796326888.e368641b26819e078df7f49f.73070138e9bf4059456839ee6648df481c8277be1bb48afca9013ee5ae6b5fe2",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "vetoed",
+      "createdAt": 1796326590,
+      "updatedAt": 1796326599,
+      "nonce": "11",
+      "expiry": 1796326761,
+      "digest": "d1908d4f79f14bdca085528cc2a1a2c6cd15bc0a21a4c6b49542951a4ce012f0",
+      "approval": "countdown"
+    },
+    {
+      "id": "f10649afe96336c102937feea50df0ef3586cf9f6be767c41c1edcd980ccacb3",
+      "requestId": "1796326959.1476a1343386dbd909fa9795.807823754d49071d860a7b32ae1d87a583900040b3ffc9f99749700e06df107a",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "declined",
+      "createdAt": 1796326661,
+      "updatedAt": 1796326665,
+      "nonce": "11",
+      "expiry": 1796326832,
+      "digest": "44c1417cc823ac272c6078617c2ab59908ec5b4a5fc7edc1b7aab6ba6bdbb806",
+      "approval": "hold"
+    },
+    {
+      "id": "6fa26a4ea0384591a626ade4bfbc2b49997a7c91921b6ff6577c46c4bcd1e24a",
+      "requestId": "1796327105.5e301697a1c5f2c81276f883.8074fa4891d8434cbab91aab6b6b1ae704508c863e9ae17f8f766b107d8f0d54",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "confirmed",
+      "createdAt": 1796326807,
+      "updatedAt": 1796326837,
+      "nonce": "11",
+      "expiry": 1796326978,
+      "digest": "5b9ab34329375c348f7283ea56bd7e6182170cd512c5e3c601e67c0e10ad1626",
+      "approval": "countdown",
+      "transaction": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1"
+    },
+    {
+      "id": "6a95ad1810c0dd370ddee1c307b93e3eb76f64e0159281abbfa839fb7e169373",
+      "requestId": "1796327169.45b3a41b2ec17e036694b659.e816bb916fc9b5436e609e8613b020100ae1718e6f3bb78f7325f4e067d76362",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "300000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "confirmed",
+      "createdAt": 1796326871,
+      "updatedAt": 1796326896,
+      "nonce": "12",
+      "expiry": 1796327042,
+      "digest": "ff8800afe1c352ab9ba7aedcf0579418c3414815203e2e062fc3a089a81db53a",
+      "approval": "hold",
+      "transaction": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331"
+    },
+    {
+      "id": "3fda20f227dafb76f92e29f80d57bb9ea7bcdbe452ab5ac53f0495440aa33122",
+      "requestId": "1796327209.928da21173fab818657395be.ad6786ee1c5f1babbd18c5e445b8ca20c3e9e4da09ff6d404d3724605aa4a855",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "confirmed",
+      "createdAt": 1796326911,
+      "updatedAt": 1796326978,
+      "nonce": "13",
+      "expiry": 1796327082,
+      "digest": "876a4e258a320c10c572d87b025e50f209b096561183a15d66057e43d6444494",
+      "approval": "countdown",
+      "transaction": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3"
+    },
+    {
+      "id": "4e23271bd5536d1637594355fb8d12585f485a027372c1066f0a343090933e99",
+      "requestId": "1796327422.f1716b753a231b48e8ce16f2.e3b0ff5cadb3495e1ed8175404b8351be68e2534a0d54f0c3769b74b0efa0ca0",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "refused",
+      "createdAt": 1796327124,
+      "updatedAt": 1796327124,
+      "reason": "device_offline"
+    },
+    {
+      "id": "26b654e9b2cbe1a64619853e37b25f8ff733c095aa641dca20961c8f7097cda6",
+      "requestId": "1796328809.c3e6af8f0297b78ac4f6bc3d.14ccdc69eb5a55fc97816160550872faa98349ee638344b6f3d1b83360c0bc02",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "refused",
+      "createdAt": 1796328511,
+      "updatedAt": 1796328512,
+      "nonce": "14",
+      "expiry": 1796328682,
+      "digest": "a860ed621d3a17706e0695dab2d804aacb30de12aae1634fd90fadf155aed50e",
+      "reason": "agent_budget"
+    }
+  ],
+  "walletPurchases": [
+    {
+      "agentId": "researcher",
+      "epoch": "3",
+      "amount": "50000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "settled",
+      "transaction": "d7d367e1558b5ced3b6fe7994f28bb60f6399efff2f36c1c19a230395664f189"
+    },
+    {
+      "agentId": "researcher",
+      "epoch": "3",
+      "amount": "50000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "settled",
+      "transaction": "26d1f2017746b9da4d0d9bbf6b1d5688687c36b01668d955270104a09e17e5c0"
+    }
+  ],
+  "audit": {
+    "entries": [
+      {
+        "seq": 1,
+        "prev": "0000000000000000000000000000000000000000000000000000000000000000",
+        "at": 1796327658,
+        "source": "recovered",
+        "id": "e5ea2b3c23ffe5273d81c754315bedb5085b889626524ecaf5dff6953d021cae",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "vetoed",
+        "approval": "countdown",
+        "reason": "",
+        "digest": "d1908d4f79f14bdca085528cc2a1a2c6cd15bc0a21a4c6b49542951a4ce012f0",
+        "transaction": "",
+        "hash": "cee44def4a3380c29fcc46bdb2535f714db82d45fe6790b6c78e5163ba00fc8b"
+      },
+      {
+        "seq": 2,
+        "prev": "cee44def4a3380c29fcc46bdb2535f714db82d45fe6790b6c78e5163ba00fc8b",
+        "at": 1796327658,
+        "source": "recovered",
+        "id": "f10649afe96336c102937feea50df0ef3586cf9f6be767c41c1edcd980ccacb3",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "declined",
+        "approval": "hold",
+        "reason": "",
+        "digest": "44c1417cc823ac272c6078617c2ab59908ec5b4a5fc7edc1b7aab6ba6bdbb806",
+        "transaction": "",
+        "hash": "dc60d5cf84697725662240ff7f8e3e5310ea6fd8372754b9752a06979ee73394"
+      },
+      {
+        "seq": 3,
+        "prev": "dc60d5cf84697725662240ff7f8e3e5310ea6fd8372754b9752a06979ee73394",
+        "at": 1796327658,
+        "source": "recovered",
+        "id": "6fa26a4ea0384591a626ade4bfbc2b49997a7c91921b6ff6577c46c4bcd1e24a",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "confirmed",
+        "approval": "countdown",
+        "reason": "",
+        "digest": "5b9ab34329375c348f7283ea56bd7e6182170cd512c5e3c601e67c0e10ad1626",
+        "transaction": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1",
+        "hash": "3d5bee8bd79f4239e22d95c8bf09058497a3e1b54e29a2b42d18a0ef71447ef1"
+      },
+      {
+        "seq": 4,
+        "prev": "3d5bee8bd79f4239e22d95c8bf09058497a3e1b54e29a2b42d18a0ef71447ef1",
+        "at": 1796327658,
+        "source": "recovered",
+        "id": "6a95ad1810c0dd370ddee1c307b93e3eb76f64e0159281abbfa839fb7e169373",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "300000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "confirmed",
+        "approval": "hold",
+        "reason": "",
+        "digest": "ff8800afe1c352ab9ba7aedcf0579418c3414815203e2e062fc3a089a81db53a",
+        "transaction": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331",
+        "hash": "b99365bfd4f4e9b1a9f8935a7e38016dd4cde6ee48028335a768402daf4eb361"
+      },
+      {
+        "seq": 5,
+        "prev": "b99365bfd4f4e9b1a9f8935a7e38016dd4cde6ee48028335a768402daf4eb361",
+        "at": 1796327658,
+        "source": "recovered",
+        "id": "3fda20f227dafb76f92e29f80d57bb9ea7bcdbe452ab5ac53f0495440aa33122",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "confirmed",
+        "approval": "countdown",
+        "reason": "",
+        "digest": "876a4e258a320c10c572d87b025e50f209b096561183a15d66057e43d6444494",
+        "transaction": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3",
+        "hash": "f5ad0fbc72d1a4bb1fcf10e856f064be6c509f8005b9417b1edfbc4e94731c32"
+      },
+      {
+        "seq": 6,
+        "prev": "f5ad0fbc72d1a4bb1fcf10e856f064be6c509f8005b9417b1edfbc4e94731c32",
+        "at": 1796327658,
+        "source": "recovered",
+        "id": "4e23271bd5536d1637594355fb8d12585f485a027372c1066f0a343090933e99",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "refused",
+        "approval": "",
+        "reason": "device_offline",
+        "digest": "",
+        "transaction": "",
+        "hash": "c0be18bca3a407aba3bb7f889b43845407d3c9c9ea3b1ab9d34648d6a4735712"
+      },
+      {
+        "seq": 7,
+        "prev": "c0be18bca3a407aba3bb7f889b43845407d3c9c9ea3b1ab9d34648d6a4735712",
+        "at": 1796328512,
+        "source": "live",
+        "id": "26b654e9b2cbe1a64619853e37b25f8ff733c095aa641dca20961c8f7097cda6",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "prepared",
+        "approval": "",
+        "reason": "",
+        "digest": "a860ed621d3a17706e0695dab2d804aacb30de12aae1634fd90fadf155aed50e",
+        "transaction": "",
+        "hash": "a14233ffe26dc39e9600408c2b350577891ec9a2d35788055832c34625da11f5"
+      },
+      {
+        "seq": 8,
+        "prev": "a14233ffe26dc39e9600408c2b350577891ec9a2d35788055832c34625da11f5",
+        "at": 1796328512,
+        "source": "live",
+        "id": "26b654e9b2cbe1a64619853e37b25f8ff733c095aa641dca20961c8f7097cda6",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "refused",
+        "approval": "",
+        "reason": "agent_budget",
+        "digest": "a860ed621d3a17706e0695dab2d804aacb30de12aae1634fd90fadf155aed50e",
+        "transaction": "",
+        "hash": "68878887f8c328479f32a145e9f08e23add11695016bfdc6e7b4fd81e707a973"
+      }
+    ],
+    "anchors": [
+      {
+        "seq": 8,
+        "hash": "68878887f8c328479f32a145e9f08e23add11695016bfdc6e7b4fd81e707a973",
+        "transaction": "33d5b3b9a90ee7bf11e18ee39e71996080b51d0ed255b55b1d7f06e1d9f24c1a",
+        "block": "e1ae9d342799703e1b7e1e6b7f234968a30a0f5f0004c3ecd6b36c730a45f155",
+        "blockTime": "2026-12-03T20:08:38.605Z"
+      }
+    ],
+    "through": 8
+  }
+}

@@ -543,3 +543,28 @@ Git branch and delivery status (verify with Git):
 - Expired-agent run after the real lease end: Claude Code refused (`expired`),
   hostile agent with the unchanged expired permission refused by the seller (403
   `expired`), wallet (0.1 CCD, nonce 4) unchanged. M3 exit met.
+
+## 2026-12-04 — M4 device-controlled spending: code, host tests, no-press device cases
+
+- Branch `m4-device-spending` from the M3 tip. PR #4 was reported merged but
+  GitHub still showed it open and main at the M2 merge; nothing was merged here.
+- Bundle v3 (`boop:bundle:v3`): per-payment limits split into unattended
+  (agent wallet), countdown (owner, 15 s, vetoable) and hold (owner). v2 bundles
+  no longer decode; M2/M3 evidence verifies with its own commit.
+- Every device payment is now a transfer whose memo is the 32-byte request id.
+  The device stores one record per request before showing it; spend is the sum
+  of approved records, so reservation and request id are one write. A repeat
+  returns the stored result (same signature bytes), changed content is refused,
+  a veto, decline, timeout or restart is final. Nonce high-water rebuilt from
+  records at boot; a signed-but-unused nonce can be replaced, by hold only.
+- Button: a tap never approves. Hold 1.5 s approves; during a countdown any
+  touch (edge interrupt) vetoes, checked again after signing and before the
+  signature is released. Countdowns are offered only after a press since boot,
+  three in a row at most. Host heartbeat with chain time every 2 s; 6 s silence
+  drops the request.
+- Supervisor (`npm run supervisor`): holds the serial port and no key, agent
+  requests are signed by the agent wallet, offline device means refused (never
+  queued), only the chain decides settlement. Replaces `x402:pay`.
+- Checks: 63 host tests; device 70/70 no-press cases with epoch 3 stored
+  (`firmware/diagnostics/2026-12-04-bundle-v3-pre.txt`); golden vectors
+  recomputed with Python hashlib. Not yet live: no v3 bundle activated.

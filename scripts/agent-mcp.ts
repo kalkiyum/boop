@@ -2,6 +2,7 @@
 // configured paid service within its device-signed permission. The model sees
 // no key and cannot choose the payee, amount or URL; it can only ask to buy.
 // Usage: tsx scripts/agent-mcp.ts BUNDLE.json AGENT_ID
+import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { PurchaseRefused } from '../packages/concordium/src/agent-client.js';
@@ -28,11 +29,12 @@ server.registerTool('permission_status', {
   description: 'Show this agent\'s device-signed spending permission: expiry, limits, spent so far and wallet balance (microCCD, testnet).',
 }, () => guarded(() => agent.status()));
 server.registerTool('list_services', { description: 'List paid services this agent may buy.' },
-  () => guarded(async () => [{ id: 'testnet-report', description: 'Live Concordium testnet status report', priceMicroCCD: config.priceMicroCCD }]));
-server.registerTool('buy_testnet_report', {
-  description: 'Buy the testnet status report with a real testnet CCD payment from this agent\'s own wallet. Refused when outside the permission.',
-}, () => {
-  const run = busy.then(() => guarded(() => agent.buy(config.service)));
+  () => guarded(async () => Object.entries(config.services).map(([id, s]) => ({ id, description: s.description, priceMicroCCD: s.priceMicroCCD }))));
+server.registerTool('buy', {
+  description: 'Buy one listed service with a real testnet CCD payment. Small prices are paid from this agent\'s own wallet; larger ones wait for the owner\'s hardware device, which may stop or decline them. Refused when outside the permission.',
+  inputSchema: { service: z.enum(Object.keys(config.services) as [string, ...string[]]) },
+}, ({ service }) => {
+  const run = busy.then(() => guarded(() => agent.buy(config.services[service]!.url)));
   busy = run.catch(() => undefined);
   return run;
 });

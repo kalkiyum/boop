@@ -7,8 +7,8 @@ export interface Config {
   sponsor: string;
   sponsorKeyFile: string;
   payTo: string;
-  priceMicroCCD: string;
-  service: string;
+  services: Record<string, { url: string; priceMicroCCD: string; description: string }>;
+  supervisor: string;
   agents: Record<string, { wallet: string; keyFile: string; badge: string }>;
 }
 

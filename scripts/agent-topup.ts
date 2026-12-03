@@ -1,9 +1,11 @@
 // Top up one agent wallet to its bundle cap: npm run agent:topup -- PORT BUNDLE.json AGENT [--plan]
-// The device signs (after a press) and pays only the wallet it reviewed.
+// Stop the supervisor first: it holds the serial port.
+// The device signs (after a hold) and pays only the wallet it reviewed.
 import { readFileSync } from 'node:fs';
-import { AccountAddress, CcdAmount, SequenceNumber, TransactionExpiry } from '@concordium/web-sdk';
+import { AccountAddress, CcdAmount, DataBlob, SequenceNumber, TransactionExpiry } from '@concordium/web-sdk';
 import { AccountTransactionV1, Transaction } from '@concordium/web-sdk/transactions';
 import { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner } from '@x402/concordium';
+import { createHash } from 'node:crypto';
 import { accountHex, OWNER_ACCOUNT, type BundleFile } from '../packages/concordium/src/bundle-file.js';
 import { connectTestnet, finalizedTime, transferOutcome } from '../packages/concordium/src/chain.js';
 import { agentConfig, loadConfig, readSignKey } from '../packages/concordium/src/config.js';
@@ -11,7 +13,7 @@ import { planTopUp, reconcile, type FundingRecord, type FundingState } from '../
 import { jsonStore } from '../packages/concordium/src/json-store.js';
 import { TESTNET_HOST, TESTNET_PORT } from '../packages/concordium/src/network.js';
 import { blockItemHash, toJsonSafe } from '../packages/concordium/src/x402-payment.js';
-import { DEVICE_KEY_INDEX, startDevice } from './device.js';
+import { DEVICE_KEY_INDEX, DeviceLink, verifyDeviceSignature } from './device.js';
 
 const [port, bundlePath, agentId, flag] = process.argv.slice(2);
 if (!port || !bundlePath || !agentId || (flag && flag !== '--plan')) throw new Error('Usage: npm run agent:topup -- /dev/cu.PORT BUNDLE.json AGENT_ID [--plan]');
@@ -45,23 +47,33 @@ async function main(): Promise<void> {
   const sender = AccountAddress.fromBase58(OWNER_ACCOUNT);
   const next = await node.getNextAccountNonce(sender);
   if (!next.allFinal) throw new Error('Owner account has an unfinalized transaction');
-  const signable = Transaction.transfer({ toAddress: AccountAddress.fromBase58(wallet), amount: CcdAmount.fromMicroCcd(amount) })
+  const state = store.read();
+  const id = `${bundle.epoch}:${agentId}:${state.records.filter((r) => r.agentId === agentId && r.epoch === bundle.epoch).length + 1}`;
+  const memo = createHash('sha256').update(`boop:topup:v1|${id}`).digest();
+  const signable = Transaction.transfer({ toAddress: AccountAddress.fromBase58(wallet), amount: CcdAmount.fromMicroCcd(amount) }, new DataBlob(Uint8Array.from(memo).buffer))
     .addMetadata({ sender, nonce: SequenceNumber.create(next.nonce.value), expiry: TransactionExpiry.fromEpochSeconds(BigInt(expiry)) })
     .addSponsor(AccountAddress.fromBase58(config.sponsor)).build();
   if (signable.version !== 1) throw new Error('Expected V1 sponsored transaction');
   const digest = Buffer.from(AccountTransactionV1.signDigest(Transaction.preFinalized(signable))).toString('hex');
-  const state = store.read();
   const record: FundingRecord = {
-    id: `${bundle.epoch}:${agentId}:${state.records.filter((r) => r.agentId === agentId && r.epoch === bundle.epoch).length + 1}`,
-    agentId: agentId!, epoch: bundle.epoch, wallet, amount: amount.toString(), nonce: next.nonce.value.toString(), expiry, digest, status: 'prepared',
+    id, agentId: agentId!, epoch: bundle.epoch, wallet, amount: amount.toString(), nonce: next.nonce.value.toString(), expiry, digest, status: 'prepared',
   };
   state.records.push(record);
   store.write(state); // Before the device can sign it.
   const save = () => store.write(state);
 
-  const device = startDevice(port!, ['fund', agentId, accountHex(OWNER_ACCOUNT), accountHex(config.sponsor), record.amount, record.nonce, expiry].join(' '),
-    { digest, recipient: wallet, sponsor: config.sponsor, prompt: `OLED shows FUND ${Number(amount) / 1e6} CCD, To: agent wallet, Of: ${agentId}, Fee 0` });
-  const signature = await device.signature;
+  const device = new DeviceLink(port!, () => finalizedTime(node));
+  await device.waitConnected();
+  console.error(`\n>>> OLED shows FUND ${Number(amount) / 1e6} CCD, To: agent wallet, Of: ${agentId}, code ${digest.slice(0, 6)}. Hold the button to approve; a tap declines.\n`);
+  const result = await device.pay(
+    ['fund', memo.toString('hex'), bundle.epoch, agentId, accountHex(OWNER_ACCOUNT), accountHex(config.sponsor), record.amount, record.nonce, expiry].join(' '),
+    { digest, recipient: wallet, sponsor: config.sponsor }, () => undefined);
+  if (result.state !== 'approved') {
+    if (result.state !== 'lost') { record.status = 'failed'; save(); } // The device has ended it without a signature.
+    throw new Error(`Device: ${result.state}${'reason' in result ? ` ${result.reason}` : ''}`);
+  }
+  const signature = result.signature;
+  if (!verifyDeviceSignature(digest, signature)) throw new Error('Device signature does not verify');
   try {
     const signed = Transaction.addSignature(signable, { 0: { [DEVICE_KEY_INDEX]: signature } });
     const sponsored = await signer.addSponsorSignature(toJsonSafe(Transaction.toJSON(signed)) as never);
@@ -74,7 +86,7 @@ async function main(): Promise<void> {
     if (await reconcile(store, agentId!, chain) !== 'clear') throw new Error('Top-up not final yet; run again to reconcile');
     const done = store.read().records.find((r) => r.id === record.id)!;
     if (done.status !== 'finalized') throw new Error(`Top-up ended ${done.status}`);
-    await device.report('paid', record.transaction);
+    await device.report(digest, 'paid', record.transaction);
     const after = (await node.getAccountInfo(AccountAddress.fromBase58(wallet), (await node.getConsensusStatus()).lastFinalizedBlock)).accountAvailableBalance.microCcdAmount;
     console.log(JSON.stringify({
       id: record.id, agentId, wallet, amount: record.amount, walletCap: leaf.walletCap, balanceBefore: balance.toString(), balanceAfter: after.toString(),
@@ -82,7 +94,7 @@ async function main(): Promise<void> {
       explorer: `https://ccdexplorer.io/testnet/transaction/${record.transaction}`,
     }, null, 2));
   } catch (error) {
-    await device.report('failed').catch(() => undefined);
+    await device.report(digest, 'failed').catch(() => undefined);
     throw error;
   }
 }

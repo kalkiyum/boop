@@ -46,9 +46,9 @@ async function main(): Promise<void> {
   ];
   console.error(`\n>>> Bundle epoch ${e.epoch}: budget ${ccd(e.totalBudget)} CCD, ends ${new Date(Number(e.expiresAt) * 1000).toISOString()}`);
   for (const leaf of bundle.leaves) {
-    console.error(`    ${leaf.agentId}: day ${ccd(leaf.dailyCap)} CCD, each ${ccd(leaf.perPaymentCap)} CCD, wallet cap ${ccd(leaf.walletCap)} CCD, badge #${leaf.badge}, pays ${leaf.payees.map((p) => p.label).join(', ')}`);
+    console.error(`    ${leaf.agentId}: day ${ccd(leaf.dailyCap)} CCD, hold up to ${ccd(leaf.perPaymentCap)}, countdown up to ${ccd(leaf.supervisedCap)}, own payments up to ${ccd(leaf.autoCap)}, wallet cap ${ccd(leaf.walletCap)} CCD, badge #${leaf.badge}, pays ${leaf.payees.map((p) => p.label).join(', ')}`);
   }
-  console.error(`    The OLED pages through these values (and full wallet and payee addresses). After the last page it shows "Press: ${hash.slice(0, 8)}".\n`);
+  console.error(`    The OLED pages through these values (and full wallet and payee addresses). After the last page it shows "Hold: ${hash.slice(0, 8)}": hold the button for 1.5 seconds.\n`);
 
   const bridge = spawn('.venv/bin/python', ['scripts/serial-bundle.py', port!, ...commands], { stdio: ['ignore', 'pipe', 'inherit'] });
   let signature = '';
@@ -86,7 +86,7 @@ async function main(): Promise<void> {
     epoch: e.epoch.toString(), issuedAt: e.issuedAt.toString(), expiresAt: e.expiresAt.toString(),
     leaves, commitment: { ...commitment, data: data.toString('hex') },
     totalBudgetMicroCCD: e.totalBudget.toString(), root: e.root,
-    agents: bundle.leaves.map((l) => ({ agentId: l.agentId, wallet: l.wallet, badge: l.badge.toString(), dailyCap: l.dailyCap.toString(), perPaymentCap: l.perPaymentCap.toString(), walletCap: l.walletCap.toString(), payees: l.payees })),
+    agents: bundle.leaves.map((l) => ({ agentId: l.agentId, wallet: l.wallet, badge: l.badge.toString(), dailyCap: l.dailyCap.toString(), perPaymentCap: l.perPaymentCap.toString(), walletCap: l.walletCap.toString(), autoCap: l.autoCap.toString(), supervisedCap: l.supervisedCap.toString(), payees: l.payees })),
     binding, sellerVerified: true,
     ccdscan: `https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=${commitment.transactionHash}`,
     activatedAt: new Date().toISOString(),

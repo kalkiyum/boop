@@ -7,6 +7,7 @@ import { connectTestnet, finalizedTime, transferOutcome } from './chain.js';
 import { checkCommitment } from './commitment.js';
 import { agentConfig, loadConfig, readSignKey, type Config } from './config.js';
 import { jsonStore } from './json-store.js';
+import { httpSupervisor } from './supervisor-http.js';
 
 /** The agent's wallet client against live testnet, holding only its own wallet key. */
 export async function liveAgent(agentId: string, bundlePath: string): Promise<{ agent: Agent; config: Config }> {
@@ -19,7 +20,7 @@ export async function liveAgent(agentId: string, bundlePath: string): Promise<{ 
     agentId, wallet: own.wallet, signKey: readSignKey(own.keyFile), network: CONCORDIUM_TESTNET_CAIP2,
     bundle: JSON.parse(readFileSync(bundlePath, 'utf8')) as BundleFile,
     store: jsonStore<PurchaseState>(`.boop-state/purchases-${agentId}.json`, () => ({ records: [] })),
-    now: () => Math.floor(Date.now() / 1000), fetch,
+    now: () => Math.floor(Date.now() / 1000), fetch, supervisor: httpSupervisor(config.supervisor), owner: OWNER_ACCOUNT,
     chain: {
       ownerAccount: () => finalized(AccountAddress.fromBase58(OWNER_ACCOUNT)),
       commitment: (hash, data) => checkCommitment(node, hash, data),
@@ -31,7 +32,7 @@ export async function liveAgent(agentId: string, bundlePath: string): Promise<{ 
       },
       outcome: (hash) => transferOutcome(node, hash),
       finalizedTime: () => finalizedTime(node),
-      finalizedNonce: async () => (await finalized(address)).accountNonce.value,
+      finalizedNonce: async (payer) => (await finalized(payer === 'owner' ? AccountAddress.fromBase58(OWNER_ACCOUNT) : address)).accountNonce.value,
     },
   });
   return { agent, config };

@@ -87,8 +87,8 @@ export async function verifyPresentedPermission(p: PresentedPermission, ctx: Sel
 }
 
 /**
- * Per-payment scope from the leaf. The agent pays from its own wallet, or the
- * owner account pays after a press on the device. Cumulative limits: the device
+ * Per-payment scope from the leaf. The agent pays from its own wallet up to the
+ * unattended cap, or the owner account pays through the device. Cumulative limits: the device
  * bounds what reaches the wallet; a seller cannot see other sellers' payments.
  */
 export function checkPaymentScope(
@@ -97,7 +97,7 @@ export function checkPaymentScope(
 ): 'ok' | 'sender_not_authorized' | 'payee_not_allowed' | 'amount_over_cap' | 'expiry_after_bundle' {
   if (payment.sender !== leaf.wallet && payment.sender !== envelope.owner) return 'sender_not_authorized';
   if (!leaf.payees.some((payee) => payee.address === payment.recipient)) return 'payee_not_allowed';
-  if (payment.amount < 1n || payment.amount > leaf.perPaymentCap) return 'amount_over_cap';
+  if (payment.amount < 1n || payment.amount > (payment.sender === leaf.wallet ? leaf.autoCap : leaf.perPaymentCap)) return 'amount_over_cap';
   if (payment.expiry > envelope.expiresAt) return 'expiry_after_bundle';
   return 'ok';
 }

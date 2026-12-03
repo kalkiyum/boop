@@ -169,11 +169,8 @@ export function createSeller(deps: SellerDeps) {
         }
       }
       if (permission.result !== 'ok') { refuse(res, 403, permission.result, context); return; }
-      // Unattended payments must carry this request's memo; a device-approved
-      // owner payment is a plain transfer bound only by the single-use record.
-      if (sender !== permission.owner) {
-        if (tx.payload.type !== 'transferWithMemo' || !memoMatches(tx.payload.memo, requestId)) { refuse(res, 402, 'request_memo_mismatch', context); return; }
-      } else if (tx.payload.type !== 'transfer') { refuse(res, 402, 'bad_payment', context); return; }
+      // Agent and device payments alike carry this request's memo.
+      if (tx.payload.type !== 'transferWithMemo' || !memoMatches(tx.payload.memo, requestId)) { refuse(res, 402, 'request_memo_mismatch', context); return; }
       if (recipient !== accountHex(requirements.payTo) || BigInt(tx.payload.amount) !== BigInt(requirements.amount)) { refuse(res, 402, 'payment_mismatch', context); return; }
 
       const verification = await deps.facilitator.verify(payload, requirements);

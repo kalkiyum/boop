@@ -1,0 +1,14 @@
+{
+  "note": "M4 demo: three approval tiers. sim-shopper is a simulated second agent (unused wallet, no badge) that only exists to exercise the fleet-wide budget.",
+  "epoch": 4,
+  "lifetimeHours": 24,
+  "totalBudgetMicroCCD": "800000",
+  "agents": [
+    { "agentId": "researcher", "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC", "badge": "1632",
+      "dailyCapMicroCCD": "600000", "perPaymentCapMicroCCD": "300000", "supervisedCapMicroCCD": "100000", "autoCapMicroCCD": "50000", "walletCapMicroCCD": "100000",
+      "payees": [{ "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj", "label": "Boop demo API" }] },
+    { "agentId": "sim-shopper", "wallet": "3mjLogYMfqxfZTbS1HRqiYfLh36h4Qope6gzkzqFJxRMAEt6UN", "badge": "0",
+      "dailyCapMicroCCD": "600000", "perPaymentCapMicroCCD": "400000", "supervisedCapMicroCCD": "0", "autoCapMicroCCD": "50000", "walletCapMicroCCD": "100000",
+      "payees": [{ "account": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj", "label": "Boop demo API" }] }
+  ]
+}

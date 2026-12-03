@@ -27,8 +27,8 @@ const bound = account({ 0: wallet.publicKey, 1: device.publicKey });
 
 const seller = '33'.repeat(32);
 const leaves: AgentLeaf[] = [
-  { agentId: 'researcher', wallet: '55'.repeat(32), badge: 7n, dailyCap: 500_000n, perPaymentCap: 100_000n, walletCap: 200_000n, payees: [{ address: seller, label: 'Boop demo API' }] },
-  { agentId: 'shopper', wallet: '66'.repeat(32), badge: 8n, dailyCap: 1_000_000n, perPaymentCap: 200_000n, walletCap: 400_000n, payees: [{ address: seller, label: 'Boop demo API' }] },
+  { agentId: 'researcher', wallet: '55'.repeat(32), badge: 7n, dailyCap: 500_000n, perPaymentCap: 100_000n, walletCap: 200_000n, autoCap: 50_000n, supervisedCap: 80_000n, payees: [{ address: seller, label: 'Boop demo API' }] },
+  { agentId: 'shopper', wallet: '66'.repeat(32), badge: 8n, dailyCap: 1_000_000n, perPaymentCap: 200_000n, walletCap: 400_000n, autoCap: 100_000n, supervisedCap: 150_000n, payees: [{ address: seller, label: 'Boop demo API' }] },
 ];
 function present(epoch = 2n, signer = device.privateKey, deviceKey = device.publicKey, index = 1) {
   const bundle = buildBundle({
@@ -53,6 +53,8 @@ test('valid device-signed bundle and leaf are accepted against on-chain keys', a
   assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: seller, amount: 50_000n, expiry: 1_800_001_300n }), 'ok');
   assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: '44'.repeat(32), amount: 50_000n, expiry: 1_800_001_300n }), 'payee_not_allowed');
   assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: seller, amount: 200_001n, expiry: 1_800_001_300n }), 'amount_over_cap');
+  assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: seller, amount: 100_001n, expiry: 1_800_001_300n }), 'ok'); // owner, through the device
+  assert.equal(checkPaymentScope(envelope, leaf, { sender: leaf.wallet, recipient: seller, amount: 100_001n, expiry: 1_800_001_300n }), 'amount_over_cap');
   assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: seller, amount: 1n, expiry: 1_800_050_001n }), 'expiry_after_bundle');
   assert.equal(checkPaymentScope(envelope, leaf, { sender: leaf.wallet, recipient: seller, amount: 50_000n, expiry: 1_800_001_300n }), 'ok');
   assert.equal(checkPaymentScope(envelope, leaf, { sender: seller, recipient: seller, amount: 1n, expiry: 1n }), 'sender_not_authorized');

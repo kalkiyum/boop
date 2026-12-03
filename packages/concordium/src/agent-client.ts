@@ -8,11 +8,13 @@ import { accountHex, presentFor, type BundleFile } from './bundle-file.js';
 import { checkPaymentScope, PermissionRejected, verifyPresentedPermission } from './bundle-verify.js';
 import type { TransferOutcome } from './chain.js';
 import type { Store } from './json-store.js';
-import { buildAgentTransfer, requestMemo, toJsonSafe } from './x402-payment.js';
+import { signOwnerRequest, SupervisorRefused, type OwnerRequest, type SupervisedRecord } from './supervisor.js';
+import { buildRequestTransfer, requestMemo, toJsonSafe } from './x402-payment.js';
 
 // The agent's own wallet client. It holds only the agent wallet's key, refuses
 // payments outside its device-signed leaf before signing, and never signs a
-// second payment while an earlier one could still settle.
+// second payment while an earlier one could still settle. A price above its
+// unattended cap is passed to the supervisor for an owner payment on the device.
 
 export interface PurchaseRecord {
   url: string;
@@ -23,15 +25,17 @@ export interface PurchaseRecord {
   nonce: string;
   expiry: number;
   payment: PaymentPayload;
-  /** `open` reserves the amount until the chain settles or provably drops it. */
-  status: 'open' | 'settled' | 'dropped';
+  /** Set when the owner account pays through the device; `payment` is unsigned until then. */
+  ownerRequest?: OwnerRequest;
+  /** `requested`: waiting for the device. `open` reserves the amount until the chain settles or provably drops it. */
+  status: 'requested' | 'open' | 'settled' | 'dropped';
   transaction?: string;
   lastError?: string;
 }
 export interface PurchaseState { records: PurchaseRecord[] }
 
 export class PurchaseRefused extends Error {
-  constructor(readonly reason: string, readonly by: 'agent' | 'seller', readonly detail?: unknown) { super(`${by}: ${reason}`); }
+  constructor(readonly reason: string, readonly by: 'agent' | 'seller' | 'owner', readonly detail?: unknown) { super(`${by}: ${reason}`); }
 }
 
 export interface AgentDeps {
@@ -43,18 +47,25 @@ export interface AgentDeps {
   store: Store<PurchaseState>;
   now: () => number;
   fetch: typeof fetch;
+  /** Absent: every price above the unattended cap is refused. */
+  supervisor?: {
+    request(r: OwnerRequest): Promise<SupervisedRecord>;
+    settlement(id: string, transaction: string): Promise<unknown>;
+  };
+  owner?: string; // Base58
   chain: {
     ownerAccount(): Promise<Pick<AccountInfo, 'accountThreshold' | 'accountCredentials' | 'accountAddress'>>;
     commitment(hash: string, data: Buffer): Promise<boolean>;
     wallet(): Promise<{ balance: bigint; nonce: bigint }>;
     outcome(hash: string): Promise<TransferOutcome>;
     finalizedTime(): Promise<number>;
-    /** Finalized nonce: above a record's nonce, that nonce is spent. */
-    finalizedNonce(): Promise<bigint>;
+    /** Finalized nonce of the paying account: above a record's nonce, that nonce is spent. */
+    finalizedNonce(payer: 'wallet' | 'owner'): Promise<bigint>;
   };
 }
 
 const PAYMENT_TTL = 120;
+const OWNER_TTL = 170; // Leaves time for the device approval.
 
 export function spentInEpoch(state: PurchaseState, epoch: string): bigint {
   return state.records.filter((r) => r.epoch === epoch && r.status !== 'dropped').reduce((n, r) => n + BigInt(r.amount), 0n);
@@ -63,8 +74,8 @@ export function spentInEpoch(state: PurchaseState, epoch: string): bigint {
 /** Pure permission check, run before any signature exists. */
 export function preflight(p: {
   requirements: PaymentRequirements; envelope: Envelope; leaf: AgentLeaf; wallet: string; network: string;
-  now: number; spent: bigint; balance: bigint;
-}): string {
+  now: number; spent: bigint; balance: bigint; supervised?: boolean;
+}): 'ok' | 'ask_owner' | (string & {}) {
   const { requirements: r, leaf, envelope } = p;
   if (r.scheme !== 'exact' || r.network !== p.network || r.asset !== 'CCD') return 'unsupported_requirement';
   if (!/^[1-9][0-9]{0,18}$/.test(r.amount) || typeof r.extra?.feePayer !== 'string' || typeof r.extra.requestId !== 'string') return 'unsupported_requirement';
@@ -74,9 +85,13 @@ export function preflight(p: {
   if (sponsor === p.wallet) return 'unsponsored_payment';
   const amount = BigInt(r.amount);
   if (BigInt(p.now) >= envelope.expiresAt) return 'expired';
-  const scope = checkPaymentScope(envelope, leaf, { sender: p.wallet, recipient, amount, expiry: BigInt(p.now + PAYMENT_TTL) });
+  const askOwner = p.supervised === true && amount > leaf.autoCap;
+  const scope = checkPaymentScope(envelope, leaf, {
+    sender: askOwner ? envelope.owner : p.wallet, recipient, amount, expiry: BigInt(p.now + (askOwner ? OWNER_TTL : PAYMENT_TTL)),
+  });
   if (scope !== 'ok') return scope;
   if (p.spent + amount > leaf.dailyCap) return 'daily_cap';
+  if (askOwner) return 'ask_owner';
   if (p.balance < amount) return 'insufficient_balance';
   return 'ok';
 }
@@ -103,7 +118,7 @@ export function createAgent(deps: AgentDeps) {
 
   function update(record: PurchaseRecord): void {
     const state = deps.store.read();
-    const index = state.records.findIndex((r) => r.nonce === record.nonce && r.requestId === record.requestId);
+    const index = state.records.findIndex((r) => r.requestId === record.requestId);
     if (index < 0) state.records.push(record); else state.records[index] = record;
     deps.store.write(state);
   }
@@ -111,7 +126,7 @@ export function createAgent(deps: AgentDeps) {
   /** Drop an open payment only when the chain proves it can no longer happen. */
   async function reconcile(record: PurchaseRecord): Promise<'dropped' | 'used' | 'may_settle'> {
     const time = await deps.chain.finalizedTime();
-    const nonce = await deps.chain.finalizedNonce();
+    const nonce = await deps.chain.finalizedNonce(record.ownerRequest ? 'owner' : 'wallet');
     if (nonce > BigInt(record.nonce)) {
       // Spent by this wallet, so it stays counted: a hash named by the seller is
       // no proof that this payment failed. The seller may still owe the delivery.
@@ -149,15 +164,42 @@ export function createAgent(deps: AgentDeps) {
     }
     // Do not take the seller's word for settlement: the transaction must be this
     // payment (request memo), and not one already counted for another purchase.
-    const reused = deps.store.read().records.some((other) => other.transaction === transaction && other.nonce !== record.nonce);
+    const reused = deps.store.read().records.some((other) => other.transaction === transaction && other.requestId !== record.requestId);
     const outcome = await deps.chain.outcome(transaction);
-    if (reused || outcome.state !== 'finalized' || outcome.sender !== deps.wallet || outcome.recipient !== record.payTo || outcome.amount !== record.amount ||
+    if (reused || outcome.state !== 'finalized' || outcome.sender !== (record.ownerRequest ? deps.owner : deps.wallet) || outcome.recipient !== record.payTo || outcome.amount !== record.amount ||
         outcome.memo !== requestMemo(record.requestId).toString('hex')) {
       update({ ...record, lastError: 'receipt_not_on_chain' });
       throw new PurchaseRefused('receipt_not_on_chain', 'seller', outcome);
     }
     update({ ...record, status: 'settled', transaction });
+    if (record.ownerRequest) {
+      // For the device screen and the audit log; the purchase is already proven.
+      await deps.supervisor?.settlement(requestMemo(record.requestId).toString('hex'), transaction).catch(() => undefined);
+    }
     return { body, transaction };
+  }
+
+  /** Get the device's decision for a stored request; asking again never creates a second payment. */
+  async function askOwner(record: PurchaseRecord): Promise<PurchaseRecord> {
+    const refuse = (reason: string, final: boolean): never => {
+      update({ ...record, lastError: reason, ...(final ? { status: 'dropped' as const } : {}) });
+      throw new PurchaseRefused(reason, 'owner');
+    };
+    let answer: SupervisedRecord;
+    try {
+      answer = await deps.supervisor!.request(record.ownerRequest!);
+    } catch (error) {
+      // No answer: it may still be approved, so keep asking for this one first.
+      if (!(error instanceof SupervisorRefused)) return refuse('supervisor_unreachable', false);
+      return refuse(error.reason, !['busy', 'device_offline'].includes(error.reason));
+    }
+    if (answer.status === 'prepared') return refuse('device_result_unknown', false);
+    if (!answer.payment || !['signed', 'submitted', 'confirmed', 'unknown'].includes(answer.status)) {
+      return refuse(answer.reason ? `${answer.status}:${answer.reason}` : answer.status, true);
+    }
+    const open: PurchaseRecord = { ...record, status: 'open', payment: answer.payment, nonce: answer.nonce!, expiry: answer.expiry! };
+    update(open);
+    return open;
   }
 
   return {
@@ -187,6 +229,14 @@ export function createAgent(deps: AgentDeps) {
           update({ ...open, status: 'settled', lastError: 'undelivered' });
         }
       }
+      const asked = deps.store.read().records.find((r) => r.status === 'requested');
+      if (asked) {
+        // The same request again: the device answers with its stored decision.
+        // Once its own lease or offer is over it can no longer become a payment.
+        if (asked.url !== url && deps.now() <= asked.expiry) throw new PurchaseRefused('earlier_payment_unresolved', 'agent', { url: asked.url, expiry: asked.expiry });
+        if (asked.url === url) return { ...(await pay(await askOwner(asked))), amount: asked.amount, resumed: true };
+        update({ ...asked, status: 'dropped', lastError: 'abandoned' });
+      }
       const { envelope, leaf } = await verified();
       const first = await deps.fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
       const header = first.headers.get('payment-required');
@@ -198,13 +248,22 @@ export function createAgent(deps: AgentDeps) {
       const epoch = envelope.epoch.toString();
       const verdict = preflight({
         requirements, envelope, leaf, wallet: walletHex, network: deps.network, now: deps.now(),
-        spent: spentInEpoch(deps.store.read(), epoch), balance,
+        spent: spentInEpoch(deps.store.read(), epoch), balance, supervised: Boolean(deps.supervisor && deps.owner),
       });
-      if (verdict !== 'ok') throw new PurchaseRefused(verdict, 'agent', { payTo: requirements.payTo, amount: requirements.amount });
+      if (verdict !== 'ok' && verdict !== 'ask_owner') throw new PurchaseRefused(verdict, 'agent', { payTo: requirements.payTo, amount: requirements.amount });
       const expiry = deps.now() + PAYMENT_TTL;
       const requestId = String(requirements.extra.requestId);
       if (deps.store.read().records.some((r) => r.requestId === requestId)) throw new PurchaseRefused('request_reused', 'agent');
-      const signable = buildAgentTransfer({ requirements, sender: deps.wallet, nonce, expiry, requestId });
+      if (verdict === 'ask_owner') {
+        const ownerRequest = await signOwnerRequest(deps.wallet, deps.signKey, { agentId: deps.agentId, epoch, requirements, resource: required.resource! });
+        const record: PurchaseRecord = {
+          url, epoch, requestId, amount: requirements.amount, payTo: requirements.payTo, nonce: '', expiry: deps.now() + OWNER_TTL + PAYMENT_TTL, status: 'requested', ownerRequest,
+          payment: { x402Version: 2, resource: required.resource!, accepted: requirements, payload: {} },
+        };
+        update(record);
+        return { ...(await pay(await askOwner(record))), amount: record.amount, resumed: false };
+      }
+      const signable = buildRequestTransfer({ requirements, sender: deps.wallet, nonce, expiry, requestId });
       const signed = await Transaction.sign(signable, buildBasicAccountSigner(deps.signKey));
       const record: PurchaseRecord = {
         url, epoch, requestId, amount: requirements.amount, payTo: requirements.payTo, nonce: nonce.toString(), expiry, status: 'open',

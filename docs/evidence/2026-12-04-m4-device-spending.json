@@ -1,0 +1,261 @@
+{
+  "date": "2026-12-04 (UTC evening of December 3)",
+  "network": "testnet",
+  "epoch": 4,
+  "bundle": "docs/evidence/2026-12-04-bundle-epoch-4.json",
+  "ownerBefore": {
+    "ownerNextNonce": "11",
+    "ownerMicroCCD": "19937121829",
+    "finalizedBlock": "7154ba31\u2026"
+  },
+  "runs": {
+    "countdown vetoed by the user (tap, ~8 s in)": {
+      "record": {
+        "id": "e5ea2b3c23ffe5273d81c754315bedb5085b889626524ecaf5dff6953d021cae",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "vetoed",
+        "approval": "countdown",
+        "nonce": "11",
+        "expiry": 1796326761,
+        "digest": "d1908d4f79f14bdca085528cc2a1a2c6cd15bc0a21a4c6b49542951a4ce012f0",
+        "createdAt": 1796326590,
+        "updatedAt": 1796326599
+      },
+      "chain": "owner nonce 11 and balance unchanged in the finalized read after it",
+      "user": "confirmed the press"
+    },
+    "tap declines a hold request": {
+      "record": {
+        "id": "f10649afe96336c102937feea50df0ef3586cf9f6be767c41c1edcd980ccacb3",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "declined",
+        "approval": "hold",
+        "nonce": "11",
+        "expiry": 1796326832,
+        "digest": "44c1417cc823ac272c6078617c2ab59908ec5b4a5fc7edc1b7aab6ba6bdbb806",
+        "createdAt": 1796326661,
+        "updatedAt": 1796326665
+      },
+      "chain": "owner nonce 11, balance unchanged"
+    },
+    "countdown untouched, paid": {
+      "record": {
+        "id": "6fa26a4ea0384591a626ade4bfbc2b49997a7c91921b6ff6577c46c4bcd1e24a",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "confirmed",
+        "approval": "countdown",
+        "nonce": "11",
+        "expiry": 1796326978,
+        "digest": "5b9ab34329375c348f7283ea56bd7e6182170cd512c5e3c601e67c0e10ad1626",
+        "transaction": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1",
+        "createdAt": 1796326807,
+        "updatedAt": 1796326837
+      },
+      "chain": {
+        "transactionHash": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1",
+        "finalizedBlock": "48070c4a0db18f719c3d2dbd4701934bd6c2993f097ca91d2648334f34facb07",
+        "blockHeight": "51633854",
+        "blockSlotTime": "2026-12-03T19:40:30.605Z",
+        "cost": "0",
+        "sponsorCost": {
+          "cost": "5859350",
+          "sponsor": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+        },
+        "type": "transferWithMemo",
+        "transfer": {
+          "tag": "Transferred",
+          "amount": "100000",
+          "to": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+        },
+        "memo": "6fa26a4ea0384591a626ade4bfbc2b49997a7c91921b6ff6577c46c4bcd1e24a"
+      }
+    },
+    "hold approves 0.3 CCD": {
+      "record": {
+        "id": "6a95ad1810c0dd370ddee1c307b93e3eb76f64e0159281abbfa839fb7e169373",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "300000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "confirmed",
+        "approval": "hold",
+        "nonce": "12",
+        "expiry": 1796327042,
+        "digest": "ff8800afe1c352ab9ba7aedcf0579418c3414815203e2e062fc3a089a81db53a",
+        "transaction": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331",
+        "createdAt": 1796326871,
+        "updatedAt": 1796326896
+      },
+      "chain": {
+        "transactionHash": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331",
+        "finalizedBlock": "26e5d8a11200ed8900d23485d5053d1714c8ae9c9b173f848e2d25175fc3aebf",
+        "blockHeight": "51633884",
+        "blockSlotTime": "2026-12-03T19:41:30.605Z",
+        "cost": "0",
+        "sponsorCost": {
+          "cost": "5859350",
+          "sponsor": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+        },
+        "type": "transferWithMemo",
+        "transfer": {
+          "tag": "Transferred",
+          "amount": "300000",
+          "to": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+        },
+        "memo": "6a95ad1810c0dd370ddee1c307b93e3eb76f64e0159281abbfa839fb7e169373"
+      },
+      "user": "confirmed the hold and the 0.3 CCD amount on screen"
+    },
+    "supervisor killed 12.5 s into a countdown": {
+      "record": {
+        "id": "3fda20f227dafb76f92e29f80d57bb9ea7bcdbe452ab5ac53f0495440aa33122",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "confirmed",
+        "approval": "countdown",
+        "nonce": "13",
+        "expiry": 1796327082,
+        "digest": "876a4e258a320c10c572d87b025e50f209b096561183a15d66057e43d6444494",
+        "transaction": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3",
+        "createdAt": 1796326911,
+        "updatedAt": 1796326978
+      },
+      "chain": {
+        "transactionHash": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3",
+        "finalizedBlock": "f1dd54348b413f5a6cf4d57253e826bdf3d266e353cd8af53a5816da19433701",
+        "blockHeight": "51633925",
+        "blockSlotTime": "2026-12-03T19:42:52.605Z",
+        "cost": "0",
+        "sponsorCost": {
+          "cost": "5859350",
+          "sponsor": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+        },
+        "type": "transferWithMemo",
+        "transfer": {
+          "tag": "Transferred",
+          "amount": "100000",
+          "to": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"
+        },
+        "memo": "3fda20f227dafb76f92e29f80d57bb9ea7bcdbe452ab5ac53f0495440aa33122"
+      },
+      "note": "the device had heard the link within its 6 s limit and approved with nobody listening; after the restart it returned the stored state and the same signature bytes; the agent retry resumed and paid once (resumed: true)"
+    },
+    "device unplugged": {
+      "record": {
+        "id": "4e23271bd5536d1637594355fb8d12585f485a027372c1066f0a343090933e99",
+        "agentId": "researcher",
+        "epoch": "4",
+        "amount": "100000",
+        "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+        "status": "refused",
+        "reason": "device_offline",
+        "createdAt": 1796327124,
+        "updatedAt": 1796327124
+      },
+      "chain": "owner nonce 14 and balance unchanged, also at least 20 s after replug; device state unchanged (records 21/32, presses 0)"
+    }
+  },
+  "duplicates": {
+    "at": "2026-12-03T19:43:26.316Z",
+    "epoch": "4",
+    "ownerNonceBefore": "14",
+    "ownerNonceAfter": "14",
+    "unchanged": true,
+    "results": [
+      {
+        "transaction": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1",
+        "supervisorRepeats": [
+          {
+            "status": "confirmed",
+            "transaction": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1"
+          },
+          {
+            "status": "confirmed",
+            "transaction": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1"
+          },
+          {
+            "status": "confirmed",
+            "transaction": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1"
+          }
+        ],
+        "changedAmount": {
+          "refused": "request_conflict"
+        },
+        "sellerRepeat": {
+          "status": 200,
+          "paidBy": "20b245e2cf387f54f89b9cf186009b420b7cec99739c072c85a9c7d7b8bd70b1"
+        }
+      },
+      {
+        "transaction": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331",
+        "supervisorRepeats": [
+          {
+            "status": "confirmed",
+            "transaction": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331"
+          },
+          {
+            "status": "confirmed",
+            "transaction": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331"
+          },
+          {
+            "status": "confirmed",
+            "transaction": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331"
+          }
+        ],
+        "changedAmount": {
+          "refused": "request_conflict"
+        },
+        "sellerRepeat": {
+          "status": 200,
+          "paidBy": "3d4217c34c5d0c4871c16c8bcc6e68f1e2e5d8e52b6b89801c54c5e294768331"
+        }
+      },
+      {
+        "transaction": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3",
+        "supervisorRepeats": [
+          {
+            "status": "confirmed",
+            "transaction": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3"
+          },
+          {
+            "status": "confirmed",
+            "transaction": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3"
+          },
+          {
+            "status": "confirmed",
+            "transaction": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3"
+          }
+        ],
+        "changedAmount": {
+          "refused": "request_conflict"
+        },
+        "sellerRepeat": {
+          "status": 200,
+          "paidBy": "d628cc47869ae08a4deeaa75a0e6b111b16da1343cc512b1bbf032cae8ad84a3"
+        }
+      }
+    ]
+  },
+  "deviceCapsAndReboot": "firmware/diagnostics/2026-12-04-caps-and-reboot.txt",
+  "finalOwner": {
+    "ownerNextNonce": "14",
+    "ownerMicroCCD": "19936621829",
+    "finalizedBlock": "03f567db\u2026"
+  },
+  "limits": [
+    "Chain time used for the link check is host-reported.",
+    "Countdown and veto runs depend on the user being at the board; sim-shopper is simulated and only exercises the fleet cap.",
+    "Payee, seller, sponsor and publisher are the same main account (no independent seller)."
+  ]
+}

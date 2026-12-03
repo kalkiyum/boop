@@ -1,0 +1,101 @@
+PASS pay d15b90536596114110907ca4473267fb6d85c475... -> BOOP_ERROR agent_not_allowed
+PASS pay a2c1c2345002ed2d9c82e107a453697006e38111... -> BOOP_ERROR sender_not_enrolled
+PASS pay c9a44866ce8eac9e0beb9880f8b35d88d5430903... -> BOOP_ERROR epoch_mismatch
+PASS pay 249dbcaf7b76592bdfa0e4cafd3439fc92d9247c... -> BOOP_ERROR epoch_mismatch
+PASS pay 28b2bf4b96b38af16973bdacab3093a743fcaf65... -> BOOP_ERROR payee_not_allowed
+PASS pay 1333f3f9d5bbe828bbb78c918d8f68e1c03a6b54... -> BOOP_ERROR payee_not_allowed
+PASS pay 31cc33c4f97354d8b7f60fbe97fca919fa06b341... -> BOOP_ERROR self_reference
+PASS pay 7db17865e2ae2f7d88b06bcde0f89f5fcbc9f1a7... -> BOOP_ERROR self_reference
+PASS pay acf7da341ea6c7e5dcb4057a9f7c6b459ba787f3... -> BOOP_ERROR amount_limit
+PASS pay 5edfb833d4264d19864014f6cea62044b1a10aec... -> BOOP_ERROR amount_limit
+PASS pay d4ea2612b45445ca3c9a83ec3fc4a061af23a11d... -> BOOP_ERROR nonce_window
+PASS pay 313cae521060781c591f1a44fd517f583ba542d6... -> BOOP_ERROR nonce_window
+PASS pay f813114d4ea220780f65b1d170d96caa11cc676e... -> BOOP_ERROR nonce_window
+PASS pay 211784ed0f515137cfc3730c8e472f4f2aedc373... -> BOOP_ERROR lease_expired
+PASS pay 98cb7b0ffc0e31e6b25d914f07114f1d735041f5... -> BOOP_ERROR lease_expired
+PASS pay 65fd6f8303ff4d168b1ac408ebb481a788c68a29... -> BOOP_PAY_PENDING e7d5ad4ab323f98cfdab66cc118a5d8d6f6415307a635ad7c8c84c88830e3206 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj hold
+PASS pay 65fd6f8303ff4d168b1ac408ebb481a788c68a29... -> BOOP_PAY_DONE e7d5ad4ab323f98cfdab66cc118a5d8d6f6415307a635ad7c8c84c88830e3206 pending
+PASS pay 6f6d9b45b4e91c4089b8e40c3d92b515cc653238... -> BOOP_ERROR busy
+PASS pay 65fd6f8303ff4d168b1ac408ebb481a788c68a29... -> BOOP_ERROR request_conflict
+PASS pay 65fd6f8303ff4d168b1ac408ebb481a788c68a29... -> BOOP_ERROR request_conflict
+PASS link abababababababababababababababababababa... -> BOOP_ERROR link_mismatch
+PASS link e7d5ad4ab323f98cfdab66cc118a5d8d6f64153... -> BOOP_ERROR link_time
+PASS link e7d5ad4ab323f98cfdab66cc118a5d8d6f64153... -> BOOP_ERROR invalid_link
+PASS cancel... -> BOOP_STATUS Cancelled
+PASS pay 65fd6f8303ff4d168b1ac408ebb481a788c68a29... -> BOOP_PAY_DONE e7d5ad4ab323f98cfdab66cc118a5d8d6f6415307a635ad7c8c84c88830e3206 aborted
+FAIL pay 65fd6f8303ff4d168b1ac408ebb481a788c68a29... -> BOOP_ERROR unknown_command
+PASS fund 95577bcfeb79b2f9e42084e0bb003001683d83c... -> BOOP_ERROR agent_not_allowed
+PASS fund fb40b066b809dc02041078a20b5e26a6970bfe5... -> BOOP_ERROR amount_limit
+PASS fund b20be65f89e0452e3e7a1414b27185602f8f5f3... -> BOOP_ERROR lease_expired
+PASS fund 74e2acfe8589114941173aee91d22e6584d1630... -> BOOP_ERROR invalid_payment
+PASS fund 64fcc7c1877dd4fff1dd6574391758a949d54bc... -> BOOP_PAY_PENDING b4457113d6ebfa255f6186a13d95c708edbb56b1f99df118ce99926daad92e2a 4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj hold
+PASS cancel... -> BOOP_STATUS Cancelled
+PASS pay ce9a7e452c8e29b3378ec6d3d117f99897553a8f... -> BOOP_PAY_PENDING 840fa2e6c4bd06377b391b3913b6545551f7d8511425e55c75a46d904dc91864 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj hold
+PASS wait 8s... -> BOOP_STATUS Link lost
+PASS pay ce9a7e452c8e29b3378ec6d3d117f99897553a8f... -> BOOP_PAY_DONE 840fa2e6c4bd06377b391b3913b6545551f7d8511425e55c75a46d904dc91864 aborted
+FAIL pay e8abd5050a24e3a9a5501cd6e33ce3163793764e... -> BOOP_ERROR unknown_command
+FAIL cancel... -> BOOP_STATUS Idle
+PASS bundle-begin 4 1796326326 1796329926 500000 ... -> BOOP_ERROR bundle_superseded
+PASS bundle-begin 0 1796326326 1796329926 500000 ... -> BOOP_ERROR bundle_superseded
+PASS bundle-begin 5 1796326325 1796329926 500000 ... -> BOOP_ERROR bundle_stale
+PASS bundle-leaf 00... -> BOOP_ERROR no_bundle_staged
+PASS bundle-commit 000000000000000000000000000000... -> BOOP_ERROR no_bundle_staged
+PASS bundle-begin 5 1796326326 1796412727 500000 ... -> BOOP_ERROR bundle_window
+PASS bundle-begin 5 1796326326 1796326326 500000 ... -> BOOP_ERROR bundle_window
+PASS bundle-begin 5 1796326326 4294967296 500000 ... -> BOOP_ERROR bundle_window
+PASS bundle-begin 5 1796326326 1796329926 1000000... -> BOOP_ERROR bundle_budget
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_ERROR bundle_leaves
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_ERROR bundle_leaves
+PASS bundle-begin 5 1796326326 1796329926 0500000... -> BOOP_ERROR invalid_bundle
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_BUNDLE_LEAF 1
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_duplicate_agent
+PASS bundle-leaf 030462657461f44e64e75f3948e9f73f... -> BOOP_ERROR no_bundle_staged
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 030462657461f44e64e75f3948e9f73f... -> BOOP_BUNDLE_LEAF 1
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_order
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305416c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_agent_id
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_limits
+PASS bundle-begin 5 1796326326 1796329926 100000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_limits
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_label
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_payees
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_leaf_format
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0105616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_leaf_format
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068611b4b7e8d5951f04c5a... -> BOOP_ERROR bundle_wallet
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c706861c88a1bb7aff1ddd20c... -> BOOP_ERROR bundle_payees
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0205616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_leaf_format
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_limits
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_limits
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_limits
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_limits
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_ERROR bundle_limits
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_BUNDLE_LEAF 1
+PASS bundle-leaf 0304626574618ed3f6ad685b959ead70... -> BOOP_ERROR bundle_wallet
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_BUNDLE_LEAF 1
+PASS bundle-leaf 030462657461f44e64e75f3948e9f73f... -> BOOP_BUNDLE_LEAF 2
+PASS bundle-leaf 030567616d6d61be9d587defa1f0c09e... -> BOOP_BUNDLE_LEAF 3
+PASS bundle-commit 9c1a8e6f29da783f601379b9d2a50c... -> BOOP_ERROR bundle_root_mismatch
+PASS bundle-begin 5 1796326326 1796329926 500000 ... -> BOOP_BUNDLE_READY
+PASS bundle-leaf 0305616c7068618ed3f6ad685b959ead... -> BOOP_BUNDLE_LEAF 1
+PASS bundle-leaf 030462657461f44e64e75f3948e9f73f... -> BOOP_BUNDLE_LEAF 2
+PASS bundle-leaf 030567616d6d61be9d587defa1f0c09e... -> BOOP_BUNDLE_LEAF 3
+PASS bundle-commit 9c1a8e6f29da783f601379b9d2a50c... -> BOOP_BUNDLE_PENDING 3c4a5c08c7c2ad8984688248cfb4726266c4beb5d4bb4696dc4458547c9834e2 pages=10
+PASS cancel... -> BOOP_STATUS Cancelled
+FAILURES

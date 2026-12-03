@@ -546,8 +546,8 @@ Git branch and delivery status (verify with Git):
 
 ## 2026-12-04 — M4 device-controlled spending: code, host tests, no-press device cases
 
-- Branch `m4-device-spending` from the M3 tip. PR #4 was reported merged but
-  GitHub still showed it open and main at the M2 merge; nothing was merged here.
+- Branch `m4-device-spending` from the M3 tip. PR #4 was not yet merged when the
+  branch was made; it merged at 19:20 UTC (main `e6e3e37`).
 - Bundle v3 (`boop:bundle:v3`): per-payment limits split into unattended
   (agent wallet), countdown (owner, 15 s, vetoable) and hold (owner). v2 bundles
   no longer decode; M2/M3 evidence verifies with its own commit.
@@ -568,3 +568,22 @@ Git branch and delivery status (verify with Git):
 - Checks: 63 host tests; device 70/70 no-press cases with epoch 3 stored
   (`firmware/diagnostics/2026-12-04-bundle-v3-pre.txt`); golden vectors
   recomputed with Python hashlib. Not yet live: no v3 bundle activated.
+
+## 2026-12-04 — M4 live proofs, complete
+
+- Epoch 4 activated by the user's hold (commitment `d58d4c19…`). First active run
+  was 97 passes and 3 failures: two `pay` commands were unknown (inferred: 256-byte
+  serial buffer while the display draws). Kept as `…-rx-overflow.txt`; with a
+  2048-byte buffer 100/100 in three runs, the last after the fix below.
+- Security review findings fixed: a seller payment buys only the service it was
+  made for (records are bound to path and amount, new test); countdowns are not
+  refilled by a press that answers a request, and a veto or decline clears them.
+- Live, user at the board (presses confirmed): first countdown vetoed by the user
+  (no signature, owner nonce 11 unchanged); next request was a hold (the new rule)
+  and a tap declined it; a countdown untouched settled 0.1 (`20b245e2…`); a 0.3
+  hold settled (`3d4217c3…`); supervisor killed mid-countdown, stored signature
+  returned on restart, retry paid once (`d628cc47…`).
+- Duplicates (3 concurrent per request, changed amount, seller repeat): owner
+  nonce 14 before and after. Device caps, reset recovery and an unplugged board:
+  `docs/evidence/2026-12-04-m4-device-spending.json`.
+- 64 host tests, both firmware profiles build.

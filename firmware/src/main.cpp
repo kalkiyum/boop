@@ -79,8 +79,9 @@ constexpr uint64_t NONCE_WINDOW = 16;
 constexpr uint32_t HOLD_MS = 1500;
 // Supervised payments sign after this unless the button is touched.
 constexpr uint32_t COUNTDOWN_MS = 15000;
-// Countdowns allowed since the last press. Zero at boot: a dead button or an
-// absent owner cannot leave payments running on silence.
+// Countdowns allowed since the last idle press or hold approval. Zero at boot
+// and after a veto or decline: a dead button, an absent owner or a refused one
+// cannot leave payments running on silence.
 constexpr uint8_t COUNTDOWN_RUN = 3;
 // A pending payment is dropped when the host stops answering.
 constexpr uint32_t LINK_TIMEOUT_MS = 6000;
@@ -828,6 +829,8 @@ void finishRequest(const char *reason) {
 // End a pending payment without a signature, durably.
 void settleRequest(RecordState state, const char *reason) {
   records[payment.record].state = state;
+  // The owner said no: the next payment needs a hold, or a tap while idle.
+  if (state == RecordState::Vetoed || state == RecordState::Declined) countdownsLeft = 0;
   // If this write fails the stored record is still Pending, which a restart
   // reads as aborted: never approved.
   saveRecord(payment.record);
@@ -895,7 +898,8 @@ void approvePayment() {
     saveNonce(); // Also rebuilt from the record above if this write is lost.
   }
   if (!ready) { finishRequest("Payment key failed"); return; } // Stays reserved.
-  if (payment.countdown && countdownsLeft) --countdownsLeft;
+  if (!payment.countdown) countdownsLeft = COUNTDOWN_RUN;
+  else if (countdownsLeft) --countdownsLeft;
   logPrintf("BOOP_PAYSIG %s %s\n", payment.digestHex, encoded);
   paymentOutcome = PaymentOutcome::AwaitingResult;
   signStatus = "Approved. Sending";
@@ -1300,6 +1304,10 @@ void diagnoseOledBus() {
 }
 
 void setup() {
+  // A payment command is longer than the default 256 bytes and may arrive
+  // while the screen is being drawn.
+  Serial0.setRxBufferSize(2048);
+  Serial.setRxBufferSize(2048);
   Serial0.begin(115200);
   Serial.begin(115200);
   // Never wait indefinitely for a serial monitor; the display works standalone.
@@ -1386,7 +1394,9 @@ void loop() {
       armed = false;
       ++presses;
       pressedAt = now;
-      countdownsLeft = COUNTDOWN_RUN; // The button works and someone is here.
+      // The button works and someone is here. A press that answers a request
+      // counts only once it has approved it; a veto or decline earns nothing.
+      if (!pending) countdownsLeft = COUNTDOWN_RUN;
       logPrintf("button_pressed count=%lu\n", static_cast<unsigned long>(presses));
       if (pending && requestReleased && !(requestKind == RequestKind::Payment && payment.countdown)) {
         holdTracking = true;

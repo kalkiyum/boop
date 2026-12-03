@@ -44,6 +44,7 @@ async function recover(): Promise<void> {
   try { await supervisor.recover(); } catch (error) { console.error(error instanceof Error ? error.message : error); } finally { recovering = false; }
 }
 device.onConnect = () => void recover();
+device.onLine = (line) => { if (line.startsWith('button_pressed')) console.error(`device: ${line}`); };
 setInterval(() => void recover(), 10_000);
 
 async function json(req: IncomingMessage): Promise<unknown> {

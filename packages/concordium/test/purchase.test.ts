@@ -9,7 +9,7 @@ import { createAgent, preflight, PurchaseRefused, type PurchaseState } from '../
 import { cardHash, type BadgeRecord } from '../src/agent-badge.js';
 import { bundleLeaves, type BundleFile } from '../src/bundle-file.js';
 import type { TransferOutcome } from '../src/chain.js';
-import { memoryStore } from '../src/json-store.js';
+import { memoryStore, type Store } from '../src/json-store.js';
 import { createSeller, emptySellerState, type SellerDeps, type SellerState } from '../src/seller.js';
 import { createSupervisor, type DeviceResult, type OwnerRequest, type SupervisorState } from '../src/supervisor.js';
 import { issueRequestId, memoMatches, requestIdValid, wireTransaction } from '../src/x402-payment.js';
@@ -50,13 +50,13 @@ function bundleFile(epoch = 3n, over: Partial<AgentLeaf> = {}): BundleFile {
 const servers: Server[] = [];
 after(() => servers.forEach((s) => s.close()));
 
-async function world(options: { price?: string; payTo?: number; file?: BundleFile; device?: DeviceResult[] } = {}) {
+async function world(options: { price?: string; payTo?: number; file?: BundleFile; path?: string; sellerStore?: Store<SellerState>; chain?: Map<string, TransferOutcome>; device?: DeviceResult[] } = {}) {
   const file = options.file ?? bundleFile();
   const w = {
     now: T0 + 60, balance: 200_000n, nonce: 1n, ownerNonce: 11n, deviceAsked: [] as string[], deviceOnline: true, supervisorDown: false, finalizedTime: T0 + 60,
-    chain: new Map<string, TransferOutcome>(), forge: undefined as ((res: Response) => Response) | undefined, settles: 0, landOnSettle: true, dropResponse: 0, badge: undefined as BadgeRecord | undefined,
+    chain: options.chain ?? new Map<string, TransferOutcome>(), forge: undefined as ((res: Response) => Response) | undefined, settles: 0, landOnSettle: true, dropResponse: 0, badge: undefined as BadgeRecord | undefined,
     card: CARD as Buffer, commitments: new Set([file.commitment.data]), decisions: [] as Record<string, unknown>[], url: '',
-    file, sellerStore: memoryStore<SellerState>(emptySellerState()), agentStore: memoryStore<PurchaseState>({ records: [] }),
+    file, sellerStore: options.sellerStore ?? memoryStore<SellerState>(emptySellerState()), agentStore: memoryStore<PurchaseState>({ records: [] }),
   };
   w.badge = { tokenId: 7n, owner: hexOf(OWNER), wallet: hexOf(WALLET), uri: 'https://x.io/a', cardHash: cardHash(CARD), revoked: false };
   const hashOf = (payload: PaymentPayload) => createHash('sha256').update(JSON.stringify(payload.payload)).digest('hex');
@@ -67,7 +67,7 @@ async function world(options: { price?: string; payTo?: number; file?: BundleFil
     if (tx.header.sender === addr(OWNER)) w.ownerNonce = BigInt(tx.header.nonce) + 1n; else w.nonce = BigInt(tx.header.nonce) + 1n;
   };
   const deps: SellerDeps = {
-    path: '/report', description: 'test', secret: Buffer.alloc(32, 9), now: () => w.now, store: w.sellerStore,
+    path: options.path ?? '/report', description: 'test', secret: Buffer.alloc(32, 9), now: () => w.now, store: w.sellerStore,
     requirements: { scheme: 'exact', network: NETWORK, asset: 'CCD', amount: options.price ?? '50000', payTo: addr(options.payTo ?? SELLER), maxTimeoutSeconds: 180, extra: { feePayer: addr(SPONSOR) } },
     deliver: (agentId, transaction) => ({ report: 'data', agentId, transaction }),
     facilitator: {
@@ -92,7 +92,7 @@ async function world(options: { price?: string; payTo?: number; file?: BundleFil
   const server = createServer((req, res) => { handle(req, res).catch(() => res.writeHead(500).end('{}')); });
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  w.url = `http://127.0.0.1:${(server.address() as { port: number }).port}/report`;
+  w.url = `http://127.0.0.1:${(server.address() as { port: number }).port}${options.path ?? '/report'}`;
   const supervisor = createSupervisor({
     owner: addr(OWNER), deviceKeyIndex: 1, bundle: () => ({ ...file, agents: [{ agentId: 'researcher', wallet: hexOf(WALLET), perPaymentCap: '120000', payees: [{ address: hexOf(SELLER), label: 'x' }] }] }) as unknown as BundleFile,
     network: NETWORK, store: memoryStore<SupervisorState>({ records: [] }), now: () => w.now, verifySignature: () => true,
@@ -379,4 +379,22 @@ test('lost answers never become a second owner payment', async () => {
   assert.equal((await b.agent.buy(b.w.url)).resumed, true);
   assert.equal(b.w.deviceAsked.length, 1);
   assert.equal(b.w.settles, 1);
+});
+
+test('a payment buys only the service it was made for', async () => {
+  const cheap = await world({ price: '20000' });
+  cheap.w.landOnSettle = false; // left unresolved, then lands
+  await refused(cheap.agent.buy(cheap.w.url), 'seller', 'settlement_unknown');
+  const record = cheap.w.agentStore.read().records[0]!;
+  cheap.land(record.payment);
+  const { encodePaymentSignatureHeader } = await import('@x402/core/http');
+  const permission = Buffer.from(JSON.stringify((await import('../src/bundle-file.js')).presentFor(cheap.w.file, 'researcher'))).toString('base64');
+  for (const [price, path] of [['50000', '/dear'], ['20000', '/other']] as const) {
+    const dear = await world({ price, path, file: cheap.w.file, sellerStore: cheap.w.sellerStore, chain: cheap.w.chain });
+    const moved = structuredClone(record.payment);
+    moved.accepted.amount = price;
+    const r = await fetch(dear.w.url, { headers: { 'PAYMENT-SIGNATURE': encodePaymentSignatureHeader(moved), 'BOOP-PERMISSION': permission } });
+    assert.equal(`${r.status}:${((await r.json()) as { error?: string }).error}`, '409:payment_already_used');
+  }
+  assert.equal((await cheap.agent.buy(cheap.w.url)).resumed, true);
 });

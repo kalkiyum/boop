@@ -19,6 +19,7 @@ export interface PaymentRecord {
   digest: string; // of the sender-signed payload
   status: 'settling' | 'settled' | 'failed';
   requestId: string;
+  path?: string; // the service paid for; a payment buys only that one
   transaction: string; // hash known before submission
   payer: string;
   amount: string;
@@ -150,7 +151,7 @@ export function createSeller(deps: SellerDeps) {
       const existing = deps.store.read().payments[key];
       if (existing && existing.status !== 'failed') {
         // Same signed payment again: hand back the recorded result, never settle twice.
-        if (existing.digest !== digest || existing.requestId !== requestId) { refuse(res, 409, 'payment_already_used'); return; }
+        if (existing.digest !== digest || existing.requestId !== requestId || (existing.path ?? deps.path) !== deps.path || existing.amount !== requirements.amount) { refuse(res, 409, 'payment_already_used'); return; }
         if (existing.status === 'settled') { deps.onDecision?.({ decision: 'redelivered', transaction: existing.transaction }); deliver(res, existing); return; }
       }
       if ((!existing || existing.status === 'failed') && !requestIdValid(deps.secret, requestId, deps.now())) { refuse(res, 402, 'request_expired'); return; }
@@ -177,7 +178,7 @@ export function createSeller(deps: SellerDeps) {
       if (!verification.isValid) { refuse(res, 402, verification.invalidReason ?? 'verification_failed', context); return; }
       const transaction = await deps.transactionHash(payload);
       const state = deps.store.read();
-      state.payments[key] = { digest, status: 'settling', requestId, transaction, payer: tx.header.sender, amount: tx.payload.amount };
+      state.payments[key] = { digest, status: 'settling', requestId, path: deps.path, transaction, payer: tx.header.sender, amount: tx.payload.amount };
       if (permission.epoch! > BigInt(state.epochs[permission.owner!] ?? '0')) state.epochs[permission.owner!] = permission.epoch!.toString();
       deps.store.write(state); // before anything can reach the chain
       const settlement = await deps.facilitator.settle(payload, requirements);

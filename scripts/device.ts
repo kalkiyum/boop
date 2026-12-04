@@ -1,9 +1,7 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createPublicKey, verify } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { createInterface } from 'node:readline';
 import { DEVICE_KEY } from '../packages/concordium/src/bundle-file.js';
 import type { DeviceResult, SupervisorDevice } from '../packages/concordium/src/supervisor.js';
+import { RelayTransport, UsbTransport, type LinkKind, type Transport, type TransportEvents } from './transport.js';
 
 /** Credential-0 key index of the device key on the owner account. */
 export const DEVICE_KEY_INDEX = 1;
@@ -15,61 +13,88 @@ export function verifyDeviceSignature(digest: string, signature: string): boolea
 }
 
 /**
- * One open serial connection to the device, reopened after a disconnect. While
- * a payment is pending it sends `link` heartbeats, but only while the chain
+ * The board, over whichever link is up: USB is preferred, Wi-Fi is the
+ * fallback, and scripts can borrow the supervisor's link through the relay.
+ * Each new link is checked for the enrolled payment key before use. While a
+ * payment is pending it sends `link` heartbeats, but only while the chain
  * answers: otherwise the device drops the payment by itself.
  */
 export class DeviceLink implements SupervisorDevice {
-  private child: ChildProcessWithoutNullStreams | undefined;
-  private ready = false;
+  private readonly ready = new Set<Transport>();
+  private active: Transport | undefined;
   private closed = false;
   private listeners = new Set<(line: string | undefined) => void>();
+  private watchers = new Set<(line: string | undefined) => void>();
   onConnect: (() => void) | undefined;
   onLine: ((line: string) => void) | undefined;
+  /** Why the last link could not be used, for people. */
+  problem: string | undefined;
 
-  constructor(private readonly port: string, private readonly chainTime: () => Promise<number>, private readonly log: (line: string) => void = (line) => console.error(`device: ${line}`)) {
-    this.open();
+  private readonly events: TransportEvents;
+  constructor(private readonly transports: Transport[], private readonly chainTime: () => Promise<number>, private readonly log: (line: string) => void = (line) => console.error(`device: ${line}`)) {
+    this.events = {
+      open: (t) => { t.send('payment-key'); },
+      line: (t, line) => {
+        if (line.startsWith('BOOP_PAYMENT_KEY ')) {
+          if (line.slice(17) !== DEVICE_KEY) { this.problem = 'payment key changed; refusing this device'; this.log(`${t.kind}: ${this.problem}`); this.ready.delete(t); t.stop(); return; }
+          if (!this.ready.has(t)) { this.ready.add(t); this.choose(); }
+        }
+        if (t !== this.active) return;
+        for (const watch of [...this.watchers]) watch(line);
+        if (line.startsWith('BOOP_PAYMENT_KEY ')) return;
+        this.onLine?.(line);
+        for (const listener of [...this.listeners]) listener(line);
+      },
+      closed: (t, why) => {
+        this.ready.delete(t);
+        if (t !== this.active) return;
+        this.active = undefined;
+        this.log(`disconnected (${t.kind}${why ? `: ${why}` : ''})`);
+        for (const listener of [...this.listeners]) listener(undefined);
+        for (const watch of [...this.watchers]) watch(undefined);
+        this.choose();
+      },
+    };
+    for (const t of transports) t.start(this.events);
   }
-  private open(): void {
+  /** A link set up later, such as Wi-Fi after pairing; least preferred. */
+  add(t: Transport): void { this.transports.push(t); t.start(this.events); }
+  /** Use the most preferred link; switch only between exchanges. */
+  private choose(): void {
     if (this.closed) return;
-    const retry = () => { if (!this.closed) setTimeout(() => this.open(), 2000).unref(); };
-    if (!existsSync(this.port)) { retry(); return; }
-    const child = spawn('.venv/bin/python', ['scripts/serial-bridge.py', this.port], { stdio: ['pipe', 'pipe', 'pipe'] });
-    this.child = child;
-    child.stdin.on('error', () => undefined);
-    child.stderr.resume(); // Python trace on unplug; the close event says enough.
-    child.on('error', () => undefined);
-    createInterface({ input: child.stdout }).on('line', (line) => {
-      if (line === 'BRIDGE_READY') { child.stdin.write('payment-key\n'); return; }
-      if (line.startsWith('BOOP_PAYMENT_KEY ')) {
-        if (line.slice(17) !== DEVICE_KEY) { this.log('payment key changed; refusing this device'); this.close(); return; }
-        if (!this.ready) { this.ready = true; this.log('connected'); this.onConnect?.(); }
-        return;
-      }
-      this.onLine?.(line);
-      for (const listener of [...this.listeners]) listener(line);
-    });
-    child.on('close', () => {
-      if (this.ready) this.log('disconnected');
-      this.ready = false;
-      for (const listener of [...this.listeners]) listener(undefined);
-      retry();
-    });
+    const best = this.transports.find((t) => this.ready.has(t));
+    if (!best || best === this.active) return;
+    if (this.active && (this.listeners.size || this.watchers.size)) return;
+    const from = this.active;
+    this.active = best;
+    this.problem = undefined;
+    this.log(from ? `switched from ${from.kind} to ${best.kind}` : `connected over ${best.kind}${best.detail() ? ` (${best.detail()})` : ''}`);
+    if (!from) this.onConnect?.();
   }
-  close(): void { this.closed = true; this.ready = false; this.child?.kill(); }
-  connected(): boolean { return this.ready; }
-  send(line: string): void { if (this.ready) this.child!.stdin.write(`${line}\n`); }
+  close(): void { this.closed = true; this.active = undefined; for (const t of this.transports) t.stop(); }
+  connected(): boolean { return this.active !== undefined; }
+  /** The link in use and every link that is up. */
+  links(): { via: LinkKind | undefined; detail: string | undefined; up: LinkKind[] } {
+    return { via: this.active?.kind, detail: this.active?.detail(), up: this.transports.filter((t) => this.ready.has(t)).map((t) => t.kind) };
+  }
+  send(line: string): void { this.active?.send(line); }
+  /** Every line from the board until the returned function is called; undefined when the link drops. */
+  watch(fn: (line: string | undefined) => void): () => void {
+    this.watchers.add(fn);
+    return () => { this.watchers.delete(fn); this.choose(); };
+  }
   async waitConnected(ms = 15_000): Promise<void> {
     const end = Date.now() + ms;
     while (!this.ready) {
-      if (Date.now() > end) throw new Error('Device not connected');
+      if (Date.now() > end) throw new Error(`Device not connected${this.problem ? `: ${this.problem}` : this.relayRefusal() ? `: ${this.relayRefusal()}` : ''}`);
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
-  /** Lines from now until `done` returns a value, the device disconnects or the time is up. */
-  private listen<T>(ms: number, done: (line: string) => T | undefined, send: string): Promise<T | undefined> {
+  private relayRefusal(): string | undefined { return this.transports.map((t) => (t as RelayTransport).refused).find(Boolean); }
+  /** Sends `send`, then lines until `done` returns a value, the device disconnects or the time is up. */
+  exchange<T>(ms: number, done: (line: string) => T | undefined, send: string): Promise<T | undefined> {
     return new Promise((resolve) => {
-      const finish = (value: T | undefined) => { clearTimeout(timer); this.listeners.delete(listener); resolve(value); };
+      const finish = (value: T | undefined) => { clearTimeout(timer); this.listeners.delete(listener); resolve(value); this.choose(); };
       const listener = (line: string | undefined) => {
         if (line === undefined) { finish(undefined); return; }
         const value = done(line);
@@ -77,14 +102,14 @@ export class DeviceLink implements SupervisorDevice {
       };
       const timer = setTimeout(() => finish(undefined), ms);
       this.listeners.add(listener);
-      this.send(send);
+      if (send) this.send(send); // empty: only listen
     });
   }
   async pay(command: string, expected: { digest: string; recipient: string; sponsor: string }, onApproval: (kind: 'countdown' | 'hold') => void): Promise<DeviceResult> {
     let heartbeat: NodeJS.Timeout | undefined;
     let pending = false;
     const beat = () => { this.chainTime().then((time) => this.send(`link ${expected.digest} ${time}`), () => undefined); };
-    const result = await this.listen<DeviceResult>(80_000, (line) => {
+    const result = await this.exchange<DeviceResult>(80_000, (line) => {
       this.log(line);
       const [word, digest = '', third = '', fourth = '', fifth = ''] = line.split(' ');
       if (word === 'BOOP_PAY_PENDING') {
@@ -110,7 +135,7 @@ export class DeviceLink implements SupervisorDevice {
     return result ?? { state: 'lost' };
   }
   async report(digest: string, result: 'paid' | 'failed', transaction?: string): Promise<void> {
-    await this.listen(3000, (line) => { this.log(line); return line.startsWith('BOOP_STATUS ') || line.startsWith('BOOP_ERROR ') ? true : undefined; },
+    await this.exchange(3000, (line) => { this.log(line); return line.startsWith('BOOP_STATUS ') || line.startsWith('BOOP_ERROR ') ? true : undefined; },
       `pay-result ${digest} ${result}${transaction ? ` ${transaction}` : ''}`);
   }
   /** The device's own counters, as it reports them. */
@@ -122,10 +147,18 @@ export class DeviceLink implements SupervisorDevice {
     };
     this.listeners.add(collect);
     try {
-      const values = await this.listen(3000, (line) => (line.startsWith('BOOP_STATE ') ? Object.fromEntries(line.slice(11).split(' ').map((pair) => pair.split('=') as [string, string])) : undefined), 'state');
+      const values = await this.exchange(3000, (line) => (line.startsWith('BOOP_STATE ') ? Object.fromEntries(line.slice(11).split(' ').map((pair) => pair.split('=') as [string, string])) : undefined), 'state');
       if (!values) return undefined;
       await new Promise((resolve) => setTimeout(resolve, 200)); // Its agent lines follow.
       return { values, agents };
     } finally { this.listeners.delete(collect); }
   }
+}
+
+/**
+ * For scripts: `supervisor` borrows the board from the running supervisor (USB
+ * or Wi-Fi); a device path or `auto` opens USB directly (supervisor stopped).
+ */
+export function openDevice(port: string, chainTime: () => Promise<number> = () => Promise.reject(new Error('no chain time')), log?: (line: string) => void): DeviceLink {
+  return new DeviceLink([port === 'supervisor' ? new RelayTransport() : new UsbTransport(port)], chainTime, log);
 }

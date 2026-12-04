@@ -4,13 +4,12 @@
 //
 //   npm run attack -- agent BUNDLE.json   a malicious agent, with its real wallet key,
 //                                         against the running seller and supervisor
-//   npm run attack -- host PORT BUNDLE.json
+//   npm run attack -- host PORT|supervisor BUNDLE.json
 //                                         a compromised host talking straight to the
-//                                         board (stop the supervisor first)
-import { spawn } from 'node:child_process';
+//                                         board: `supervisor` borrows its link (USB or
+//                                         Wi-Fi); a port needs the supervisor stopped
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { createInterface } from 'node:readline';
 import { AccountAddress } from '@concordium/web-sdk';
 import { decodePaymentRequiredHeader } from '@x402/core/http';
 import type { PaymentRequired, PaymentRequirements } from '@x402/core/types';
@@ -19,12 +18,13 @@ import { connectTestnet } from '../packages/concordium/src/chain.js';
 import { agentConfig, loadConfig, readSignKey } from '../packages/concordium/src/config.js';
 import { signOwnerRequest, SupervisorRefused, type OwnerRequest, type SupervisorState } from '../packages/concordium/src/supervisor.js';
 import { httpSupervisor } from '../packages/concordium/src/supervisor-http.js';
+import { openDevice } from './device.js';
 
 const [mode, ...rest] = process.argv.slice(2);
 const bundlePath = mode === 'host' ? rest[1] : rest[0];
 const port = mode === 'host' ? rest[0] : undefined;
 if (!bundlePath || (mode !== 'agent' && mode !== 'host') || (mode === 'host' && !port)) {
-  throw new Error('Usage: npm run attack -- agent BUNDLE.json | host PORT BUNDLE.json');
+  throw new Error('Usage: npm run attack -- agent BUNDLE.json | host PORT|supervisor BUNDLE.json');
 }
 const bundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as BundleFile;
 const config = loadConfig();
@@ -81,20 +81,20 @@ if (mode === 'agent') {
   }));
   show('five new requests at once against a spent budget', burst.join(', '), burst.every((b) => !/^(signed|submitted|confirmed|prepared)/.test(b)));
 } else {
-  // A compromised host: it holds the serial port and sends whatever it likes.
-  if (!existsSync(port!)) throw new Error(`No device at ${port}`);
-  const bridge = spawn('.venv/bin/python', ['scripts/serial-bridge.py', port!], { stdio: ['pipe', 'pipe', 'inherit'] });
-  const lines = createInterface({ input: bridge.stdout });
+  // A compromised host: it holds the board's link and sends whatever it likes.
+  if (port !== 'supervisor' && port !== 'auto' && !existsSync(port!)) throw new Error(`No device at ${port}`);
+  const device = openDevice(port!, undefined, () => undefined);
   const waiting: ((line: string) => void)[] = [];
-  lines.on('line', (line) => { for (const w of [...waiting]) w(line); });
+  device.watch((line) => { if (line !== undefined) for (const w of [...waiting]) w(line); });
   const until = (pred: (l: string) => boolean, ms = 3000) => new Promise<string | undefined>((resolve) => {
     const w = (l: string) => { if (pred(l)) { done(l); } };
     const done = (v: string | undefined) => { clearTimeout(t); waiting.splice(waiting.indexOf(w), 1); resolve(v); };
     const t = setTimeout(() => done(undefined), ms);
     waiting.push(w);
   });
-  if (!(await until((l) => l === 'BRIDGE_READY', 15_000))) throw new Error('Device did not answer');
-  const send = (cmd: string) => bridge.stdin.write(`${cmd}\n`);
+  await device.waitConnected(20_000);
+  const send = (cmd: string) => device.send(cmd);
+  send('cancel');
   const answer = async (cmd: string) => {
     const got = until((l) => /^BOOP_(ERROR|PAY_PENDING|PAY_DONE|PAYSIG|BUNDLE)/.test(l));
     send(cmd);
@@ -135,7 +135,7 @@ if (mode === 'agent') {
     changed[7] = (BigInt(changed[7]!) - 1n).toString();
     await refused('same request id, changed amount', changed.join(' '));
   }
-  bridge.kill();
+  device.close();
 }
 
 await new Promise((resolve) => setTimeout(resolve, 12_000)); // Anything wrongly sent would finalize.

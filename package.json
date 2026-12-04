@@ -8,7 +8,7 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "tsx --test packages/protocol/test/*.test.ts packages/concordium/test/*.test.ts",
+    "test": "tsx --test packages/protocol/test/*.test.ts packages/concordium/test/*.test.ts scripts/test/*.test.ts",
     "demo": "tsx scripts/demo.ts",
     "hardware:demo": "tsx scripts/hardware-demo.ts",
     "testnet:check": "tsx scripts/testnet-check.ts",
@@ -24,7 +24,9 @@
     "audit:anchor": "tsx scripts/audit-anchor.ts",
     "audit:verify": "tsx scripts/audit-verify.ts",
     "agent:topup": "tsx scripts/agent-topup.ts",
-    "agent:register": "tsx scripts/agent-register.ts"
+    "agent:register": "tsx scripts/agent-register.ts",
+    "demo:live": "tsx scripts/demo-live.ts",
+    "wifi:pair": "tsx scripts/wifi-pair.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

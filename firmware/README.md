@@ -63,6 +63,11 @@ A second host link next to USB (`src/wifi_link.cpp`). USB-only commands:
 
 - `wifi-set <ssid hex> <password hex or -> <pairing key, 64 hex>`: stores them in
   NVS `boop-wifi` and joins. Use `npm run wifi:pair`, which generates the key.
+- `wifi-key <pairing key, 64 hex>`: pairs a laptop, keeping the saved network
+  (`npm run wifi:pair -- PORT --key-only`).
+- `wifi-host <name or IPv4> <port>` / `wifi-host -`: connect to a supervisor at a
+  fixed address instead of by beacon (`npm run wifi:pair -- PORT --host …`).
+- `wifi-setup`: open the setup hotspot now.
 - `wifi-clear`, `wifi-status`.
 
 The board joins the network, listens on UDP 4023 for `BOOP_HOST <port> <host IPv4> <tag>`, where the tag is the first 16 bytes of `HMAC(key, "boop:wifi:beacon" | "<port> <ip>")` and the IP must be the sender's, and
@@ -77,6 +82,41 @@ Wi-Fi run through the same command handler as USB, except `wifi-*`. Everything
 the board prints goes to both links. Not encrypted; the NVS key is not protected
 (testnet only). `sh firmware/test-native/check.sh` builds the HMAC calls natively
 and compares them with the host.
+
+## Chain watch, setup hotspot and status page (December 5)
+
+`src/chain_watch.cpp`: a FreeRTOS task on core 0 (the button loop runs on core
+1). While the board is on Wi-Fi it reads, every 12 s, from
+`wallet-proxy.testnet.concordium.com` over HTTPS (roots in `src/chain_roots.h`:
+Amazon Root CA 1 and Starfield Services Root G2): `/v0/accNonce/<owner>` and
+`/v1/accTransactions/<wallet>?order=ascending&from=<last id>` for each agent
+wallet of the active bundle (first read: newest id only, as a baseline). Bodies
+stream through ArduinoJson with a filter. Events go to the main loop through a
+queue; `main.cpp` labels them from the bundle (payee names, caps) and decides
+alerts:
+
+- owner nonce advanced past one this board approved: "Owner paid … / Boop
+  signed nN"; past one it did not: red `OWNER SPENT!` (the other key was used);
+- agent wallet paid a payee not in its leaf, or above its `autoCap`: red;
+- first round after boot with stored positions: "While you were away".
+
+USB/Wi-Fi command `chain` prints the last 8 notices (`BOOP_CHAIN_LOG`) and
+`BOOP_CHAIN_STATE`; new ones are printed as `BOOP_CHAIN alert|seen <time>
+title | line | line`. `state` adds `chain= seen= flagged=`. NVS: `boop-watch`
+(positions), `boop-owner` (owner nonce checked). Nothing here can sign.
+
+`src/web_page.cpp`: Arduino `WebServer` on port 80.
+
+- Setup hotspot `Boop-Setup-XXXX` (no network saved, button held 3 s at
+  power-on, or `wifi-setup`; closes after 10 minutes). WPA2, 12-character
+  password on the OLED only; captive DNS to 192.168.4.1. `POST /wifi` stores a
+  proposal and returns a 4-digit code; the main loop turns it into a
+  `Settings` request (`CHANGE WIFI? code NNNN`, full name, seen nearby or not)
+  that only a 1.5 s hold accepts. The hotspot stays up 5 s after saving so the
+  page can show the result.
+- On the owner's network: `http://boop.local` (mDNS) — read-only status page;
+  `/status.json` is built in `main.cpp` (`webStatusJson`). Every route checks
+  the Host header (`boop.local`, the board's IP, 192.168.4.1).
 
 ## Upstream references
 

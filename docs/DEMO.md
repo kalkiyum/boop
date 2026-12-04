@@ -51,12 +51,13 @@ It starts the paid data service and the supervisor and opens the dashboard at
 http://127.0.0.1:4021. Ctrl-C stops both.
 
 - **Setup tab:** a checklist read live from the board and the chain: board
-  connected (USB / Wi-Fi), device key on the owner account, Wi-Fi pairing, agent
+  connected (USB / Wi-Fi), device key on the owner account, Wi-Fi pairing, the
+  board's own chain watch, agent
   identity (CIS-8004 badge and Agent Card), daily permission, agent wallet
   balance, seller running. Steps that can run from the page have a button.
 - **Live demo tab:** numbered steps, each a button. The right side shows what the
-  board is asking (countdown, hold, permission review), the step's output, and
-  the result with an explorer link.
+  board is asking (countdown, hold, permission review), what the board itself
+  saw on chain, the step's output, and the result with an explorer link.
 
 | Step | Board | Chain |
 | --- | --- | --- |
@@ -73,25 +74,55 @@ Unplug the board and click a 0.1 or 0.3 purchase: it is refused, never queued.
 After a boot, a veto or a decline, the next countdown-sized payment needs a
 hold; tap the button once while idle to allow countdowns again.
 
-## 5. Wi-Fi (optional)
+## 5. Wi-Fi: the board on its own (optional)
 
-The board never uses the internet: it joins your Wi-Fi only to reach this
-laptop, which reads the chain and submits what the board signed. With the board
-on USB and the demo running, in your own terminal:
+On Wi-Fi the board does two things:
+
+- **Watches the chain itself.** Every 12 s it reads each agent wallet and the
+  owner account from Concordium's public wallet-proxy (HTTPS, Amazon roots
+  pinned). Each agent payment shows on the OLED ("researcher paid 0.05 / To:
+  Boop demo API"). The screen turns red for an owner-account transaction the
+  board did not sign (the account's other key was used) and for an agent paying
+  outside its list or above its own cap. After time off it shows "While you
+  were away: N payments, M flagged". The idle screen counts down to the end of
+  the daily permission ("Epoch 5 ends 3h12m", then "EXPIRED / Renew"). This
+  works with the laptop off.
+- **Takes payment requests from the supervisor** over Wi-Fi instead of USB.
+
+**Give it Wi-Fi from your phone.** With no Wi-Fi saved (or the button held for
+3 s at power-on, or `wifi-setup` over USB) the board opens a hotspot
+`Boop-Setup-XXXX` for 10 minutes. The OLED shows its password.
+
+1. Join it; the setup page opens (or go to `192.168.4.1`).
+2. Pick your network, type its password, tap *Send to the board*. The page shows
+   a 4-digit code.
+3. The board shows `CHANGE WIFI? code NNNN`, the full network name and whether
+   it was seen nearby. If the code matches, hold the button 1.5 s; a tap says no.
+4. Back on your Wi-Fi, open **http://boop.local**: the board's own read-only
+   page (permission and when it ends, budgets, what it saw on chain, its
+   decisions).
+
+**Pair this laptop** (for payment requests over Wi-Fi), with the board on USB:
 
 ```sh
-npm run wifi:pair -- supervisor "Your Wi-Fi name"   # asks the password without echo
+npm run wifi:pair -- supervisor --key-only     # or auto / a port with nothing else running
 ```
 
-(With nothing else running, use `auto` or the port instead of `supervisor`.) The
-board stores the network and a random pairing key; the laptop keeps the key in
-`~/boop-secrets/wifi-pair.key`. The OLED's second line shows `WiFi joining`,
-`waiting` (no host found) or `linked`. Afterwards a power bank is enough. USB is
-used whenever both are up. Wi-Fi settings change only over USB
-(`npm run wifi:pair -- auto --clear` forgets them). The laptop and board must be
-on the same network, and the network must allow devices to reach each other
-(guest networks often do not); macOS may ask to allow incoming connections for
-node.
+This keeps the board's network and gives it a random pairing key; the laptop
+keeps the key in `~/boop-secrets/wifi-pair.key`. Alternatively
+`npm run wifi:pair -- supervisor "Your Wi-Fi name"` sets network and key in one
+go (the password is asked without echo). The OLED's second line shows
+`WiFi joining`, `online` (no laptop paired), `waiting` (no supervisor found) or
+`linked`. Afterwards a power bank is enough; USB is used whenever both are up.
+`npm run wifi:pair -- auto --clear` forgets everything. The laptop and board
+must be on the same network, and it must let devices reach each other (guest
+networks often do not); macOS may ask to allow incoming connections for node.
+
+**A supervisor elsewhere.** `npm run wifi:pair -- auto --host NAME PORT` makes
+the board connect to a supervisor at a fixed address (an always-on machine or a
+server running `npm run supervisor -- wifi` with the same pairing key, port
+4022 reachable) instead of looking for one on its own network.
+`--host -` goes back to finding it by beacon.
 
 ## 6. Commands without the dashboard
 

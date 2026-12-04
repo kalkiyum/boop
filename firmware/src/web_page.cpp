@@ -20,6 +20,8 @@ char apPass[13] = {};
 uint32_t setupStartedAt = 0;
 constexpr uint32_t SETUP_MS = 10 * 60 * 1000; // then back to the saved network, if any
 String scanList = "[]";
+String scanned[20];
+int scannedCount = 0;
 
 // The proposal waiting for a hold on the board.
 enum class Proposal : uint8_t { None, New, Waiting, Saved, Declined } proposal = Proposal::None;
@@ -130,6 +132,7 @@ void scan() {
   const int found = WiFi.scanNetworks();
   String out = "[";
   int listed = 0;
+  scannedCount = 0;
   for (int i = 0; i < found && listed < 20; ++i) {
     const String name = WiFi.SSID(i);
     if (!name.length() || name.length() > 32) continue;
@@ -138,6 +141,7 @@ void scan() {
     if (!plain || out.indexOf("\"" + name + "\"") >= 0) continue;
     out += listed++ ? ",\"" : "\"";
     out += name + "\"";
+    scanned[scannedCount++] = name;
   }
   scanList = out + "]";
   WiFi.scanDelete();
@@ -177,7 +181,8 @@ void routes() {
     if (!plain) { server.send(400, "text/plain", "Network name up to 32 characters; password empty or 8 to 63 characters."); return; }
     snprintf(proposedSsid, sizeof(proposedSsid), "%s", ssid.c_str());
     snprintf(proposedPass, sizeof(proposedPass), "%s", pass.c_str());
-    proposedScanned = scanList.indexOf("\"" + ssid + "\"") >= 0;
+    proposedScanned = false;
+    for (int i = 0; i < scannedCount; ++i) proposedScanned |= scanned[i] == ssid; // exact names only
     snprintf(proposalCode, sizeof(proposalCode), "%04lu", static_cast<unsigned long>(esp_random() % 10000UL));
     proposal = Proposal::New;
     server.send(200, "text/plain", proposalCode);

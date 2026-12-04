@@ -881,7 +881,7 @@ void chainTx(const ChainEvent &event) {
       if (!strcmp(text, event.to)) label = agent.payees[p].label;
     }
     shortAddress(event.to, who, sizeof(who));
-    snprintf(title, sizeof(title), "%.9s paid %s", agent.agentId, amount);
+    snprintf(title, sizeof(title), "%.10s paid %s", agent.agentId, amount);
     snprintf(line1, sizeof(line1), "To: %.17s", label ? label : who);
     if (!event.success) snprintf(line2, sizeof(line2), "Failed on chain");
     else if (!label) { alert = true; snprintf(line2, sizeof(line2), "NOT ON ITS LIST"); }
@@ -891,7 +891,7 @@ void chainTx(const ChainEvent &event) {
     char owner[51];
     accountToBase58(ENROLLED_SENDER, owner);
     shortAddress(event.from, who, sizeof(who));
-    snprintf(title, sizeof(title), "%.9s got %s", agent.agentId, amount);
+    snprintf(title, sizeof(title), "%.10s got %s", agent.agentId, amount);
     snprintf(line1, sizeof(line1), "From: %.15s", !strcmp(event.from, owner) ? "owner" : who);
     snprintf(line2, sizeof(line2), "%s", event.success ? "On chain" : "Failed on chain");
   }

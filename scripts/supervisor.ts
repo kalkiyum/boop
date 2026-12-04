@@ -77,8 +77,10 @@ function refreshAnchors(): void {
   if (Date.now() - anchorsAskedAt < 5000) return;
   anchorsAskedAt = Date.now();
   anchoredThrough({ entries: audit.entries(), anchors: anchors.read() }, async (anchor, data) => {
-    if (!proven.has(anchor.transaction) && await checkAnchor(node, config.sponsor, anchor.transaction, data)) proven.add(anchor.transaction);
-    return proven.has(anchor.transaction);
+    // Keyed on what was checked: the same transaction under another entry is not proven.
+    const key = `${anchor.transaction}:${data.toString('hex')}`;
+    if (!proven.has(key) && await checkAnchor(node, config.sponsor, anchor.transaction, data)) proven.add(key);
+    return proven.has(key);
   }).then((n) => { through = n; anchorProblem = undefined; }, (error: unknown) => { through = 0; anchorProblem = error instanceof Error ? error.message : 'anchor check failed'; });
 }
 /** Small purchases the agent made from its own wallet; this host did not see them happen. */

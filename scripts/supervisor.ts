@@ -96,10 +96,24 @@ async function recover(): Promise<void> {
   recovering = true;
   try { await supervisor.recover(); } catch (error) { console.error(error instanceof Error ? error.message : error); } finally { recovering = false; }
 }
-device.onConnect = () => void recover();
+// Ask a newly linked board what it saw on chain while we were apart.
+device.onConnect = () => { void recover(); setTimeout(() => { if (device.connected() && !relay.lent()) device.send('chain'); }, 2000); };
 // The last few things the board said, for the live panel.
 const said: { at: number; line: string }[] = [];
+// What the board itself read from the chain over its own Wi-Fi (chain_watch.cpp).
+type ChainNotice = { alert: boolean; time: number; title: string; line1: string; line2: string; at: number };
+const chainFeed: ChainNotice[] = [];
+function boardSawOnChain(line: string): void {
+  const m = /^BOOP_CHAIN(?:_LOG)? (alert|seen) (\d+) (.*?) \| (.*?) \| (.*)$/.exec(line);
+  if (!m) return;
+  const notice = { alert: m[1] === 'alert', time: Number(m[2]), title: m[3]!, line1: m[4]!, line2: m[5]!, at: Date.now() };
+  if (chainFeed.some((n) => n.time === notice.time && n.title === notice.title && n.line1 === notice.line1 && n.line2 === notice.line2)) return;
+  chainFeed.push(notice);
+  if (chainFeed.length > 20) chainFeed.splice(0, chainFeed.length - 20);
+  if (notice.alert) console.error(`board chain alert: ${notice.title} | ${notice.line1} | ${notice.line2}`);
+}
 device.onLine = (line) => {
+  boardSawOnChain(line);
   if (line.startsWith('button_pressed')) console.error(`device: ${line}`);
   if (!line.startsWith('BOOP_STATE ') && !line.startsWith('BOOP_AGENT ') && !line.startsWith('BOOP_STATUS Idle')) said.push({ at: Date.now(), line: line.slice(0, 200) });
   if (said.length > 40) said.splice(0, said.length - 40);
@@ -176,9 +190,14 @@ function setup(): Check[] {
     !owner ? { id: 'key', label: 'Device key on owner account', status: 'checking', detail: ownerFacts.error ?? 'Reading testnet…' }
       : owner.slot ? { id: 'key', label: 'Device key on owner account', status: 'ok', detail: `Credential ${owner.slot.credential}, key ${owner.slot.key} of ${OWNER_ACCOUNT.slice(0, 8)}… (threshold ${owner.threshold})` }
         : { id: 'key', label: 'Device key on owner account', status: 'fail', detail: 'Not bound on chain: see docs/DEVICE_ENROLLMENT.md.' },
-    !wifiKey ? { id: 'wifi', label: 'Wi-Fi pairing', status: 'todo', detail: 'Optional. In a terminal: npm run wifi:pair -- auto "Wi-Fi name" (with the supervisor stopped, or use supervisor).' }
+    !wifiKey ? { id: 'wifi', label: 'Wi-Fi pairing', status: 'todo', detail: state?.wifi === 'online'
+      ? 'The board is on Wi-Fi. Pair this laptop with it, with the board on USB: npm run wifi:pair -- supervisor --key-only'
+      : 'Optional. Give the board Wi-Fi from your phone: join its hotspot Boop-Setup-… (password on the OLED), open 192.168.4.1, hold to confirm. Then: npm run wifi:pair -- supervisor --key-only' }
       : links.up.includes('wifi') ? { id: 'wifi', label: 'Wi-Fi pairing', status: 'ok', detail: `Linked over Wi-Fi (${transports.find((t) => t.kind === 'wifi')?.detail()})` }
         : { id: 'wifi', label: 'Wi-Fi pairing', status: 'todo', detail: `Paired; board ${state?.wifi ? `says Wi-Fi ${state.wifi}` : 'not on Wi-Fi'}. Same network as this laptop; allow incoming connections if macOS asks.` },
+    !state?.chain || state.chain === 'off' ? { id: 'chain', label: 'Board watches the chain', status: 'todo', detail: 'Needs the board on Wi-Fi (see above). Then it reads its agents\' wallets and the owner account itself, and shows each payment on the OLED and at http://boop.local.' }
+      : state.chain === 'ok' ? { id: 'chain', label: 'Board watches the chain', status: Number(state.flagged ?? 0) ? 'fail' : 'ok', detail: `Reading testnet itself: ${state.seen ?? 0} seen, ${state.flagged ?? 0} flagged since it started. Its own page: http://boop.local` }
+        : { id: 'chain', label: 'Board watches the chain', status: 'checking', detail: `Board says chain watch ${state.chain}` },
     !research ? { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'checking', detail: agentFacts.error ?? 'Reading the registry…' }
       : research.badge === 'ok' ? { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'ok', detail: `researcher · badge #${research.badgeId} · wallet ${research.wallet.slice(0, 8)}… · Agent Card matches its on-chain hash` }
         : { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'fail', detail: `badge #${research.badgeId}: ${research.badge}`, action: 'identity' },
@@ -232,7 +251,7 @@ function dashboardState() {
       // Badge 0 is never a registered agent.
       agents: bundle.agents.map((a) => ({ ...a, simulated: a.badge === '0' })) },
     device: { connected: device.connected(), approving: supervisor.busy(), at: deviceState?.at, ...deviceState?.state,
-      link: device.links(), wifiPaired: !!wifiKey, lent: relay.lent(), said: said.slice(-12) },
+      link: device.links(), wifiPaired: !!wifiKey, lent: relay.lent(), said: said.slice(-12), chain: chainFeed.slice(-12) },
     services: Object.entries(config.services).map(([id, s]) => ({ id, price: s.priceMicroCCD, description: s.description })),
     setup: setup(),
     job: jobs.current && { ...jobs.current, running: jobs.running(), lines: jobs.current.lines.slice(-120) },

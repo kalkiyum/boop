@@ -1,6 +1,9 @@
 // Pair the board with your Wi-Fi, over USB only:
 //   npm run wifi:pair -- auto|/dev/cu.PORT|supervisor "Wi-Fi name"
+//   npm run wifi:pair -- auto|/dev/cu.PORT|supervisor --key-only
 //   npm run wifi:pair -- auto|/dev/cu.PORT|supervisor --clear
+// --key-only pairs this laptop and keeps the network the board already has
+// (set from its setup hotspot), so no Wi-Fi password is needed here.
 // The password is asked without echo (or read from BOOP_WIFI_PASS); an empty
 // one means an open network. It goes to the board and nowhere else. A random
 // pairing key is kept in ~/boop-secrets/wifi-pair.key and given to the board,
@@ -14,7 +17,7 @@ import { openDevice } from './device.js';
 import { readWifiKey, WIFI_KEY_FILE } from './transport.js';
 
 const [port, ssid] = process.argv.slice(2);
-if (!port || !ssid) throw new Error('Usage: npm run wifi:pair -- auto|/dev/cu.PORT|supervisor "Wi-Fi name" | --clear');
+if (!port || !ssid) throw new Error('Usage: npm run wifi:pair -- auto|/dev/cu.PORT|supervisor "Wi-Fi name" | --key-only | --clear');
 
 function askHidden(question: string): Promise<string> {
   if (process.env.BOOP_WIFI_PASS !== undefined) return Promise.resolve(process.env.BOOP_WIFI_PASS);
@@ -38,12 +41,7 @@ function askHidden(question: string): Promise<string> {
 
 async function main(): Promise<void> {
   let command: string;
-  if (ssid === '--clear') command = 'wifi-clear';
-  else {
-    const name = Buffer.from(ssid!, 'utf8');
-    if (name.length < 1 || name.length > 32) throw new Error('Wi-Fi name must be 1 to 32 bytes');
-    const password = Buffer.from(await askHidden(`Password for "${ssid}" (empty for an open network): `), 'utf8');
-    if (password.length && (password.length < 8 || password.length > 63)) throw new Error('A WPA password is 8 to 63 characters');
+  const newKey = (): Buffer => {
     let key = readWifiKey();
     if (!key) {
       key = randomBytes(32);
@@ -52,7 +50,16 @@ async function main(): Promise<void> {
       chmodSync(WIFI_KEY_FILE, 0o600);
       console.error(`New pairing key saved to ${WIFI_KEY_FILE}`);
     }
-    command = `wifi-set ${name.toString('hex')} ${password.length ? password.toString('hex') : '-'} ${key.toString('hex')}`;
+    return key;
+  };
+  if (ssid === '--clear') command = 'wifi-clear';
+  else if (ssid === '--key-only') command = `wifi-key ${newKey().toString('hex')}`;
+  else {
+    const name = Buffer.from(ssid!, 'utf8');
+    if (name.length < 1 || name.length > 32) throw new Error('Wi-Fi name must be 1 to 32 bytes');
+    const password = Buffer.from(await askHidden(`Password for "${ssid}" (empty for an open network): `), 'utf8');
+    if (password.length && (password.length < 8 || password.length > 63)) throw new Error('A WPA password is 8 to 63 characters');
+    command = `wifi-set ${name.toString('hex')} ${password.length ? password.toString('hex') : '-'} ${newKey().toString('hex')}`;
   }
   const device = openDevice(port!, undefined, () => undefined);
   await device.waitConnected(20_000);
@@ -67,7 +74,7 @@ async function main(): Promise<void> {
   if (reply === 'BOOP_ERROR usb_only') throw new Error('The board is linked over Wi-Fi: Wi-Fi settings change only over USB. Plug it in and retry.');
   if (reply.startsWith('BOOP_ERROR')) throw new Error(`Board refused: ${reply}`);
   if (ssid === '--clear') { console.log('Wi-Fi cleared on the board. The pairing key stays on this laptop.'); device.close(); return; }
-  console.error(`Saved on the board. Joining "${ssid}"…`);
+  console.error(ssid === '--key-only' ? 'Pairing key saved on the board.' : `Saved on the board. Joining "${ssid}"…`);
   const joined = await device.exchange(25_000, (line) => (/^BOOP_WIFI (linked|dropped)/.test(line) ? line : undefined), '');
   device.close();
   console.log(joined?.startsWith('BOOP_WIFI linked')

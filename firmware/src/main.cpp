@@ -8,6 +8,9 @@
 #include <esp_system.h>
 #include <bootloader_random.h>
 #include "wifi_link.h"
+#include "chain_watch.h"
+#include "web_page.h"
+#include <ArduinoJson.h>
 
 // Keep diagnostics accessible through either board USB connector.
 void logPrintf(const char *format, ...) {
@@ -163,7 +166,8 @@ size_t removedAgents = 0;
 size_t bundlePages = 0;
 size_t shownPage = SIZE_MAX;
 
-enum class RequestKind { Idle, Demo, Payment, Bundle };
+enum class RequestKind { Idle, Demo, Payment, Bundle, Settings };
+char proposedSsid[33] = {}; // Settings: a network proposed on the setup hotspot
 RequestKind requestKind = RequestKind::Idle;
 struct PaymentRequest {
   uint8_t sponsor[32], recipient[32], digest[32];
@@ -279,6 +283,7 @@ void sha256(const uint8_t *data, size_t size, uint8_t *out) {
 }
 
 // Concordium account address text: Base58Check of version 1 and 32 bytes.
+void loadOwnerChecked();
 void accountToBase58(const uint8_t *account, char *out) {
   uint8_t data[37];
   data[0] = 1;
@@ -639,6 +644,7 @@ void initializeKeys() {
   }
   loadBundle();
   loadRecords();
+  loadOwnerChecked();
 }
 
 void drawPaymentScreen() {
@@ -785,6 +791,237 @@ void drawBundleScreen() {
   }
 }
 
+// --- The board's own view of the chain (chain_watch.cpp) ----------------------
+// It reads, over Wi-Fi, what the owner account and each agent wallet did, and
+// shows it. It flags two things the owner never allowed: an owner-account
+// transaction this board did not sign (the account's other key was used) and
+// an agent paying someone outside its reviewed list or above its own cap.
+// Nothing here changes what the board will sign.
+struct Notice {
+  char title[22], line1[22], line2[22];
+  bool alert;
+  uint64_t time; // block time, Unix seconds (0: summary)
+};
+constexpr size_t NOTICE_KEEP = 8;
+constexpr uint32_t NOTICE_MS = 6000;
+Notice notices[NOTICE_KEEP] = {};
+size_t noticeCount = 0; // total since boot; the ring holds the last NOTICE_KEEP
+size_t lastAlert = SIZE_MAX;
+bool noticeShowing = false, alertOpen = false;
+uint32_t noticeShownAt = 0;
+unsigned chainSeen = 0, chainFlagged = 0, awaySeen = 0, awayFlagged = 0;
+uint64_t ownerChecked = 0; // owner nonces below this are accounted for
+const char *shownChainState = nullptr;
+
+void drawScreen();
+
+void updateChainWatch() {
+  char owner[CHAIN_ADDRESS], wallets[CHAIN_WALLETS][CHAIN_ADDRESS];
+  accountToBase58(ENROLLED_SENDER, owner);
+  size_t count = 0;
+  for (size_t i = 0; bundleActive && i < active.leafCount && count < CHAIN_WALLETS; ++i)
+    accountToBase58(active.agents[i].wallet, wallets[count++]);
+  chainWatchSet(owner, wallets, count);
+}
+
+void loadOwnerChecked() {
+  Preferences prefs;
+  if (prefs.begin("boop-owner", true)) { ownerChecked = prefs.getULong64("next", 0); prefs.end(); }
+}
+
+void saveOwnerChecked() {
+  Preferences prefs;
+  if (prefs.begin("boop-owner", false)) { prefs.putULong64("next", ownerChecked); prefs.end(); }
+}
+
+void addNotice(bool alert, bool show, uint64_t time, const char *title, const char *line1, const char *line2) {
+  const size_t index = noticeCount++ % NOTICE_KEEP;
+  Notice &notice = notices[index];
+  snprintf(notice.title, sizeof(notice.title), "%s", title);
+  snprintf(notice.line1, sizeof(notice.line1), "%s", line1);
+  snprintf(notice.line2, sizeof(notice.line2), "%s", line2);
+  notice.alert = alert;
+  notice.time = time;
+  logPrintf("BOOP_CHAIN %s %llu %s | %s | %s\n", alert ? "alert" : "seen", static_cast<unsigned long long>(time),
+            notice.title, notice.line1, notice.line2);
+  if (alert) { alertOpen = true; lastAlert = index; }
+  if (show || alert) { noticeShowing = true; noticeShownAt = millis(); drawScreen(); }
+}
+
+void shortAddress(const char *address, char *out, size_t size) {
+  const size_t n = strlen(address);
+  if (n < 10) snprintf(out, size, "%s", address);
+  else snprintf(out, size, "%.6s..%s", address, address + n - 4);
+}
+
+void chainTx(const ChainEvent &event) {
+  int slot = -1;
+  char text[51];
+  for (size_t i = 0; bundleActive && i < active.leafCount; ++i) {
+    accountToBase58(active.agents[i].wallet, text);
+    if (!strcmp(text, event.account)) slot = static_cast<int>(i);
+  }
+  if (slot < 0) return; // the bundle changed since the read
+  const AgentPolicy &agent = active.agents[slot];
+  char amount[16], title[32], line1[32], line2[32], who[20];
+  formatCcd(event.amount, amount, sizeof(amount));
+  const bool outgoing = !strcmp(event.from, event.account);
+  const bool transfer = !strncmp(event.type, "transfer", 8);
+  bool alert = false;
+  if (!transfer) {
+    snprintf(title, sizeof(title), "%.10s tx", agent.agentId);
+    snprintf(line1, sizeof(line1), "%.21s", event.type);
+    snprintf(line2, sizeof(line2), "%s", event.success ? "On chain" : "Failed on chain");
+  } else if (outgoing) {
+    const char *label = nullptr;
+    for (size_t p = 0; p < agent.payeeCount; ++p) {
+      accountToBase58(agent.payees[p].address, text);
+      if (!strcmp(text, event.to)) label = agent.payees[p].label;
+    }
+    shortAddress(event.to, who, sizeof(who));
+    snprintf(title, sizeof(title), "%.9s paid %s", agent.agentId, amount);
+    snprintf(line1, sizeof(line1), "To: %.17s", label ? label : who);
+    if (!event.success) snprintf(line2, sizeof(line2), "Failed on chain");
+    else if (!label) { alert = true; snprintf(line2, sizeof(line2), "NOT ON ITS LIST"); }
+    else if (event.amount > agent.autoCap) { alert = true; snprintf(line2, sizeof(line2), "OVER ITS OWN CAP"); }
+    else snprintf(line2, sizeof(line2), "Own wallet, on chain");
+  } else {
+    char owner[51];
+    accountToBase58(ENROLLED_SENDER, owner);
+    shortAddress(event.from, who, sizeof(who));
+    snprintf(title, sizeof(title), "%.9s got %s", agent.agentId, amount);
+    snprintf(line1, sizeof(line1), "From: %.15s", !strcmp(event.from, owner) ? "owner" : who);
+    snprintf(line2, sizeof(line2), "%s", event.success ? "On chain" : "Failed on chain");
+  }
+  ++chainSeen;
+  if (alert) ++chainFlagged;
+  if (event.catchUp) { ++awaySeen; if (alert) ++awayFlagged; }
+  addNotice(alert, !event.catchUp, event.time, title, line1, line2);
+}
+
+void chainOwner(const ChainEvent &event) {
+  if (!ownerChecked) { ownerChecked = event.nonce; saveOwnerChecked(); return; } // first look: baseline
+  if (event.nonce <= ownerChecked) return;
+  const uint64_t last = event.nonce - ownerChecked > 32 ? ownerChecked + 32 : event.nonce;
+  for (uint64_t n = ownerChecked; n < last; ++n) {
+    const Record *mine = nullptr;
+    for (const Record &record : records)
+      if (record.state == RecordState::Approved && record.nonce == n) mine = &record;
+    char title[32], line1[32], line2[32], amount[16];
+    if (mine) {
+      formatCcd(mine->amount, amount, sizeof(amount));
+      snprintf(title, sizeof(title), "%s %s CCD", mine->funding ? "Funded" : "Owner paid", amount);
+      snprintf(line1, sizeof(line1), "%s %.13s", mine->funding ? "Agent" : "For", mine->agent < active.leafCount ? active.agents[mine->agent].agentId : "?");
+      snprintf(line2, sizeof(line2), "Boop signed n%llu", static_cast<unsigned long long>(n));
+    } else {
+      snprintf(title, sizeof(title), "OWNER SPENT!");
+      snprintf(line1, sizeof(line1), "Nonce %llu not signed", static_cast<unsigned long long>(n));
+      snprintf(line2, sizeof(line2), "by Boop. Check keys");
+    }
+    ++chainSeen;
+    if (!mine) ++chainFlagged;
+    if (event.catchUp) { ++awaySeen; if (!mine) ++awayFlagged; }
+    addNotice(!mine, !event.catchUp, 0, title, line1, line2);
+  }
+  ownerChecked = event.nonce;
+  saveOwnerChecked();
+}
+
+void handleChainEvent(const ChainEvent &event) {
+  if (event.kind == ChainEvent::Tx) chainTx(event);
+  else if (event.kind == ChainEvent::OwnerNonce) chainOwner(event);
+  else if (event.kind == ChainEvent::RoundDone && awaySeen) {
+    char line1[32], line2[32];
+    snprintf(line1, sizeof(line1), "%u payment%s", awaySeen, awaySeen == 1 ? "" : "s");
+    snprintf(line2, sizeof(line2), "%u flagged", awayFlagged);
+    addNotice(false, true, 0, "While you were away", line1, line2);
+  }
+}
+
+const char *requestName() {
+  if (!pending) return "idle";
+  switch (requestKind) {
+    case RequestKind::Payment: return "payment";
+    case RequestKind::Bundle: return "bundle";
+    case RequestKind::Demo: return "demo";
+    case RequestKind::Settings: return "wifi change";
+    default: return "idle";
+  }
+}
+
+// The board's status page data (web_page.cpp). Public facts only.
+void webStatusJson(String &out) {
+  JsonDocument doc;
+  char text[51];
+  doc["key"] = paymentKeyReady;
+  doc["display"] = displayReady;
+  doc["wifi"] = wifiState();
+  doc["ssid"] = wifiSsid();
+  doc["chain"] = chainWatchState();
+  doc["clock"] = chainWatchClock();
+  doc["request"] = requestName();
+  doc["seen"] = chainSeen;
+  doc["flagged"] = chainFlagged;
+  doc["lastSignedNonce"] = lastSignedNonce;
+  accountToBase58(ENROLLED_SENDER, text);
+  doc["owner"] = text;
+  if (bundleActive) {
+    JsonObject bundle = doc["bundle"].to<JsonObject>();
+    bundle["epoch"] = active.epoch;
+    bundle["issuedAt"] = active.issuedAt;
+    bundle["expiresAt"] = active.expiresAt;
+    bundle["budget"] = active.totalBudget;
+    bundle["spent"] = spend.total;
+  } else doc["bundle"] = nullptr;
+  JsonArray agents = doc["agents"].to<JsonArray>();
+  for (size_t i = 0; bundleActive && i < active.leafCount; ++i) {
+    const AgentPolicy &agent = active.agents[i];
+    JsonObject a = agents.add<JsonObject>();
+    a["id"] = agent.agentId;
+    accountToBase58(agent.wallet, text);
+    a["wallet"] = text;
+    a["badge"] = agent.badge;
+    a["day"] = agent.dailyCap;
+    a["spent"] = spend.agent[i];
+    a["auto"] = agent.autoCap;
+    a["countdown"] = agent.supervisedCap;
+    a["hold"] = agent.perPaymentCap;
+    JsonArray payees = a["payees"].to<JsonArray>();
+    for (size_t p = 0; p < agent.payeeCount; ++p) payees.add(agent.payees[p].label);
+  }
+  JsonArray list = doc["notices"].to<JsonArray>();
+  for (size_t i = noticeCount > NOTICE_KEEP ? noticeCount - NOTICE_KEEP : 0; i < noticeCount; ++i) {
+    const Notice &notice = notices[i % NOTICE_KEEP];
+    JsonObject n = list.add<JsonObject>();
+    n["alert"] = notice.alert;
+    n["time"] = notice.time;
+    n["title"] = notice.title;
+    n["line1"] = notice.line1;
+    n["line2"] = notice.line2;
+  }
+  JsonArray decisions = doc["records"].to<JsonArray>();
+  for (const Record &record : records) {
+    if (record.state == RecordState::Free || !bundleActive || record.epoch != active.epoch) continue;
+    JsonObject r = decisions.add<JsonObject>();
+    r["state"] = stateName(record.state);
+    r["amount"] = record.amount;
+    r["nonce"] = record.nonce;
+    r["funding"] = record.funding != 0;
+    r["agent"] = record.agent < active.leafCount ? active.agents[record.agent].agentId : "?";
+  }
+  serializeJson(doc, out);
+}
+
+void drawNotice(const Notice &notice, bool alert) {
+  if (alert) { oled.drawBox(0, 0, 128, 64); oled.setDrawColor(0); }
+  oled.drawStr(0, 10, alert ? "! CHAIN ALERT" : "ON CHAIN");
+  oled.drawStr(0, 24, notice.title);
+  oled.drawStr(0, 36, notice.line1);
+  oled.drawStr(0, 48, notice.line2);
+  oled.drawStr(0, 62, alert ? "Press to dismiss" : "Seen by this board");
+  oled.setDrawColor(1);
+}
+
 void drawScreen() {
   if (!displayReady) return;
   oled.clearBuffer();
@@ -799,17 +1036,57 @@ void drawScreen() {
     oled.sendBuffer();
     return;
   }
+  if (requestKind == RequestKind::Settings) {
+    oled.drawStr(0, 10, "CHANGE WIFI?");
+    char line[32];
+    snprintf(line, sizeof(line), "Join: %.15s", proposedSsid);
+    oled.drawStr(0, 24, line);
+    oled.drawStr(0, 36, "From setup hotspot");
+    oled.drawStr(0, 48, "Laptop key kept");
+    oled.drawStr(0, 61, holdTracking ? "Keep holding" : "Hold=YES   Tap=NO");
+    oled.sendBuffer();
+    return;
+  }
+  if (requestKind == RequestKind::Idle && webSetupMode()) {
+    char line[32];
+    oled.drawStr(0, 10, "WIFI SETUP");
+    oled.drawStr(0, 22, "Phone: join Wi-Fi");
+    oled.drawStr(0, 34, webSetupSsid());
+    snprintf(line, sizeof(line), "Pass %s", webSetupPassword());
+    oled.drawStr(0, 46, line);
+    oled.drawStr(0, 61, "Open 192.168.4.1");
+    oled.sendBuffer();
+    return;
+  }
   if (requestKind == RequestKind::Idle) {
+    if (alertOpen && lastAlert < NOTICE_KEEP) { drawNotice(notices[lastAlert], true); oled.sendBuffer(); return; }
+    if (noticeShowing && noticeCount) { drawNotice(notices[(noticeCount - 1) % NOTICE_KEEP], false); oled.sendBuffer(); return; }
     char line[32], left[16], total[16];
-    oled.drawStr(0, 10, "BOOP / TESTNET");
+    const char *chain = chainWatchState();
+    shownChainState = chain;
+    if (strcmp(chain, "off") == 0) oled.drawStr(0, 10, "BOOP / TESTNET");
+    else {
+      snprintf(line, sizeof(line), chainSeen ? "BOOP chain %s +%u" : "BOOP chain %s", chain, chainSeen);
+      oled.drawStr(0, 10, line);
+    }
     snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiState());
     oled.drawStr(0, 22, line);
     if (bundleActive) {
-      snprintf(line, sizeof(line), "Bundle epoch %llu", static_cast<unsigned long long>(active.epoch));
+      // The 24-hour reminder. The clock is the explorer's, for display only.
+      const uint64_t now = chainWatchClock();
+      const bool expired = now && now >= active.expiresAt;
+      if (!now) snprintf(line, sizeof(line), "Bundle epoch %llu", static_cast<unsigned long long>(active.epoch));
+      else if (expired) snprintf(line, sizeof(line), "Epoch %llu EXPIRED", static_cast<unsigned long long>(active.epoch));
+      else {
+        const uint64_t left = active.expiresAt - now;
+        snprintf(line, sizeof(line), "Epoch %llu ends %lluh%02llum", static_cast<unsigned long long>(active.epoch),
+                 static_cast<unsigned long long>(left / 3600), static_cast<unsigned long long>(left % 3600 / 60));
+      }
       oled.drawStr(0, 34, line);
       formatCcd(active.totalBudget - spend.total, left, sizeof(left));
       formatCcd(active.totalBudget, total, sizeof(total));
-      snprintf(line, sizeof(line), "Left %s/%s CCD", left, total);
+      if (expired) snprintf(line, sizeof(line), "Renew: sign today");
+      else snprintf(line, sizeof(line), "Left %s/%s CCD", left, total);
       oled.drawStr(0, 46, line);
     } else {
       oled.drawStr(0, 34, "No bundle loaded");
@@ -854,6 +1131,12 @@ void settleRequest(RecordState state, const char *reason) {
 void cancelRequest(const char *reason, RecordState state = RecordState::Aborted) {
   // A cancel with nothing pending must not overwrite the last result.
   if (!pending) { logLine("BOOP_STATUS Idle"); return; }
+  if (requestKind == RequestKind::Settings) {
+    webProposalResult(false);
+    requestKind = RequestKind::Idle;
+    finishRequest(reason);
+    return;
+  }
   if (requestKind == RequestKind::Payment) settleRequest(state, reason);
   else finishRequest(reason);
 }
@@ -931,6 +1214,7 @@ void approveBundle() {
   if (!stored) { finishRequest("Bundle store failed"); return; }
   active = staged;
   bundleActive = true;
+  updateChainWatch();
   newest = {active.format, active.epoch, active.issuedAt};
   // Records of earlier epochs no longer count; their slots become free.
   spend = {};
@@ -971,6 +1255,15 @@ void approveRequest() {
     approveBundle();
     return;
   }
+  if (requestKind == RequestKind::Settings) {
+    setPending(false);
+    webProposalResult(true);
+    requestKind = RequestKind::Idle;
+    signStatus = "Wi-Fi saved";
+    logLine("BOOP_STATUS Wi-Fi saved");
+    drawScreen();
+    return;
+  }
   // Reconstruct the entire fixed demo message, never sign an opaque digest.
   char message[180];
   const int length = snprintf(message, sizeof(message),
@@ -1007,14 +1300,24 @@ void handleCommand(const char *line) {
   } else if (strcmp(line, "state") == 0) {
     unsigned used = 0;
     for (const Record &record : records) used += record.state != RecordState::Free && record.epoch == active.epoch;
-    logPrintf("BOOP_STATE epoch=%llu spent=%llu budget=%llu nonce=%llu pending=%d countdowns=%u records=%u/%u display=%d ok=%d newest=%llu wifi=%s\n",
+    logPrintf("BOOP_STATE epoch=%llu spent=%llu budget=%llu nonce=%llu pending=%d countdowns=%u records=%u/%u display=%d ok=%d newest=%llu wifi=%s chain=%s seen=%u flagged=%u\n",
               static_cast<unsigned long long>(active.epoch), static_cast<unsigned long long>(spend.total),
               static_cast<unsigned long long>(active.totalBudget), static_cast<unsigned long long>(lastSignedNonce),
               pending, countdownsLeft, used, static_cast<unsigned>(MAX_RECORDS), displayReady, recordsOk,
-              static_cast<unsigned long long>(newest.epoch), wifiState());
+              static_cast<unsigned long long>(newest.epoch), wifiState(), chainWatchState(), chainSeen, chainFlagged);
     for (size_t i = 0; bundleActive && i < active.leafCount; ++i)
       logPrintf("BOOP_AGENT %s spent=%llu day=%llu\n", active.agents[i].agentId,
                 static_cast<unsigned long long>(spend.agent[i]), static_cast<unsigned long long>(active.agents[i].dailyCap));
+  } else if (strcmp(line, "chain") == 0) {
+    // What this board saw on chain, oldest first.
+    const size_t first = noticeCount > NOTICE_KEEP ? noticeCount - NOTICE_KEEP : 0;
+    for (size_t i = first; i < noticeCount; ++i) {
+      const Notice &notice = notices[i % NOTICE_KEEP];
+      logPrintf("BOOP_CHAIN_LOG %s %llu %s | %s | %s\n", notice.alert ? "alert" : "seen",
+                static_cast<unsigned long long>(notice.time), notice.title, notice.line1, notice.line2);
+    }
+    logPrintf("BOOP_CHAIN_STATE %s seen=%u flagged=%u clock=%llu owner_checked=%llu\n", chainWatchState(), chainSeen,
+              chainFlagged, static_cast<unsigned long long>(chainWatchClock()), static_cast<unsigned long long>(ownerChecked));
   } else if (strcmp(line, "key") == 0) {
     if (!keyReady) { logLine("BOOP_ERROR key_unavailable"); return; }
     char encoded[65];
@@ -1259,7 +1562,8 @@ void readCommands(Stream &port, CommandBuffer &buffer) { // USB only: Wi-Fi has 
     if (c == '\n') {
       if (!buffer.overflow) {
         buffer.data[buffer.length] = 0;
-        if (!wifiUsbCommand(buffer.data)) handleCommand(buffer.data);
+        if (strcmp(buffer.data, "wifi-setup") == 0) webStartSetup();
+        else if (!wifiUsbCommand(buffer.data)) handleCommand(buffer.data);
       } else logLine("BOOP_ERROR line_too_long");
       buffer.length = 0;
       buffer.overflow = false;
@@ -1384,13 +1688,47 @@ void setup() {
   }
   // After the keys exist: their entropy was gathered before any radio started.
   wifiBegin();
+  chainWatchBegin();
+  updateChainWatch();
+  // Wi-Fi setup hotspot: when no network is saved, or the button is held 3 s now.
+  bool holdSetup = false;
+  if (digitalRead(BUTTON_PIN) == LOW) {
+    if (displayReady) {
+      oled.clearBuffer();
+      oled.drawStr(0, 22, "Keep holding 3 s");
+      oled.drawStr(0, 34, "for Wi-Fi setup");
+      oled.sendBuffer();
+    }
+    const uint32_t start = millis();
+    while (digitalRead(BUTTON_PIN) == LOW && millis() - start < 3000) delay(10);
+    holdSetup = millis() - start >= 3000;
+  }
+  webBegin(holdSetup || !wifiHasNetwork());
+  drawScreen();
 }
 
 void loop() {
   readCommands(Serial0, uartCommand);
   readCommands(Serial, usbCommand);
   wifiLoop(!pending);
+  webLoop();
+  if (!pending && webTakeProposal(proposedSsid)) {
+    requestKind = RequestKind::Settings;
+    setPending(true);
+    requestReleased = false;
+    holdTracking = false;
+    requestedAt = millis();
+    logPrintf("BOOP_PENDING wifi %s\n", proposedSsid);
+    drawScreen();
+  }
+  ChainEvent chainEvent;
+  for (int i = 0; i < 4 && chainWatchNext(chainEvent); ++i) handleChainEvent(chainEvent);
   const uint32_t now = millis();
+  if (!pending && requestKind == RequestKind::Idle) {
+    static uint32_t idleDrawnAt = 0;
+    if (noticeShowing && !alertOpen && now - noticeShownAt >= NOTICE_MS) { noticeShowing = false; drawScreen(); }
+    else if (chainWatchState() != shownChainState || now - idleDrawnAt >= 30000) { idleDrawnAt = now; drawScreen(); }
+  }
   if (pending) { pressAnswers = true; pressAnswersAt = now; }
   const bool sampled = digitalRead(BUTTON_PIN) == LOW;
   if (sampled != rawPressed) {
@@ -1406,6 +1744,7 @@ void loop() {
       if (holdTracking) {
         holdTracking = false;
         if (pending && requestKind == RequestKind::Payment) settleRequest(RecordState::Declined, "Declined");
+        else if (pending && requestKind == RequestKind::Settings) cancelRequest("Wi-Fi not changed");
         else drawScreen();
       }
     } else if (armed) {
@@ -1415,6 +1754,7 @@ void loop() {
       // The button works and someone is here. A press that answers a request
       // counts only once it has approved it; a veto or decline earns nothing.
       if (!pending && !pressAnswers) countdownsLeft = COUNTDOWN_RUN;
+      if (!pending && (alertOpen || noticeShowing)) { alertOpen = false; noticeShowing = false; drawScreen(); }
       logPrintf("button_pressed count=%lu\n", static_cast<unsigned long>(presses));
       if (pending && requestReleased && !(requestKind == RequestKind::Payment && payment.countdown)) {
         holdTracking = true;

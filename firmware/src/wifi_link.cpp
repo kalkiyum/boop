@@ -16,7 +16,8 @@ constexpr uint32_t HANDSHAKE_MS = 3000;
 constexpr uint32_t RETRY_MS = 3000;
 constexpr size_t LINE_CAP = 640;
 
-bool configured = false;
+bool configured = false; // a network is saved
+bool haveKey = false;    // and a laptop pairing key
 char ssid[33] = {};
 char pass[65] = {};
 uint8_t pairKey[32] = {};
@@ -204,18 +205,19 @@ void listenBeacon() {
 
 void loadSettings() {
   Preferences prefs;
-  configured = false;
+  configured = haveKey = false;
+  memset(pass, 0, sizeof(pass));
   if (!prefs.begin("boop-wifi", true)) return;
-  const bool ok = prefs.getString("ssid", ssid, sizeof(ssid)) > 0 && prefs.getBytes("key", pairKey, 32) == 32;
-  prefs.getString("pass", pass, sizeof(pass));
+  configured = prefs.getString("ssid", ssid, sizeof(ssid)) > 0;
+  haveKey = prefs.getBytesLength("key") == 32 && prefs.getBytes("key", pairKey, 32) == 32;
+  if (prefs.isKey("pass")) prefs.getString("pass", pass, sizeof(pass));
   prefs.end();
-  configured = ok;
 }
 }  // namespace
 
 void wifiBegin() {
   loadSettings();
-  if (!configured) { logLine("BOOP_WIFI off (set over USB with wifi-set)"); return; }
+  if (!configured) { logLine("BOOP_WIFI off (set over USB, or from the board's setup hotspot)"); return; }
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);
@@ -230,6 +232,7 @@ void wifiLoop(bool mayConnect) {
     beaconOpen = false;
     return;
   }
+  if (!haveKey) return; // online for the chain watch, but no laptop is paired
   listenBeacon();
   if (linkState == Link::Idle) {
     // Connecting can block briefly: never while the owner is deciding.
@@ -277,8 +280,22 @@ bool wifiUsbCommand(const char *line) {
     WiFi.disconnect(true);
     memset(pass, 0, sizeof(pass));
     memset(pairKey, 0, sizeof(pairKey));
-    configured = false;
+    configured = haveKey = false;
     logLine("BOOP_WIFI cleared");
+    return true;
+  }
+  // wifi-key <pairing key 64 hex>: pair a laptop, keeping the saved network.
+  if (strncmp(line, "wifi-key ", 9) == 0) {
+    uint8_t key[32];
+    if (strlen(line + 9) != 64 || !fromHex(line + 9, 64, key)) { logLine("BOOP_ERROR invalid_wifi"); return true; }
+    Preferences prefs;
+    const bool stored = prefs.begin("boop-wifi", false) && prefs.putBytes("key", key, 32) == 32;
+    prefs.end();
+    memset(key, 0, sizeof(key));
+    if (!stored) { logLine("BOOP_ERROR wifi_store"); return true; }
+    drop("reconfigured");
+    loadSettings();
+    logLine("BOOP_WIFI saved key");
     return true;
   }
   // wifi-set <ssid hex> <password hex, or -> <pairing key 64 hex>
@@ -312,6 +329,27 @@ bool wifiUsbCommand(const char *line) {
 const char *wifiState() {
   if (!configured) return "off";
   if (WiFi.status() != WL_CONNECTED) return "joining";
+  if (!haveKey) return "online";
   if (linkState == Link::Ready) return "linked";
   return "waiting";
+}
+
+bool wifiHasNetwork() { return configured; }
+const char *wifiSsid() { return configured ? ssid : ""; }
+
+bool wifiSaveNetwork(const char *newSsid, const char *newPass) {
+  // From the board's setup hotspot, after a hold on the board. The laptop
+  // pairing key, if any, is kept.
+  const size_t sl = strlen(newSsid), pl = strlen(newPass);
+  if (sl < 1 || sl > 32 || (pl && (pl < 8 || pl > 63))) return false;
+  Preferences prefs;
+  const bool stored = prefs.begin("boop-wifi", false) && prefs.putString("ssid", newSsid) > 0 &&
+                      (pl ? prefs.putString("pass", newPass) > 0 : (prefs.remove("pass"), true));
+  prefs.end();
+  if (!stored) return false;
+  drop("reconfigured");
+  WiFi.disconnect(true);
+  wifiBegin();
+  logPrintf("BOOP_WIFI saved from setup page; joining %s\n", ssid);
+  return true;
 }

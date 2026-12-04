@@ -134,3 +134,15 @@ test('frame tag layout matches the firmware: HMAC(session, dir | u64 BE seq | li
   const expected = createHmac('sha256', session).update(Buffer.concat([Buffer.from('D'), Buffer.from('0000000000000003', 'hex'), Buffer.from('BOOP_X')])).digest().subarray(0, 16).toString('hex');
   assert.equal(frameTag(session, 'D', 3n, 'BOOP_X'), expected);
 });
+
+test('Wi-Fi settings, with their password, are never sent over Wi-Fi', async () => {
+  const port = nextPort++;
+  const h = host(port);
+  await settle();
+  const b = await board(port);
+  await h.until('open');
+  h.t.send('wifi-set 6869 70617373776f7264 ' + '00'.repeat(32));
+  h.t.send('state');
+  assert.equal(await b.hear(), 'state');
+  h.t.stop(); b.socket.destroy();
+});

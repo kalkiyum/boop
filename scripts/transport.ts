@@ -223,7 +223,8 @@ export class WifiTransport implements Transport {
   }
 
   send(line: string): void {
-    if (!this.socket || !this.session) return;
+    // Wi-Fi settings (with the password) go only over USB; the board refuses them here anyway.
+    if (!this.socket || !this.session || line.startsWith('wifi-')) return;
     this.sendSeq += 1n;
     this.socket.write(`F ${this.sendSeq} ${line} ${frameTag(this.session, 'H', this.sendSeq, line)}\n`);
   }

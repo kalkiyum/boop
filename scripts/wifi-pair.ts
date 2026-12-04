@@ -56,6 +56,12 @@ async function main(): Promise<void> {
   }
   const device = openDevice(port!, undefined, () => undefined);
   await device.waitConnected(20_000);
+  // The password must never travel over Wi-Fi: lines there are tagged, not encrypted.
+  const link = device.links();
+  if (link.via !== 'usb' && !(link.via === 'relay' && link.detail === 'via supervisor (usb)')) {
+    device.close();
+    throw new Error('Wi-Fi settings go only over USB, and the board is not linked over USB: plug it in and retry.');
+  }
   const reply = await device.exchange(5000, (line) => (/^BOOP_WIFI (saved|cleared)|^BOOP_ERROR /.test(line) ? line : undefined), command);
   if (!reply) throw new Error('No answer from the board');
   if (reply === 'BOOP_ERROR usb_only') throw new Error('The board is linked over Wi-Fi: Wi-Fi settings change only over USB. Plug it in and retry.');

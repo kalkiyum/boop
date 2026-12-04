@@ -664,3 +664,8 @@ User asked for Wi-Fi as well as USB, a smooth demo and a full onboarding UI
   relay: 13/13 blocked, owner nonce unchanged at 14.
 - Not done: Wi-Fi on a real network (needs the user to pair), paid steps from the
   page (need epoch 5).
+- Security review finding (fixed): `wifi:pair` through the relay would have sent
+  the `wifi-set` line, with the password, over Wi-Fi (tagged, not encrypted)
+  whenever the supervisor's active link was Wi-Fi; the board then refuses it,
+  but too late. Now `wifi:pair` refuses unless the link is USB, and the Wi-Fi
+  transport never sends a `wifi-` line (test added).

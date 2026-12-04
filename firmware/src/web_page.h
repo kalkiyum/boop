@@ -3,9 +3,12 @@
 
 // The board's own web pages.
 //
-// Status page (http://boop.local, on the owner's Wi-Fi): read-only. It shows
-// the permission, budgets, what the board saw on chain and its decisions. It
-// has no forms and cannot change anything.
+// Status page (http://boop.local, on the owner's Wi-Fi): shows the permission,
+// budgets, what the board saw on chain and its decisions. Read-only unless
+// the board is wired to a computer (USB frames on its own USB port): then it
+// also offers a renewal (same or edited numbers), publishing again, and Wi-Fi
+// setup. Every one of those still waits for a hold on the board. POSTs need a
+// JSON body (a cross-site form cannot send one) and a matching Origin.
 //
 // Setup hotspot ("Boop-Setup-XXXX"): started when no Wi-Fi is saved, by
 // holding the button at power-on, or with wifi-setup over USB; it closes after
@@ -26,5 +29,10 @@ const char *webSetupPassword();
 bool webTakeProposal(char ssid[33], char code[5], bool &scanned);
 void webProposalResult(bool accepted);
 
-// Implemented by main.cpp: the status page's data.
+// Implemented by main.cpp: the status page's data, and the controls offered
+// only while the board is wired to a computer (each needs a hold on the board).
 void webStatusJson(String &out);
+bool usbWired();
+bool webRenew(const String &body, String &reply);
+bool webRetryPublish(String &reply);
+bool webBundleJson(String &out, bool draft);

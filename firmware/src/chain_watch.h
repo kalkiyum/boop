@@ -37,3 +37,20 @@ const char *chainWatchState();
 // Unix seconds from the explorer's Date header, or 0 if not known yet.
 // For display only: signing never uses it.
 uint64_t chainWatchClock();
+// Read the chain now instead of at the next round.
+void chainWatchPoke();
+
+// Publishing: one signed account transaction at a time, handed to
+// wallet-proxy's submit endpoint and followed until final. The board decides
+// and signs what it publishes; this only carries the bytes.
+constexpr size_t CHAIN_TX_HEX = 512;
+struct ChainPublishStatus {
+  enum State : uint8_t { Idle, Sending, Waiting, Done, Failed } state;
+  char hash[65];  // transaction hash once accepted
+  char block[65]; // block once final
+  char error[64];
+};
+// transactionHex: header and payload; signatureHex: 64-byte Ed25519 signature
+// by credential 0, key 1. False while another job runs.
+bool chainPublish(const char *transactionHex, const char *signatureHex);
+ChainPublishStatus chainPublishStatus();

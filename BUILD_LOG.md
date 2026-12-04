@@ -717,3 +717,9 @@ it all and raise a PR. PRD source: the original .docx (handover, Documents).
   DNS name as fixed host. Renewal without the laptop not built.
 - Epoch 4 actually ends 2026-12-04 19:32 UTC = December 5 01:02 IST (the
   handover's UTC date was right; local dates here are IST).
+
+## 2026-12-05 — Board renews and publishes by itself (firmware, flashed)
+- Status page (boop.local) is editable only while the board is wired to a computer on its native USB port (`HWCDC::isPlugged`); read-only otherwise. POSTs need a JSON body and a same Origin.
+- Renew (same or edited numbers) is built on the board from its stored bundle, reviewed on the OLED, signed after a hold, then its commitment is published as a RegisterData from the owner account via wallet-proxy `/v0/submitTransfer`, followed with `/v0/submissionStatus`. `/bundle.json` serves the result.
+- Verified without spending: the board's rebuilt epoch-4 bundle file equals the laptop's (envelope, leaves, proofs, root); the board's commitment digest equals the SDK's `getAccountTransactionSignDigest`; wallet-proxy parsed a transaction from the board with an invalid signature and rejected it (owner nonce unchanged). Read-only and refused-POST paths checked over Wi-Fi.
+- Not yet verified: a live renewal (needs the cable on the USB port and the owner's hold). Not built yet: the supervisor pulling `/bundle.json`.

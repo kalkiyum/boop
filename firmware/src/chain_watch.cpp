@@ -67,7 +67,10 @@ void readDate(const String &header) {
   portEXIT_CRITICAL(&clockMux);
 }
 
-bool fetch(const String &path, JsonDocument &doc, const JsonDocument &filter) {
+// One HTTPS exchange with wallet-proxy. The JSON body is parsed whatever the
+// status code (errors carry {"errorMessage"}); `code` is the HTTP status.
+bool request(const char *method, const String &path, const String &body, JsonDocument &doc,
+             const JsonDocument &filter, int &code) {
   WiFiClientSecure tls;
   tls.setCACert(CHAIN_ROOT_CAS);
   HTTPClient http;
@@ -77,13 +80,93 @@ bool fetch(const String &path, JsonDocument &doc, const JsonDocument &filter) {
   const char *keys[] = {"Date"};
   http.collectHeaders(keys, 1);
   if (!http.begin(tls, HOST, 443, path, true)) return false;
-  const int code = http.GET();
-  if (code != 200) { http.end(); return false; }
+  if (body.length()) http.addHeader("Content-Type", "application/json");
+  code = http.sendRequest(method, body);
+  if (code <= 0) { http.end(); return false; }
   readDate(http.header("Date"));
   const DeserializationError error = deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter),
                                                      DeserializationOption::NestingLimit(6));
   http.end();
   return !error;
+}
+
+bool fetch(const String &path, JsonDocument &doc, const JsonDocument &filter) {
+  int code = 0;
+  return request("GET", path, "", doc, filter, code) && code == 200;
+}
+
+// --- Publishing (one job at a time) -------------------------------------------
+volatile bool poked = false;
+portMUX_TYPE publishMux = portMUX_INITIALIZER_UNLOCKED;
+volatile bool publishWanted = false;
+char publishTx[CHAIN_TX_HEX] = {};
+char publishSig[129] = {};
+ChainPublishStatus publishStatus = {};
+
+// No library calls inside the critical section: plain byte copies only.
+void put(char *out, size_t size, const char *text) {
+  size_t i = 0;
+  for (; text[i] && i + 1 < size; ++i) out[i] = text[i];
+  out[i] = 0;
+}
+
+void setPublish(ChainPublishStatus::State state, const char *error = nullptr, const char *hash = nullptr, const char *block = nullptr) {
+  portENTER_CRITICAL(&publishMux);
+  publishStatus.state = state;
+  if (error) put(publishStatus.error, sizeof(publishStatus.error), error);
+  if (hash) put(publishStatus.hash, sizeof(publishStatus.hash), hash);
+  if (block) put(publishStatus.block, sizeof(publishStatus.block), block);
+  portEXIT_CRITICAL(&publishMux);
+}
+
+bool hex64(const char *text) {
+  if (!text || strlen(text) != 64) return false;
+  for (size_t i = 0; i < 64; ++i) if (!isxdigit(static_cast<unsigned char>(text[i]))) return false;
+  return true;
+}
+
+// Submit, then follow the submission until it is final (or clearly is not).
+void runPublish() {
+  publishWanted = false; // the buffers stay fixed while the state is Sending
+  const String body = String("{\"signatures\":{\"0\":{\"1\":\"") + publishSig + "\"}},\"transaction\":\"" + publishTx + "\"}";
+  JsonDocument filter;
+  filter["submissionId"] = true;
+  filter["errorMessage"] = true;
+  JsonDocument doc;
+  int code = 0;
+  if (!request("PUT", "/v0/submitTransfer", body, doc, filter, code)) {
+    setPublish(ChainPublishStatus::Failed, code > 0 ? "Unreadable answer" : "wallet-proxy not reachable");
+    return;
+  }
+  const char *id = doc["submissionId"] | "";
+  if (code != 200 || !hex64(id)) {
+    char error[64];
+    snprintf(error, sizeof(error), "%s", doc["errorMessage"] | "Refused");
+    setPublish(ChainPublishStatus::Failed, error);
+    return;
+  }
+  char hash[65];
+  copyText(hash, sizeof(hash), id);
+  setPublish(ChainPublishStatus::Waiting, "", hash, "");
+  JsonDocument statusFilter;
+  statusFilter["status"] = true;
+  statusFilter["outcome"] = true;
+  statusFilter["blockHashes"] = true;
+  unsigned absent = 0;
+  for (uint32_t started = millis(); millis() - started < 240000;) {
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    JsonDocument status;
+    if (!fetch(String("/v0/submissionStatus/") + hash, status, statusFilter)) continue;
+    const char *text = status["status"] | "";
+    if (!strcmp(text, "finalized")) {
+      const char *block = status["blockHashes"][0] | "";
+      if (!strcmp(status["outcome"] | "", "success")) setPublish(ChainPublishStatus::Done, "", nullptr, block);
+      else setPublish(ChainPublishStatus::Failed, "Rejected on chain", nullptr, block);
+      return;
+    }
+    if (!strcmp(text, "absent") && ++absent >= 10) { setPublish(ChainPublishStatus::Failed, "Dropped by the node"); return; }
+  }
+  setPublish(ChainPublishStatus::Failed, "Not final after 4 minutes");
 }
 
 void loadIds() {
@@ -174,6 +257,10 @@ bool pollWallet(size_t i) {
 void task(void *) {
   for (;;) {
     if (!haveList || WiFi.status() != WL_CONNECTED) {
+      if (publishWanted) {
+        publishWanted = false;
+        setPublish(ChainPublishStatus::Failed, "Board not online");
+      }
       state = State::Off;
       vTaskDelay(pdMS_TO_TICKS(1000));
       continue;
@@ -202,7 +289,12 @@ void task(void *) {
       }
     }
     state = ok ? State::Ok : State::Error;
-    vTaskDelay(pdMS_TO_TICKS(POLL_MS));
+    // Wait for the next round; a publish job or a poke cuts the wait short.
+    for (uint32_t waited = 0; waited < POLL_MS && !poked; waited += 250) {
+      if (publishWanted) runPublish();
+      vTaskDelay(pdMS_TO_TICKS(250));
+    }
+    poked = false;
   }
 }
 }  // namespace
@@ -250,4 +342,30 @@ uint64_t chainWatchClock() {
   const uint32_t at = clockAt;
   portEXIT_CRITICAL(&clockMux);
   return base ? base + (millis() - at) / 1000 : 0;
+}
+
+void chainWatchPoke() { poked = true; }
+
+bool chainPublish(const char *transactionHex, const char *signatureHex) {
+  if (!lock || strlen(transactionHex) >= CHAIN_TX_HEX || strlen(signatureHex) != 128) return false;
+  portENTER_CRITICAL(&publishMux);
+  const bool busy = publishWanted || publishStatus.state == ChainPublishStatus::Sending ||
+                    publishStatus.state == ChainPublishStatus::Waiting;
+  if (!busy) {
+    memcpy(publishTx, transactionHex, strlen(transactionHex) + 1);
+    memcpy(publishSig, signatureHex, 129);
+    publishStatus = {};
+    publishStatus.state = ChainPublishStatus::Sending;
+    publishWanted = true;
+  }
+  portEXIT_CRITICAL(&publishMux);
+  if (!busy) poked = true;
+  return !busy;
+}
+
+ChainPublishStatus chainPublishStatus() {
+  portENTER_CRITICAL(&publishMux);
+  const ChainPublishStatus copy = publishStatus;
+  portEXIT_CRITICAL(&publishMux);
+  return copy;
 }

@@ -531,3 +531,6 @@ Update: M3 complete (superseded by the section at the top); evidence `docs/evide
 has expired; the next activation is epoch >= 4. Owner next nonce 11, agent wallet
 0.1 CCD (nonce 4). OLED wiring is marginal: check it before any press. Next: user
 reviews and merges the M3 PR, then M4.
+
+## Update 2026-12-05 (late)
+Firmware with board-side renewal is flashed (see BUILD_LOG). Next: (1) user moves the cable to the board's **USB** port (not COM), opens http://boop.local, presses Renew, holds → first live epoch 5 publish from the board; (2) add `packages/concordium/src/board-bundle.ts` + supervisor poll of `http://boop.local/bundle.json`, verified with `verifyPresentedPermission` + `checkCommitment`, saved as `docs/evidence/<date>-bundle-epoch-N.json`; (3) docs (DEMO, TRUST: board signs one RegisterData per renewal, owner pays fee; clock from wallet-proxy Date, bounded to +180 days).

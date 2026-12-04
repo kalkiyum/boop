@@ -30,6 +30,7 @@ char proposedPass[64] = {};
 char proposalCode[5] = {}; // shown on the page and on the OLED: hold only if they match
 bool proposedScanned = false;
 uint32_t savedAt = 0;
+bool setupRequested = false; // from the status page while wired; opened after the reply is sent
 
 const char STYLE[] PROGMEM = R"CSS(
 :root{color-scheme:dark;--bg:#0b0d10;--card:#14181d;--line:#232a31;--text:#e8edf2;--muted:#8b97a3;--ok:#3ecf8e;--warn:#f5a524;--bad:#ff5c5c;--accent:#7aa2ff}
@@ -45,18 +46,23 @@ main{max-width:760px;margin:0 auto;padding:20px 16px 40px}h1{font-size:20px;marg
 code{font:12px ui-monospace,Menlo,monospace;color:var(--muted);word-break:break-all}a{color:var(--accent)}
 input,button{font:inherit;width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1114;color:var(--text);margin:6px 0}
 button{background:var(--accent);color:#08101f;font-weight:650;border:0;cursor:pointer}.note{font-size:13px;color:var(--muted)}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:default}
+.lock{display:flex;gap:10px;align-items:flex-start}.lock b{color:var(--warn)}.unlocked b{color:var(--ok)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 12px}.grid label{font-size:12px;color:var(--muted)}
+.agent{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.code{font:600 20px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--warn)}
 )CSS";
 
 const char STATUS_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Boop</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<div class="top"><div><h1>Boop</h1><div class="sub">This page is served by the board itself. Read-only.</div></div><div class="sub" id="seen"></div></div>
+<div class="top"><div><h1>Boop</h1><div class="sub" id="mode">This page is served by the board itself.</div></div><div class="sub" id="seen"></div></div>
 <div class="card"><div class="pills" id="pills"></div></div>
+<div class="card" id="controls"><h2>Renew and settings</h2><div id="lock"></div><div id="renew"></div><div id="publish"></div><div id="wifibox"></div></div>
 <div class="card"><h2>Today's permission</h2><div id="permit" class="muted">Loading…</div></div>
 <div class="card"><h2>Agents</h2><div id="agents"></div></div>
 <div class="card feed"><h2>Seen on chain by this board</h2><div id="feed"></div></div>
 <div class="card feed"><h2>Decisions on this board</h2><div id="records"></div></div>
 <div class="card"><h2>Accounts</h2><div id="accounts"></div></div>
-<p class="note">Signing needs the button on the board. Renewing the daily permission is done from the laptop dashboard and a hold here. What the board shows from the chain comes from Concordium's public wallet-proxy and is for information only.</p>
+<p class="note">Nothing here signs anything: every change waits for a hold on the board, which shows what it will sign. Renewals are published on chain by the board itself, from the owner account. What the board shows from the chain comes from Concordium's public wallet-proxy and is for information only.</p>
 </main><script>
 const $=id=>document.getElementById(id);
 const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;for(const x of k)e.append(x instanceof Node?x:document.createTextNode(String(x)));return e};
@@ -82,7 +88,47 @@ function render(s){
   $('feed').replaceChildren(...(s.notices.length?s.notices.slice().reverse().map(n=>el('div','item'+(n.alert?' alert':''),el('b','',(n.alert?'⚠ ':'')+n.title),el('div','',n.line1+' · '+n.line2),el('div','muted',ago(n.time,s.clock)))):[el('div','muted',s.chain==='off'?'The board is not online yet.':'Nothing new since the board started watching.')]));
   $('records').replaceChildren(...(s.records.length?s.records.slice().reverse().map(r=>el('div','item',el('b','',r.state+' '+ccd(r.amount)),el('span','muted',' · '+(r.funding?'top-up of ':'for ')+r.agent+(r.nonce?' · nonce '+r.nonce:'')))):[el('div','muted','No decisions this epoch.')]));
   $('accounts').replaceChildren(el('div','row',el('span','muted','Owner'),acct(s.owner)),...s.agents.map(a=>el('div','row',el('span','muted',a.id+' wallet'),acct(a.wallet))));
+  controls(s);
 }
+let formKey='',sent=null;
+const micro=v=>{const t=String(v).trim();if(!/^\d+(\.\d{1,6})?$/.test(t))return null;const [w,f='']=t.split('.');return Number(w)*1e6+Number((f+'000000').slice(0,6))};
+const tx=h=>{const a=el('a','',el('code','',h));a.href='https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash='+encodeURIComponent(h);a.target='_blank';a.rel='noreferrer';return a};
+async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}return j}
+function field(name,label,value){const i=el('input');i.name=name;i.inputMode='decimal';i.value=String(Number(value)/1e6);return el('div','',el('label','',label),i)}
+function controls(s){
+  $('mode').textContent=s.wired?'Served by the board. Wired to a computer: settings unlocked.':'Served by the board. Read-only: plug it into a computer to change settings.';
+  $('lock').replaceChildren(s.wired?el('div','lock unlocked',el('b','','● Wired'),el('span','note','You can renew and change settings here. The board shows each change and waits for your hold.')):
+    el('div','lock',el('b','','● Read-only'),el('span','note','Plug the board into a computer, on its USB port (not COM), to renew or change settings. Over Wi-Fi alone this page only shows.')));
+  const r=$('renew');
+  if(!s.wired||!s.bundle){if(formKey){formKey='';r.replaceChildren()}if(s.wired&&!s.bundle)r.replaceChildren(el('p','note',s.renewNote))}
+  else{const key=s.bundle.epoch+':'+s.agents.map(a=>a.id).join(',');
+    if(key!==formKey){formKey=key;
+      const f=el('form');f.append(el('p','note','A new 24-hour permission, starting now, with these limits (CCD). Spend counters start again at zero. Agents, wallets and payees stay as they are.'),
+        el('div','grid',field('budget','Total budget',s.bundle.budget)));
+      for(const a of s.agents){const g=el('div','agent',el('b','',a.id),el('div','grid',field('day','Per day',a.day),field('hold','Hold up to (each)',a.hold),field('countdown','Countdown up to',a.countdown),field('auto','Own wallet up to',a.auto),field('topup','Top-up up to',a.topup)));g.dataset.agent=a.id;f.append(g)}
+      const b=el('button','','Renew for 24 hours');f.append(b,el('div','note',''));f.onsubmit=e=>{e.preventDefault();renew(f)};r.replaceChildren(f)}
+    const b=r.querySelector('button'),m=r.querySelector('form>.note:last-child');
+    if(b)b.disabled=!s.canRenew;
+    if(m){if(s.pendingCode&&s.pendingRenewal){m.replaceChildren('Now on the board: RENEW epoch '+(s.bundle.epoch+1)+'. Let every page show, then hold only if it ends with ',el('span','code','Hold: '+s.pendingCode),'. Tap the button to refuse.')}
+      else if(!s.canRenew)m.textContent=s.renewNote;else if(!sent)m.textContent='The owner account pays the publishing fee (a few test CCD).'}}
+  const p=s.publish,pb=$('publish');
+  if(p.state==='none'||p.state==='laptop'||!p.epoch){pb.replaceChildren()}
+  else{const rows=[el('b','','Renewal epoch '+p.epoch+': '+p.state)];
+    if(p.tx)rows.push(el('div','',tx(p.tx)));if(p.state==='failed')rows.push(el('div','alert',p.error));
+    if(p.state==='on chain')rows.push(el('div','note','Agents and the laptop get it from ',(()=>{const a=el('a','','/bundle.json');a.href='/bundle.json';return a})(),'.'));
+    if(p.retry&&s.wired){const b=el('button','ghost','Publish again ('+p.tries+' of 3 tries used)');b.onclick=async()=>{b.disabled=true;const j=await post('/publish');if(j.error)pb.append(el('div','alert',j.error))};rows.push(b)}
+    pb.replaceChildren(el('div','agent',...rows))}
+  const w=$('wifibox');
+  if(!s.wired){w.replaceChildren()}else if(!w.firstChild){const b=el('button','ghost','Change Wi-Fi network');const m=el('div','note','');
+    b.onclick=async()=>{b.disabled=true;const j=await post('/wifi-setup');m.textContent=j.error||'The board is opening its setup hotspot: the name and password are on its screen. Join it from this device and the setup page opens.'};
+    w.replaceChildren(el('div','agent',b,m))}
+}
+async function renew(f){
+  const body={agents:{}},m=f.querySelector('form>.note:last-child');
+  const v=micro(f.querySelector('[name=budget]').value);if(v===null){m.textContent='Use numbers like 0.8';return}body.budget=v;
+  for(const g of f.querySelectorAll('.agent')){const e={};for(const i of g.querySelectorAll('input')){const x=micro(i.value);if(x===null){m.textContent='Use numbers like 0.05';return}e[i.name]=x}body.agents[g.dataset.agent]=e}
+  f.querySelector('button').disabled=true;sent=body;const j=await post('/renew',body);
+  m.textContent=j.error?j.error:'Sent. Check the board: it pages through the renewal for about '+j.seconds+' seconds, then shows Hold: '+j.code+'.';if(j.error)sent=null}
 async function tick(){try{const r=await fetch('/status.json',{cache:'no-store'});render(await r.json())}catch(e){$('permit').textContent='Board not reachable'}setTimeout(tick,3000)}
 tick();
 </script></body></html>)HTML";
@@ -118,6 +164,23 @@ bool refuseForeign() {
   if (hostOk()) return false;
   if (setupMode) { server.sendHeader("Location", "http://192.168.4.1/"); server.send(302, "text/plain", ""); }
   else server.send(400, "text/plain", "Use http://boop.local");
+  return true;
+}
+
+// Changes from the status page: a JSON body (a page on another site cannot
+// send one without a CORS preflight, which this server never grants) and, when
+// the browser names one, an Origin that is this board.
+bool refusePost() {
+  String type = server.header("Content-Type");
+  type.toLowerCase();
+  String origin = server.header("Origin");
+  origin.toLowerCase();
+  String host = server.hostHeader();
+  host.toLowerCase();
+  const bool json = type.startsWith("application/json");
+  const bool sameOrigin = origin.length() == 0 || origin == "http://" + host;
+  if (json && sameOrigin) return false;
+  server.send(403, "application/json", "{\"error\":\"Refused: changes come only from this board's own page\"}");
   return true;
 }
 
@@ -187,6 +250,32 @@ void routes() {
     proposal = Proposal::New;
     server.send(200, "text/plain", proposalCode);
   });
+  server.on("/bundle.json", HTTP_GET, [] {
+    if (refuseForeign()) return;
+    String out;
+    server.sendHeader("Cache-Control", "no-store");
+    if (!webBundleJson(out, false)) { server.send(404, "application/json", "{\"error\":\"No bundle published by this board\"}"); return; }
+    server.sendHeader("Access-Control-Allow-Origin", "*"); // public data
+    server.send(200, "application/json", out);
+  });
+  server.on("/renew", HTTP_POST, [] {
+    if (refuseForeign() || refusePost()) return;
+    String reply;
+    const bool ok = webRenew(server.arg("plain"), reply);
+    server.send(ok ? 200 : 409, "application/json", reply);
+  });
+  server.on("/publish", HTTP_POST, [] {
+    if (refuseForeign() || refusePost()) return;
+    String reply;
+    const bool ok = webRetryPublish(reply);
+    server.send(ok ? 200 : 409, "application/json", reply);
+  });
+  server.on("/wifi-setup", HTTP_POST, [] {
+    if (refuseForeign() || refusePost()) return;
+    if (!usbWired()) { server.send(409, "application/json", "{\"error\":\"Read-only: the board is not wired to a computer\"}"); return; }
+    setupRequested = true;
+    server.send(200, "application/json", "{\"ok\":true}");
+  });
   server.onNotFound([] {
     // On the hotspot every address leads to the setup page, so phones open it.
     if (setupMode) {
@@ -212,6 +301,8 @@ void webBegin(bool startInSetup) {
   else if (WiFi.getMode() == WIFI_OFF) WiFi.mode(WIFI_STA);
   if (!started) {
     routes();
+    const char *headers[] = {"Origin", "Content-Type"};
+    server.collectHeaders(headers, 2);
     server.begin();
     started = true;
   }
@@ -244,6 +335,7 @@ void webLoop() {
   if (!started) return;
   if (setupMode) dns.processNextRequest();
   server.handleClient();
+  if (setupRequested) { setupRequested = false; webStartSetup(); }
   if (setupMode && proposal == Proposal::Saved && millis() - savedAt > 5000) {
     // Leave the hotspot up long enough for the page to show the result.
     stopSetup();

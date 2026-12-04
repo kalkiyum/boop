@@ -146,3 +146,12 @@ test('Wi-Fi settings, with their password, are never sent over Wi-Fi', async () 
   assert.equal(await b.hear(), 'state');
   h.t.stop(); b.socket.destroy();
 });
+
+test('waitConnected waits for a link and gives up without one', async () => {
+  const { DeviceLink } = await import('../device.js');
+  const link = new DeviceLink([], async () => 0, () => undefined);
+  const started = Date.now();
+  await assert.rejects(link.waitConnected(300), /Device not connected/);
+  assert.ok(Date.now() - started >= 280, 'returned before the time was up');
+  link.close();
+});

@@ -21,6 +21,12 @@ bool haveKey = false;    // and a laptop pairing key
 char ssid[33] = {};
 char pass[65] = {};
 uint8_t pairKey[32] = {};
+// Optional fixed supervisor address (name or IPv4, and port) for a supervisor
+// that is not on this network, e.g. an always-on machine or a server. The
+// pairing key still has to match: the address alone gives no control.
+char fixedHost[64] = {};
+uint16_t fixedPort = 0;
+uint32_t resolvedAt = 0;
 
 WiFiUDP beacon;
 bool beaconOpen = false;
@@ -211,6 +217,11 @@ void loadSettings() {
   configured = prefs.getString("ssid", ssid, sizeof(ssid)) > 0;
   haveKey = prefs.getBytesLength("key") == 32 && prefs.getBytes("key", pairKey, 32) == 32;
   if (prefs.isKey("pass")) prefs.getString("pass", pass, sizeof(pass));
+  fixedHost[0] = 0;
+  if (prefs.isKey("host")) prefs.getString("host", fixedHost, sizeof(fixedHost));
+  fixedPort = prefs.getUShort("port", 0);
+  if (!fixedPort) fixedHost[0] = 0;
+  resolvedAt = 0;
   prefs.end();
 }
 }  // namespace
@@ -233,10 +244,23 @@ void wifiLoop(bool mayConnect) {
     return;
   }
   if (!haveKey) return; // online for the chain watch, but no laptop is paired
-  listenBeacon();
+  if (!fixedHost[0]) listenBeacon();
   if (linkState == Link::Idle) {
     // Connecting can block briefly: never while the owner is deciding.
-    if (!mayConnect || !hostPort || millis() - hostSeenAt > 10000 || millis() - lastAttempt < RETRY_MS) return;
+    if (!mayConnect || millis() - lastAttempt < RETRY_MS) return;
+    if (fixedHost[0]) {
+      // A fixed address: resolve it now and then, then connect without a beacon.
+      if (!resolvedAt || millis() - resolvedAt > 60000) {
+        lastAttempt = millis();
+        IPAddress ip;
+        if (!WiFi.hostByName(fixedHost, ip) || ip == IPAddress(0, 0, 0, 0)) return;
+        hostIp = ip;
+        hostPort = fixedPort;
+        resolvedAt = millis();
+      }
+      hostSeenAt = millis();
+    }
+    if (!hostPort || millis() - hostSeenAt > 10000) return;
     lastAttempt = millis();
     if (!client.connect(hostIp, hostPort, 400)) return;
     client.setNoDelay(true);
@@ -269,8 +293,8 @@ void wifiOutput(const char *text) {
 bool wifiUsbCommand(const char *line) {
   if (strncmp(line, "wifi-", 5) != 0) return false;
   if (strcmp(line, "wifi-status") == 0) {
-    logPrintf("BOOP_WIFI state=%s ssid=%s host=%s\n", wifiState(), configured ? ssid : "-",
-              hostPort ? hostIp.toString().c_str() : "-");
+    logPrintf("BOOP_WIFI state=%s ssid=%s host=%s fixed=%s:%u\n", wifiState(), configured ? ssid : "-",
+              hostPort ? hostIp.toString().c_str() : "-", fixedHost[0] ? fixedHost : "-", static_cast<unsigned>(fixedPort));
     return true;
   }
   if (strcmp(line, "wifi-clear") == 0) {
@@ -282,6 +306,35 @@ bool wifiUsbCommand(const char *line) {
     memset(pairKey, 0, sizeof(pairKey));
     configured = haveKey = false;
     logLine("BOOP_WIFI cleared");
+    return true;
+  }
+  // wifi-host <name or IPv4> <port> | wifi-host -: a fixed supervisor address
+  // instead of the beacon on this network.
+  if (strncmp(line, "wifi-host ", 10) == 0) {
+    const char *name = line + 10;
+    Preferences prefs;
+    if (!prefs.begin("boop-wifi", false)) { logLine("BOOP_ERROR wifi_store"); return true; }
+    if (strcmp(name, "-") == 0) {
+      prefs.remove("host");
+      prefs.remove("port");
+    } else {
+      const char *space = strchr(name, ' ');
+      const size_t length = space ? static_cast<size_t>(space - name) : 0;
+      char *end = nullptr;
+      const unsigned long port = space ? strtoul(space + 1, &end, 10) : 0;
+      bool valid = length >= 1 && length < sizeof(fixedHost) && port >= 1 && port <= 65535 && end && *end == 0;
+      for (size_t i = 0; valid && i < length; ++i) valid = isalnum(static_cast<unsigned char>(name[i])) || name[i] == '.' || name[i] == '-';
+      if (!valid) { prefs.end(); logLine("BOOP_ERROR invalid_wifi"); return true; }
+      char host[64] = {};
+      memcpy(host, name, length);
+      prefs.putString("host", host);
+      prefs.putUShort("port", static_cast<uint16_t>(port));
+    }
+    prefs.end();
+    drop("reconfigured");
+    hostPort = 0;
+    loadSettings();
+    logPrintf("BOOP_WIFI saved host %s:%u\n", fixedHost[0] ? fixedHost : "beacon", static_cast<unsigned>(fixedPort));
     return true;
   }
   // wifi-key <pairing key 64 hex>: pair a laptop, keeping the saved network.

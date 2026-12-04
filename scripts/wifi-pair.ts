@@ -1,7 +1,10 @@
 // Pair the board with your Wi-Fi, over USB only:
 //   npm run wifi:pair -- auto|/dev/cu.PORT|supervisor "Wi-Fi name"
 //   npm run wifi:pair -- auto|/dev/cu.PORT|supervisor --key-only
+//   npm run wifi:pair -- auto|/dev/cu.PORT|supervisor --host NAME PORT | --host -
 //   npm run wifi:pair -- auto|/dev/cu.PORT|supervisor --clear
+// --host makes the board connect to a supervisor at a fixed address (one not
+// on its network, e.g. an always-on machine) instead of finding it by beacon.
 // --key-only pairs this laptop and keeps the network the board already has
 // (set from its setup hotspot), so no Wi-Fi password is needed here.
 // The password is asked without echo (or read from BOOP_WIFI_PASS); an empty
@@ -16,8 +19,8 @@ import { dirname } from 'node:path';
 import { openDevice } from './device.js';
 import { readWifiKey, WIFI_KEY_FILE } from './transport.js';
 
-const [port, ssid] = process.argv.slice(2);
-if (!port || !ssid) throw new Error('Usage: npm run wifi:pair -- auto|/dev/cu.PORT|supervisor "Wi-Fi name" | --key-only | --clear');
+const [port, ssid, hostName, hostPort] = process.argv.slice(2);
+if (!port || !ssid) throw new Error('Usage: npm run wifi:pair -- auto|/dev/cu.PORT|supervisor "Wi-Fi name" | --key-only | --host NAME PORT | --clear');
 
 function askHidden(question: string): Promise<string> {
   if (process.env.BOOP_WIFI_PASS !== undefined) return Promise.resolve(process.env.BOOP_WIFI_PASS);
@@ -53,6 +56,14 @@ async function main(): Promise<void> {
     return key;
   };
   if (ssid === '--clear') command = 'wifi-clear';
+  else if (ssid === '--host') {
+    if (hostName === '-') command = 'wifi-host -';
+    else {
+      if (!hostName || !/^[A-Za-z0-9.-]{1,63}$/.test(hostName) || !/^\d{1,5}$/.test(hostPort ?? '') || Number(hostPort) < 1 || Number(hostPort) > 65535)
+        throw new Error('Usage: --host NAME PORT (name or IPv4 address), or --host - for the beacon on the same network');
+      command = `wifi-host ${hostName} ${Number(hostPort)}`;
+    }
+  }
   else if (ssid === '--key-only') command = `wifi-key ${newKey().toString('hex')}`;
   else {
     const name = Buffer.from(ssid!, 'utf8');
@@ -74,6 +85,7 @@ async function main(): Promise<void> {
   if (reply === 'BOOP_ERROR usb_only') throw new Error('The board is linked over Wi-Fi: Wi-Fi settings change only over USB. Plug it in and retry.');
   if (reply.startsWith('BOOP_ERROR')) throw new Error(`Board refused: ${reply}`);
   if (ssid === '--clear') { console.log('Wi-Fi cleared on the board. The pairing key stays on this laptop.'); device.close(); return; }
+  if (ssid === '--host') { console.log(hostName === '-' ? 'The board finds the supervisor by beacon on its network again.' : `The board now connects to ${hostName}:${hostPort}. Run the supervisor there with the same pairing key (${WIFI_KEY_FILE}).`); device.close(); return; }
   console.error(ssid === '--key-only' ? 'Pairing key saved on the board.' : `Saved on the board. Joining "${ssid}"…`);
   const joined = await device.exchange(25_000, (line) => (/^BOOP_WIFI (linked|dropped)/.test(line) ? line : undefined), '');
   device.close();

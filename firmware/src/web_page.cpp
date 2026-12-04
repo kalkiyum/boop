@@ -16,7 +16,7 @@ bool started = false;
 bool setupMode = false;
 bool mdnsStarted = false;
 char apSsid[24] = {};
-char apPass[9] = {};
+char apPass[13] = {};
 uint32_t setupStartedAt = 0;
 constexpr uint32_t SETUP_MS = 10 * 60 * 1000; // then back to the saved network, if any
 String scanList = "[]";
@@ -25,6 +25,8 @@ String scanList = "[]";
 enum class Proposal : uint8_t { None, New, Waiting, Saved, Declined } proposal = Proposal::None;
 char proposedSsid[33] = {};
 char proposedPass[64] = {};
+char proposalCode[5] = {}; // shown on the page and on the OLED: hold only if they match
+bool proposedScanned = false;
 uint32_t savedAt = 0;
 
 const char STYLE[] PROGMEM = R"CSS(
@@ -93,11 +95,29 @@ const $=id=>document.getElementById(id);
 fetch('/scan').then(r=>r.json()).then(list=>{for(const n of list){const o=document.createElement('option');o.value=n;$('nets').append(o)}}).catch(()=>{});
 $('f').onsubmit=async e=>{e.preventDefault();const p=$('pass').value;if(p&&p.length<8){$('msg').textContent='A Wi-Fi password has at least 8 characters.';return}
   const r=await fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({ssid:$('ssid').value,pass:p})});
-  $('msg').textContent=r.ok?'Now hold the button on the board for 1.5 seconds to confirm. A tap says no.':await r.text();if(r.ok)poll()};
+  const t=await r.text();$('msg').textContent=r.ok?'Code '+t+'. Check the board shows code '+t+' and your network name, then hold the button for 1.5 seconds. If the code differs, tap: someone else sent it.':t;if(r.ok)poll()};
 async function poll(){try{const s=await (await fetch('/setup-status',{cache:'no-store'})).text();
   if(s==='saved'){$('msg').textContent='Saved. The board is joining your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local';return}
   if(s==='declined'){$('msg').textContent='Not saved: the board said no or timed out.';return}}catch(e){}setTimeout(poll,1000)}
 </script></body></html>)HTML";
+
+// Only names this board answers to: a page on another site that points its
+// own domain at the board (DNS rebinding) is refused.
+bool hostOk() {
+  String host = server.hostHeader();
+  const int colon = host.indexOf(':');
+  if (colon >= 0) host = host.substring(0, colon);
+  host.toLowerCase();
+  if (host == "boop.local" || host == "192.168.4.1") return true;
+  return WiFi.status() == WL_CONNECTED && host == WiFi.localIP().toString();
+}
+
+bool refuseForeign() {
+  if (hostOk()) return false;
+  if (setupMode) { server.sendHeader("Location", "http://192.168.4.1/"); server.send(302, "text/plain", ""); }
+  else server.send(400, "text/plain", "Use http://boop.local");
+  return true;
+}
 
 void send(const char *type, const char *body) {
   server.sendHeader("Cache-Control", "no-store");
@@ -124,19 +144,22 @@ void scan() {
 }
 
 void routes() {
-  server.on("/style.css", HTTP_GET, [] { send("text/css", STYLE); });
-  server.on("/", HTTP_GET, [] { send("text/html", setupMode ? SETUP_PAGE : STATUS_PAGE); });
+  server.on("/style.css", HTTP_GET, [] { if (!refuseForeign()) send("text/css", STYLE); });
+  server.on("/", HTTP_GET, [] { if (!refuseForeign()) send("text/html", setupMode ? SETUP_PAGE : STATUS_PAGE); });
   server.on("/status.json", HTTP_GET, [] {
+    if (refuseForeign()) return;
     String out;
     webStatusJson(out);
     server.sendHeader("Cache-Control", "no-store");
     server.send(200, "application/json", out);
   });
   server.on("/scan", HTTP_GET, [] {
+    if (refuseForeign()) return;
     if (!setupMode) { server.send(404, "text/plain", "Not found"); return; }
     server.send(200, "application/json", scanList);
   });
   server.on("/setup-status", HTTP_GET, [] {
+    if (refuseForeign()) return;
     const char *text = proposal == Proposal::Saved ? "saved" : proposal == Proposal::Declined ? "declined" :
                        proposal == Proposal::None ? "idle" : "waiting";
     server.sendHeader("Cache-Control", "no-store");
@@ -144,6 +167,7 @@ void routes() {
   });
   server.on("/wifi", HTTP_POST, [] {
     // Only on the setup hotspot, whose password is shown on the board's screen.
+    if (refuseForeign()) return;
     if (!setupMode) { server.send(404, "text/plain", "Not found"); return; }
     if (proposal == Proposal::New || proposal == Proposal::Waiting) { server.send(409, "text/plain", "The board is already asking about a network."); return; }
     const String ssid = server.arg("ssid"), pass = server.arg("pass");
@@ -153,8 +177,10 @@ void routes() {
     if (!plain) { server.send(400, "text/plain", "Network name up to 32 characters; password empty or 8 to 63 characters."); return; }
     snprintf(proposedSsid, sizeof(proposedSsid), "%s", ssid.c_str());
     snprintf(proposedPass, sizeof(proposedPass), "%s", pass.c_str());
+    proposedScanned = scanList.indexOf("\"" + ssid + "\"") >= 0;
+    snprintf(proposalCode, sizeof(proposalCode), "%04lu", static_cast<unsigned long>(esp_random() % 10000UL));
     proposal = Proposal::New;
-    server.send(200, "text/plain", "ok");
+    server.send(200, "text/plain", proposalCode);
   });
   server.onNotFound([] {
     // On the hotspot every address leads to the setup page, so phones open it.
@@ -192,7 +218,10 @@ void webStartSetup() {
   uint8_t mac[6];
   WiFi.macAddress(mac);
   snprintf(apSsid, sizeof(apSsid), "Boop-Setup-%02X%02X", mac[4], mac[5]);
-  snprintf(apPass, sizeof(apPass), "%08lu", static_cast<unsigned long>(esp_random() % 100000000UL));
+  // 12 characters from a 32-letter alphabet without look-alikes: 60 bits.
+  static const char letters[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  for (size_t i = 0; i < 12; ++i) apPass[i] = letters[esp_random() & 31];
+  apPass[12] = 0;
   WiFi.disconnect(true);
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
@@ -216,11 +245,11 @@ void webLoop() {
     const bool ok = wifiSaveNetwork(proposedSsid, proposedPass);
     memset(proposedPass, 0, sizeof(proposedPass));
     if (!ok) logLine("BOOP_WEB wifi_store_failed");
-  } else if (setupMode && proposal != Proposal::New && proposal != Proposal::Waiting && wifiHasNetwork() &&
-             millis() - setupStartedAt > SETUP_MS) {
+  } else if (setupMode && proposal != Proposal::New && proposal != Proposal::Waiting && millis() - setupStartedAt > SETUP_MS) {
+    // The hotspot does not stay open: restart, or hold the button at power-on, to reopen it.
     stopSetup();
-    wifiBegin();
-    logLine("BOOP_WEB setup timed out; back to the saved network");
+    if (wifiHasNetwork()) wifiBegin();
+    logLine(wifiHasNetwork() ? "BOOP_WEB setup timed out; back to the saved network" : "BOOP_WEB setup timed out; hotspot closed");
   }
   if (!setupMode && !mdnsStarted && WiFi.status() == WL_CONNECTED) {
     if (MDNS.begin("boop")) {
@@ -235,10 +264,12 @@ bool webSetupMode() { return setupMode; }
 const char *webSetupSsid() { return apSsid; }
 const char *webSetupPassword() { return apPass; }
 
-bool webTakeProposal(char ssid[33]) {
+bool webTakeProposal(char ssid[33], char code[5], bool &scanned) {
   if (proposal != Proposal::New) return false;
   proposal = Proposal::Waiting;
   memcpy(ssid, proposedSsid, 33);
+  memcpy(code, proposalCode, 5);
+  scanned = proposedScanned;
   return true;
 }
 

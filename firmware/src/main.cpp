@@ -168,6 +168,8 @@ size_t shownPage = SIZE_MAX;
 
 enum class RequestKind { Idle, Demo, Payment, Bundle, Settings };
 char proposedSsid[33] = {}; // Settings: a network proposed on the setup hotspot
+char proposalCode[5] = {};
+bool proposedScanned = false;
 RequestKind requestKind = RequestKind::Idle;
 struct PaymentRequest {
   uint8_t sponsor[32], recipient[32], digest[32];
@@ -1037,12 +1039,17 @@ void drawScreen() {
     return;
   }
   if (requestKind == RequestKind::Settings) {
-    oled.drawStr(0, 10, "CHANGE WIFI?");
-    char line[32];
-    snprintf(line, sizeof(line), "Join: %.15s", proposedSsid);
-    oled.drawStr(0, 24, line);
-    oled.drawStr(0, 36, "From setup hotspot");
-    oled.drawStr(0, 48, "Laptop key kept");
+    char line[40];
+    snprintf(line, sizeof(line), "CHANGE WIFI? code %s", proposalCode);
+    oled.drawStr(0, 10, line);
+    // The whole name, in the small font: 25 characters a line.
+    oled.setFont(u8g2_font_5x7_tf);
+    snprintf(line, sizeof(line), "%.25s", proposedSsid);
+    oled.drawStr(0, 22, line);
+    if (strlen(proposedSsid) > 25) { snprintf(line, sizeof(line), "%.7s", proposedSsid + 25); oled.drawStr(0, 31, line); }
+    oled.drawStr(0, 42, proposedScanned ? "Network seen nearby" : "NOT SEEN IN SCAN");
+    oled.drawStr(0, 51, "Same code on the phone?");
+    oled.setFont(u8g2_font_6x10_tf);
     oled.drawStr(0, 61, holdTracking ? "Keep holding" : "Hold=YES   Tap=NO");
     oled.sendBuffer();
     return;
@@ -1712,7 +1719,7 @@ void loop() {
   readCommands(Serial, usbCommand);
   wifiLoop(!pending);
   webLoop();
-  if (!pending && webTakeProposal(proposedSsid)) {
+  if (!pending && webTakeProposal(proposedSsid, proposalCode, proposedScanned)) {
     requestKind = RequestKind::Settings;
     setPending(true);
     requestReleased = false;

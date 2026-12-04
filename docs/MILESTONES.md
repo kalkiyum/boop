@@ -93,7 +93,7 @@ Exit: UI matches device and settlement state; recorded decisions have verifiable
 - [ ] Test device restart, USB/Wi-Fi disconnect and lost settlement response.
 - [ ] Ensure uncertain settlement retains its budget reservation until reconciled.
 - [ ] Demonstrate malicious agent behavior with deterministic replay for filming.
-- [ ] Document remaining trust in chain APIs, firmware and pre-funded wallets.
+- [x] Document remaining trust in chain APIs, firmware and pre-funded wallets. `docs/TRUST.md`.
 
 Exit: repeatable attack demo; no duplicate settlement or budget bypass through retries/restarts.
 

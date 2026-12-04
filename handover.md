@@ -1,8 +1,10 @@
 # Boop handover
 
-Updated December 4, 2026 (M4 complete). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first. Sections below the line "History" are kept as written at the time and may be out of date.
+Updated December 5, 2026 (Wi-Fi link and live dashboard). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first. Sections below the line "History" are kept as written at the time and may be out of date.
 
 ## Current position
+
+- December 5: `npm run demo:live` is the demo entry point (seller + supervisor + interactive dashboard, see `docs/DEMO.md`). The board has Wi-Fi as a second link (firmware flashed; never yet tested on a real network: the user must run `npm run wifi:pair -- supervisor "SSID"` themselves, the password is theirs). Scripts that touch the board take `supervisor` to borrow it. Next: pair Wi-Fi, activate epoch 5 from the dashboard, run every step over USB and Wi-Fi, then the video.
 
 - M1 to M4 done. PR #4 (M3) merged to main (`e6e3e37`). M4 is on branch `m4-device-spending`; PR #5. M5 and M6 are on `m5-dashboard` (PR #6, stacked on #5). Next, M7: clean install passed and DEMO/VIDEO/SUBMISSION docs are drafted; video, publishing and feature freeze need the user. Attack demo: `npm run attack -- host PORT BUNDLE` (supervisor stopped) and `npm run attack -- agent BUNDLE` (seller and supervisor running).
 - Bundle epoch 4 (v3) is active until 2026-12-04 19:32 UTC; next activation is epoch 5 or higher. Owner next nonce 14, device last signed **14** (an unsubmitted, expired test signature; next payment is hold-only), agent wallet 0.1 CCD (nonce 4). Device: 24/32 records, spend 0.6 of 0.8 CCD, researcher's cap used up. With epoch 5: rerun `scripts/hardware-veto-gate.py` (half-second presses), the active device cases, and one live paid request followed by `audit:anchor`.

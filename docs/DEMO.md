@@ -40,26 +40,72 @@ This repository is set up for the author's board and accounts. To use your own:
 Keys only ever live in `~/boop-secrets/` and are read by the one process that
 needs each key. The supervisor holds none.
 
-## 4. The demo run
+## 4. The live demo (one command)
 
 ```sh
-# Daily permission: the OLED pages through every limit; hold 1.5 s to sign.
-npm run bundle:activate -- /dev/cu.YOUR_PORT policies/demo-epoch-5.json
+npm run demo:live            # board on USB (auto-detected), Wi-Fi too if paired
+npm run demo:live -- wifi    # Wi-Fi only
+```
 
-npm run agent:topup -- /dev/cu.YOUR_PORT docs/evidence/DATE-bundle-epoch-5.json researcher  # hold; before the supervisor starts
-npm run seller                                                                # terminal 2
-npm run supervisor -- /dev/cu.YOUR_PORT docs/evidence/DATE-bundle-epoch-5.json # terminal 3, then open http://127.0.0.1:4021
+It starts the paid data service and the supervisor and opens the dashboard at
+http://127.0.0.1:4021. Ctrl-C stops both.
 
-npm run agent:buy -- BUNDLE researcher testnet-report    # 0.05: agent wallet, no device
-npm run agent:buy -- BUNDLE researcher chain-parameters  # 0.1: countdown; leave it, or tap to veto
-npm run agent:buy -- BUNDLE researcher validator-list    # 0.3: hold to approve, tap to decline
-npm run attack -- agent BUNDLE                           # 10 malicious-agent attacks, all refused
+- **Setup tab:** a checklist read live from the board and the chain: board
+  connected (USB / Wi-Fi), device key on the owner account, Wi-Fi pairing, agent
+  identity (CIS-8004 badge and Agent Card), daily permission, agent wallet
+  balance, seller running. Steps that can run from the page have a button.
+- **Live demo tab:** numbered steps, each a button. The right side shows what the
+  board is asking (countdown, hold, permission review), the step's output, and
+  the result with an explorer link.
+
+| Step | Board | Chain |
+| --- | --- | --- |
+| Sign today's permission | Pages through every limit; hold | RegisterData commitment |
+| Fund the agent wallet | Hold | Owner → agent wallet |
+| Buy 0.05 CCD report | Not asked | Agent wallet → seller |
+| Buy 0.1 CCD parameters | 15 s countdown; tap vetoes | Owner → seller, or nothing |
+| Buy 0.3 CCD validators | Hold approves; tap declines | Owner → seller, or nothing |
+| Attack: malicious agent | Never asked | Nothing moves |
+| Attack: hacked laptop | Refuses every command | Nothing moves |
+| Anchor the audit log | — | RegisterData |
+
+Unplug the board and click a 0.1 or 0.3 purchase: it is refused, never queued.
+After a boot, a veto or a decline, the next countdown-sized payment needs a
+hold; tap the button once while idle to allow countdowns again.
+
+## 5. Wi-Fi (optional)
+
+The board never uses the internet: it joins your Wi-Fi only to reach this
+laptop, which reads the chain and submits what the board signed. With the board
+on USB and the demo running, in your own terminal:
+
+```sh
+npm run wifi:pair -- supervisor "Your Wi-Fi name"   # asks the password without echo
+```
+
+(With nothing else running, use `auto` or the port instead of `supervisor`.) The
+board stores the network and a random pairing key; the laptop keeps the key in
+`~/boop-secrets/wifi-pair.key`. The OLED's second line shows `WiFi joining`,
+`waiting` (no host found) or `linked`. Afterwards a power bank is enough. USB is
+used whenever both are up. Wi-Fi settings change only over USB
+(`npm run wifi:pair -- auto --clear` forgets them). The laptop and board must be
+on the same network, and the network must allow devices to reach each other
+(guest networks often do not); macOS may ask to allow incoming connections for
+node.
+
+## 6. Commands without the dashboard
+
+Each script takes `supervisor` (borrow the board from the running supervisor,
+over USB or Wi-Fi) or a port (supervisor stopped):
+
+```sh
+npm run bundle:activate -- supervisor policies/demo-epoch-5.json
+npm run agent:topup -- supervisor docs/evidence/DATE-bundle-epoch-5.json researcher
+npm run agent:buy -- BUNDLE researcher chain-parameters
+npm run attack -- agent BUNDLE
+npm run attack -- host supervisor BUNDLE
 npm run audit:anchor && npm run audit:verify
 ```
 
-To show a compromised host, stop the supervisor and run
-`npm run attack -- host /dev/cu.YOUR_PORT BUNDLE` (13 attacks refused by the board).
-
-Copy `policies/demo-epoch-4.json` to a new epoch number before activating; epochs
-must increase. Tap the button once while idle before a countdown payment: after a
-boot, a veto or a decline, countdown-sized payments need a hold.
+The dashboard writes each new permission to `.boop-state/policies/epoch-N.json`,
+one above the highest epoch the board or laptop has seen.

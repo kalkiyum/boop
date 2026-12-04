@@ -77,7 +77,7 @@ Exit: supervised payment settles, veto does not, duplicate delivery cannot cause
 
 - [x] Build minimal fleet, request details and audit views. Read-only page served by the supervisor; checked in Chrome against the board (device counters, agents, requests, audit log; simulated agent labelled). `docs/evidence/2026-12-04-m5-dashboard-state.json`.
 - [x] Separate submitted, confirmed, failed and unknown settlement states. "Failed" means proven never executed (expired unused); a transaction the chain rejected shows as unknown and stays counted, because the host cannot prove it is that payment. Only confirmed, refused, vetoed and declined were seen live; the rest are unit-tested. (Device OLED already shows a host-reported paid/failed result per signed payment since December 2; the device cannot verify it independently.)
-- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable. **Cut for this sprint** (secondary per scope).
+- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable. Speaker cut. Wi-Fi built December 5 at the user's request: the board joins the owner's Wi-Fi and connects out to the laptop, mutual proof of a pairing key, every line tagged and numbered; USB unchanged and preferred. Host tests against a simulated board, and the firmware's HMAC calls built natively match the host byte for byte (`firmware/test-native/check.sh`). Flashed; USB path re-verified live. **Not yet seen working over a real Wi-Fi network**: needs the user to pair (`npm run wifi:pair`).
 - [x] Add reconnect reconciliation and grouped routine notifications. Reconciliation live in M4 (kill and restart, replug). Repeated quiet outcomes collapse to one line (page code; not yet seen live with a repeat).
 - [x] Persist decisions and anchor individual records or batch commitments on-chain. Hash-chained log, head anchored by RegisterData `33d5b3b9…` (entry 8). `npm run audit:anchor`.
 - [x] Provide retained audit records and proofs if batching; show unanchored state honestly. `docs/evidence/2026-12-04-audit-log.json`; `npm run audit:verify -- FILE` checks it without keys or the supervisor, and refused a changed and a shortened copy.
@@ -109,6 +109,8 @@ Exit: repeatable attack demo; no duplicate settlement or budget bypass through r
 - [ ] Check submission contents and links.
 
 Exit: another builder can reproduce the demonstrated flow; submission package is ready. No claim of production key security or 500 live agents.
+
+Live demo (December 5): `npm run demo:live` starts seller and supervisor and opens an interactive dashboard: setup checklist read from board and chain, numbered demo steps as buttons, a panel showing what the board is asking, and each step's output and result. Steps borrow the board through the supervisor (USB or Wi-Fi) instead of needing it stopped. Checked live over USB: setup checks all read correctly; the hacked-laptop attack run from the page, 13 of 13 blocked, owner nonce 14 before and after. Paid steps from the page are not yet run (the permission had ~45 minutes left and researcher's cap is used up): do them with epoch 5.
 
 ## Scope decisions
 

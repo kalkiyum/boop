@@ -634,3 +634,33 @@ Git branch and delivery status (verify with Git):
   local secret keys: none.
 - `docs/DEMO.md`, `docs/VIDEO.md`, `docs/SUBMISSION.md` (draft), and
   `policies/demo-epoch-5.json` for the next activation.
+
+## 2026-12-05 — Wi-Fi link and live demo dashboard
+
+User asked for Wi-Fi as well as USB, a smooth demo and a full onboarding UI
+(two days to submission). Chose: board joins the owner's Wi-Fi.
+
+- Firmware `wifi_link.cpp`: joins the stored network, listens for the host's UDP
+  beacon (port 4023), connects to it (TCP 4022) only while nothing is pending.
+  Handshake: board nonce, host nonce and HMAC proof, board proof; session key
+  from the pairing key. Frames `F seq line tag`, tag = HMAC(session, dir | seq |
+  line)[0..16]; a bad tag, sequence or line ends the link. Host pings every 2 s;
+  either side drops a silent peer. `wifi-*` commands only over USB. `state`
+  now reports `newest` epoch and `wifi`. OLED line 2: `Key ok. WiFi <state>`.
+- First build failed: `link` clashes with POSIX `link()`, `LINE_MAX` with a libc
+  macro; renamed.
+- Host: `scripts/transport.ts` (USB, Wi-Fi, relay), `DeviceLink` over any of them
+  (USB preferred; switches only between exchanges; payment key checked on every
+  new link). Supervisor lends the board over `.boop-state/device.sock` (0600) and
+  refuses agent requests meanwhile; reloads newer bundle files; dashboard
+  actions (`POST /action`, exact Origin + `X-Boop` header) run the existing
+  scripts as child processes. `bundle:activate`, `agent:topup`, `attack host`
+  take `supervisor`. `serial-bundle.py` no longer used by activation.
+- `npm run demo:live`, `npm run wifi:pair` (password typed by the user, hidden).
+- Tests: 74 pass (5 new for the Wi-Fi protocol). `firmware/test-native/check.sh`:
+  the firmware's HMAC code built natively agrees with the host.
+- Flashed. Over USB: keys, records and epoch-4 counters intact; `wifi=off`.
+  Dashboard checked in Chrome; hacked-laptop attack run from the page through the
+  relay: 13/13 blocked, owner nonce unchanged at 14.
+- Not done: Wi-Fi on a real network (needs the user to pair), paid steps from the
+  page (need epoch 5).

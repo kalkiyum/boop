@@ -23,6 +23,8 @@ reboot or a lost link cancels a waiting request. Proven: `2026-12-04-bundle-v3-*
 | Part | Trusted for | If it lies or fails |
 | --- | --- | --- |
 | Host / supervisor | Delivering requests; chain time for the link check; reporting results to the OLED | It can withhold or delay requests (denial of service) and invent new request ids. It cannot exceed the caps, change a payee or amount, or approve anything. A countdown still needs the owner not to veto, and after a veto the next payment needs a hold. "Paid" on the OLED is reported by the host. |
+| Wi-Fi link | Carrying the same lines as USB | The board talks only to a host that proves the pairing key; every line is sequence-numbered and HMAC-tagged, so nobody else on the network can send or replay a command. Lines are not encrypted: payment details are public on chain anyway. Anyone on the network can block the link (fake beacons, jamming): payments then stop, they are not sent elsewhere. The pairing key sits in the board's unencrypted flash and in `~/boop-secrets/` on the laptop; with it, an attacker is a host and the row above applies. Wi-Fi settings change only over USB. |
+| Dashboard and relay | Starting demo steps | Steps run as separate scripts with their own keys; the supervisor still holds none. Only this dashboard can start them (exact Origin plus a custom header). Scripts borrow the board over a Unix socket only this user can open. Anything running as this user is already a host in the sense above. |
 | Concordium node (one gRPC endpoint, TLS, genesis pinned) | Balances, nonces, finalization, commitments, badges | A lying node could make the host, seller or agent believe a payment settled or a badge is valid. It cannot forge a device signature. This is not a light client. |
 | Firmware and flash | Everything above | NVS is not encrypted, and secure boot and flash encryption are off. Anyone with the board can read the keys or flash other firmware. Never fund it beyond testnet. |
 | Owner account keys | Device custody | The device key is one of two keys on a 1-of-2 account. The wallet key can still spend without the device. |
@@ -34,6 +36,7 @@ reboot or a lost link cancels a waiting request. Proven: `2026-12-04-bundle-v3-*
 
 ## Known limits
 
+- A Wi-Fi host that stops reading can stall the board's loop for up to about 10 s while it writes. Nothing is signed meanwhile, and the request's link heartbeat expires.
 - 32 request records per epoch, also used by cancelled and refused-after-display requests.
 - A button that fails after the last press still allows the remaining countdowns, at most three.
 - The supervisor cannot identify a payment whose hash nobody reports. It stays `unknown` and counted.

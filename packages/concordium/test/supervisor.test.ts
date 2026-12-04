@@ -27,7 +27,7 @@ const bundle = {
 
 function world() {
   const w = {
-    now: T0, time: T0, nonce: 11n, allFinal: true, online: true, next: [] as DeviceResult[], commands: [] as string[], reports: [] as string[],
+    now: T0, time: T0, nonce: 11n, noAccount: false, allFinal: true, online: true, next: [] as DeviceResult[], commands: [] as string[], reports: [] as string[],
     hold: undefined as Promise<void> | undefined, chain: new Map<string, TransferOutcome>(), store: memoryStore<SupervisorState>({ records: [] }),
   };
   const supervisor = createSupervisor({
@@ -45,10 +45,10 @@ function world() {
     },
     verifySignature: (digest, signature) => sign(null, Buffer.from(digest, 'hex'), key(DEVICE_KEY)).toString('hex') === signature,
     chain: {
-      account: async (hex) => ({
+      account: async (hex) => { if (w.noAccount) throw new Error('account or block not found'); return ({
         accountAddress: AccountAddress.fromBuffer(Uint8Array.from(Buffer.from(hex, 'hex')).buffer), accountThreshold: 1,
         accountCredentials: { 0: { value: { contents: { credentialPublicKeys: { threshold: 1, keys: { 0: { schemeId: 'Ed25519', verifyKey: pub(WALLET_KEY) } } } } } } },
-      }) as unknown as AccountInfo,
+      }) as unknown as AccountInfo; },
       ownerNonce: async () => ({ next: w.nonce, allFinal: w.allFinal, finalized: w.nonce }),
       finalizedTime: async () => w.time, outcome: async (hash) => w.chain.get(hash) ?? { state: 'absent' },
     },
@@ -189,4 +189,11 @@ test('one device decision at a time; a second request is turned away, not queued
   release();
   assert.equal((await first).status, 'signed');
   assert.equal(supervisor.records().length, 1);
+});
+
+test('a request from an agent whose wallet is not on chain is refused, not an error', async () => {
+  const { w, supervisor } = world();
+  w.noAccount = true;
+  await refused(supervisor.request(await ask()), 'bad_agent_signature');
+  assert.equal(w.commands.length, 0);
 });

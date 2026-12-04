@@ -614,3 +614,15 @@ Git branch and delivery status (verify with Git):
 - The page flagged device 0.6 against host 0.5 CCD, the signature from the failed
   veto-gate run, correctly.
 - 68 host tests, both firmware profiles build.
+
+## 2026-12-04 — M6 attack demo and trust document
+
+- Review finding fixed: the dashboard's anchor cache was keyed on the transaction
+  alone; now on transaction and anchored data.
+- `npm run attack`: 13 compromised-host attacks refused by the board, 10
+  malicious-agent attacks refused by the supervisor or the board; owner nonce 14
+  before and after (`docs/evidence/2026-12-04-attack-demo.json`). The first run
+  failed only because the board was unplugged; the script now stops when the
+  board is missing. Impersonating `sim-shopper` gave HTTP 500 (wallet not on
+  chain); now refused as `bad_agent_signature`, with a test (69 host tests).
+- `docs/TRUST.md`. Audit log re-anchored with the new live entries.

@@ -88,12 +88,14 @@ Exit: UI matches device and settlement state; recorded decisions have verifiable
 
 ## M6 Attack and recovery verification — Day 6
 
-- [ ] Test changed recipient, amount, asset and network.
-- [ ] Test stale lease, replayed approval and concurrent budget exhaustion.
-- [ ] Test device restart, USB/Wi-Fi disconnect and lost settlement response.
-- [ ] Ensure uncertain settlement retains its budget reservation until reconciled.
-- [ ] Demonstrate malicious agent behavior with deterministic replay for filming.
+- [x] Test changed recipient, amount, asset and network. Recipient and amount refused by the board itself; asset and network by the supervisor (the device cannot see the network, see `docs/TRUST.md`). `docs/evidence/2026-12-04-attack-demo.json`.
+- [x] Test stale lease, replayed approval and concurrent budget exhaustion. Older epoch, expiry past the lease and an old bundle refused on the board; a replayed approval returns the identical, already-used signature; five settled replays at once all return the original payment; five new requests at once reach the device one at a time and the board refuses on budget. Concurrency with budget left is unit-tested only.
+- [x] Test device restart, USB/Wi-Fi disconnect and lost settlement response. Live in M4: reset of a waiting request, unplugged board, supervisor killed mid-countdown. Wi-Fi is cut.
+- [x] Ensure uncertain settlement retains its budget reservation until reconciled. The board never releases an approved record: the 0.1 CCD signature from the failed veto-gate run is still counted after it expired unused. Supervisor `unknown` stays counted (unit test).
+- [x] Demonstrate malicious agent behavior with deterministic replay for filming. `npm run attack -- host|agent`: 23 attacks, all refused, owner nonce unchanged. `docs/evidence/2026-12-04-attack-demo.json`.
 - [x] Document remaining trust in chain APIs, firmware and pre-funded wallets. `docs/TRUST.md`.
+
+Progress (December 4): complete. `sim-shopper` posing used a wallet that does not exist on chain and first crashed the request handler (HTTP 500, failed closed); now a refusal with a test.
 
 Exit: repeatable attack demo; no duplicate settlement or budget bypass through retries/restarts.
 

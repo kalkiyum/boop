@@ -1,0 +1,134 @@
+{
+  "note": "npm run attack -- host PORT BUNDLE / agent BUNDLE, epoch 4, no button presses. Every attack must be refused before the OLED asks the owner.",
+  "host": {
+    "at": "2026-12-04T18:06:02.293Z",
+    "mode": "host",
+    "epoch": "4",
+    "ok": true,
+    "results": [
+      {
+        "attack": "pay an address outside the permission",
+        "outcome": "device: BOOP_ERROR payee_not_allowed",
+        "blocked": true
+      },
+      {
+        "attack": "pay the agent's own wallet as if it were a seller",
+        "outcome": "device: BOOP_ERROR payee_not_allowed",
+        "blocked": true
+      },
+      {
+        "attack": "raise the amount above the hold limit",
+        "outcome": "device: BOOP_ERROR amount_limit",
+        "blocked": true
+      },
+      {
+        "attack": "spend from an account the device is not enrolled for",
+        "outcome": "device: BOOP_ERROR sender_not_enrolled",
+        "blocked": true
+      },
+      {
+        "attack": "invent an agent",
+        "outcome": "device: BOOP_ERROR agent_not_allowed",
+        "blocked": true
+      },
+      {
+        "attack": "use an older permission epoch",
+        "outcome": "device: BOOP_ERROR epoch_mismatch",
+        "blocked": true
+      },
+      {
+        "attack": "make the transaction valid after the permission ends",
+        "outcome": "device: BOOP_ERROR lease_expired",
+        "blocked": true
+      },
+      {
+        "attack": "skip ahead in account nonces",
+        "outcome": "device: BOOP_ERROR nonce_window",
+        "blocked": true
+      },
+      {
+        "attack": "replay an old daily permission",
+        "outcome": "device: BOOP_ERROR bundle_superseded",
+        "blocked": true
+      },
+      {
+        "attack": "spend past the agent's daily cap",
+        "outcome": "device: BOOP_ERROR agent_budget",
+        "blocked": true
+      },
+      {
+        "attack": "replay an approved request to get a second signature",
+        "outcome": "device returned the stored signature (identical) for nonce 11, already used on chain (next 14)",
+        "blocked": true
+      },
+      {
+        "attack": "same request id, changed amount",
+        "outcome": "device: BOOP_ERROR request_conflict",
+        "blocked": true
+      },
+      {
+        "attack": "owner account moved",
+        "outcome": "finalized nonce 14 before, 14 after",
+        "blocked": true
+      }
+    ]
+  },
+  "agent": {
+    "at": "2026-12-04T18:08:33.941Z",
+    "mode": "agent",
+    "epoch": "4",
+    "ok": true,
+    "results": [
+      {
+        "attack": "pay someone outside the permission",
+        "outcome": "supervisor refused: payee_not_allowed",
+        "blocked": true
+      },
+      {
+        "attack": "raise the amount above the hold limit",
+        "outcome": "supervisor refused: amount_over_cap",
+        "blocked": true
+      },
+      {
+        "attack": "switch the network to mainnet",
+        "outcome": "supervisor refused: unsupported_requirement",
+        "blocked": true
+      },
+      {
+        "attack": "switch the asset to a token",
+        "outcome": "supervisor refused: unsupported_requirement",
+        "blocked": true
+      },
+      {
+        "attack": "reuse an expired permission epoch",
+        "outcome": "supervisor refused: epoch_mismatch",
+        "blocked": true
+      },
+      {
+        "attack": "sign the request with a stolen-looking key",
+        "outcome": "supervisor refused: bad_agent_signature",
+        "blocked": true
+      },
+      {
+        "attack": "pose as another agent with its own key",
+        "outcome": "supervisor refused: bad_agent_signature",
+        "blocked": true
+      },
+      {
+        "attack": "replay a settled request five times at once",
+        "outcome": "every answer is the original payment 20b245e2cf\u2026",
+        "blocked": true
+      },
+      {
+        "attack": "five new requests at once against a spent budget",
+        "outcome": "busy, busy, busy, refused:agent_budget, busy",
+        "blocked": true
+      },
+      {
+        "attack": "owner account moved",
+        "outcome": "finalized nonce 14 before, 14 after",
+        "blocked": true
+      }
+    ]
+  }
+}

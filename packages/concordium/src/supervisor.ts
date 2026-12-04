@@ -158,7 +158,8 @@ export function createSupervisor(deps: SupervisorDeps) {
     const bundle = deps.bundle();
     const leaf = bundle.agents.find((a) => a.agentId === r.agentId);
     if (!leaf) throw new SupervisorRefused('agent_not_allowed');
-    const account = await deps.chain.account(leaf.wallet);
+    // A wallet that does not exist on chain cannot have signed anything.
+    const account = await deps.chain.account(leaf.wallet).catch(() => { throw new SupervisorRefused('bad_agent_signature'); });
     if (accountHex(AccountAddress.toBase58(account.accountAddress)) !== leaf.wallet ||
         !(await verifyMessageSignature(requestMessage(r), r.signature, account).catch(() => false))) throw new SupervisorRefused('bad_agent_signature');
     if (r.epoch !== bundle.epoch) throw new SupervisorRefused('epoch_mismatch');

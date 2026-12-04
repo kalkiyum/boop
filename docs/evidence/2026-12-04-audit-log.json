@@ -135,6 +135,74 @@
       "digest": "a860ed621d3a17706e0695dab2d804aacb30de12aae1634fd90fadf155aed50e",
       "transaction": "",
       "hash": "68878887f8c328479f32a145e9f08e23add11695016bfdc6e7b4fd81e707a973"
+    },
+    {
+      "seq": 9,
+      "prev": "68878887f8c328479f32a145e9f08e23add11695016bfdc6e7b4fd81e707a973",
+      "at": 1796407603,
+      "source": "live",
+      "id": "f0fabf520e012992032a639a1b65f3654e58982264cdf2316906ad76bdf86fe8",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "prepared",
+      "approval": "",
+      "reason": "",
+      "digest": "6db0ee308e32af97457f766b69d4150728ed68ee9857323a2081b33f668d5b07",
+      "transaction": "",
+      "hash": "669951a575b58fac91e5884a8a71e744ae646ca8e868dcfb8d4566eadc177be5"
+    },
+    {
+      "seq": 10,
+      "prev": "669951a575b58fac91e5884a8a71e744ae646ca8e868dcfb8d4566eadc177be5",
+      "at": 1796407603,
+      "source": "live",
+      "id": "f0fabf520e012992032a639a1b65f3654e58982264cdf2316906ad76bdf86fe8",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "refused",
+      "approval": "",
+      "reason": "agent_budget",
+      "digest": "6db0ee308e32af97457f766b69d4150728ed68ee9857323a2081b33f668d5b07",
+      "transaction": "",
+      "hash": "46095825a44bbfb88f80c6f984431a51c9d84e06f88392e13a818225a32b93ea"
+    },
+    {
+      "seq": 11,
+      "prev": "46095825a44bbfb88f80c6f984431a51c9d84e06f88392e13a818225a32b93ea",
+      "at": 1796407700,
+      "source": "live",
+      "id": "9d404a85bb4a77a384c31e3123f047abba869bc51cb7fcd2fe895bffa413c416",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "prepared",
+      "approval": "",
+      "reason": "",
+      "digest": "55eb7d7e5695344b93d7edba2a27678dbdc7151faf9148595ebcb2a35f6ddaaf",
+      "transaction": "",
+      "hash": "43b31c30af63798c84f5f73ef3dddb382bf7e11dd6256fd148113f32d11b01cc"
+    },
+    {
+      "seq": 12,
+      "prev": "43b31c30af63798c84f5f73ef3dddb382bf7e11dd6256fd148113f32d11b01cc",
+      "at": 1796407700,
+      "source": "live",
+      "id": "9d404a85bb4a77a384c31e3123f047abba869bc51cb7fcd2fe895bffa413c416",
+      "agentId": "researcher",
+      "epoch": "4",
+      "amount": "100000",
+      "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
+      "status": "refused",
+      "approval": "",
+      "reason": "agent_budget",
+      "digest": "55eb7d7e5695344b93d7edba2a27678dbdc7151faf9148595ebcb2a35f6ddaaf",
+      "transaction": "",
+      "hash": "66e5cd03da0d3670ff696ba415fa08bcf8d08db5188f24064030373a0d280be6"
     }
   ],
   "anchors": [
@@ -144,6 +212,13 @@
       "transaction": "33d5b3b9a90ee7bf11e18ee39e71996080b51d0ed255b55b1d7f06e1d9f24c1a",
       "block": "e1ae9d342799703e1b7e1e6b7f234968a30a0f5f0004c3ecd6b36c730a45f155",
       "blockTime": "2026-12-03T20:08:38.605Z"
+    },
+    {
+      "seq": 12,
+      "hash": "66e5cd03da0d3670ff696ba415fa08bcf8d08db5188f24064030373a0d280be6",
+      "transaction": "991d2cab7caadc08b2344df3405886701e322c749c2fc7c3e73da764ec831ab9",
+      "block": "60a89a55d55336fc1d42529988bae8c7a633178a2ad1cdcceddd42603049f410",
+      "blockTime": "2026-12-04T18:09:06.605Z"
     }
   ]
 }

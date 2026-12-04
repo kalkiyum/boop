@@ -24,4 +24,6 @@ int main() {
   const char *p = "pay 1234 5 researcher abc";
   frameTag(out, 'H', 1, p, strlen(p));
   frameTag(out, 'D', 0x0102030405060708ULL, "BOOP_PONG", 9);
+  const char *b = "4022 192.168.1.23";
+  hmac(key, "boop:wifi:beacon", (const uint8_t *)b, strlen(b), nullptr, 0, out); hex(out, 16);
 }

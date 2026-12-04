@@ -103,18 +103,21 @@ export function readWifiKey(path = WIFI_KEY_FILE): Buffer | undefined {
   return Buffer.from(hex, 'hex');
 }
 
-/** Broadcast addresses of this machine's IPv4 networks. */
-function broadcastAddresses(): string[] {
-  const out = new Set<string>();
+/** This machine's IPv4 addresses and their networks' broadcast addresses. */
+function networks(): { ip: string; broadcast: string }[] {
+  const out: { ip: string; broadcast: string }[] = [];
   for (const list of Object.values(networkInterfaces())) {
     for (const nic of list ?? []) {
       if (nic.family !== 'IPv4' || nic.internal) continue;
       const ip = nic.address.split('.').map(Number), mask = nic.netmask.split('.').map(Number);
-      out.add(ip.map((part, i) => (part & mask[i]!) | (~mask[i]! & 255)).join('.'));
+      out.push({ ip: nic.address, broadcast: ip.map((part, i) => (part & mask[i]!) | (~mask[i]! & 255)).join('.') });
     }
   }
-  return [...out];
+  return out;
 }
+/** Beacon text: signed with the pairing key and naming the address it is sent from. */
+export const beaconText = (key: Buffer, port: number, ip: string) =>
+  `BOOP_HOST ${port} ${ip} ${hmac(key, 'boop:wifi:beacon', `${port} ${ip}`).subarray(0, 16).toString('hex')}`;
 
 /**
  * Accepts the board over Wi-Fi. It announces this host with a UDP beacon; the
@@ -144,9 +147,10 @@ export class WifiTransport implements Transport {
     beacon.on('error', () => undefined);
     beacon.bind(() => {
       beacon.setBroadcast(true);
+      // One beacon per network, naming this machine's address on it; the board
+      // accepts it only from that address.
       const announce = () => {
-        const text = Buffer.from(`BOOP_HOST ${this.port}`);
-        for (const address of new Set(['255.255.255.255', ...broadcastAddresses()])) beacon.send(text, BEACON_PORT, address, () => undefined);
+        for (const { ip, broadcast } of networks()) beacon.send(Buffer.from(beaconText(this.key, this.port, ip)), BEACON_PORT, broadcast, () => undefined);
       };
       announce();
       this.timers.push(setInterval(announce, 1500));

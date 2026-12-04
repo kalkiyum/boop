@@ -142,11 +142,14 @@ void handleLine(char *line) {
   // F <seq> <payload> <tag 32 hex>
   const size_t length = strlen(line);
   if (length < 2 + 1 + 1 + 33 || line[0] != 'F' || line[1] != ' ' || line[length - 33] != ' ') { drop("bad_frame"); return; }
+  // Plain decimal, no sign or leading zero, ending before the tag's space.
+  const char *tagSpace = line + length - 33;
+  if (line[2] < '1' || line[2] > '9') { drop("bad_sequence"); return; }
   char *end = nullptr;
   const unsigned long long seq = strtoull(line + 2, &end, 10);
-  if (!end || *end != ' ' || seq != recvSeq + 1) { drop("bad_sequence"); return; }
+  if (!end || end >= tagSpace || end - (line + 2) > 20 || *end != ' ' || seq != recvSeq + 1) { drop("bad_sequence"); return; }
   char *payload = end + 1;
-  const size_t payloadLength = (line + length - 33) - payload;
+  const size_t payloadLength = static_cast<size_t>(tagSpace - payload); // end < tagSpace, so >= 0
   char expected[33];
   frameTag('H', seq, payload, payloadLength, expected);
   uint8_t a[16], b[16];
@@ -180,14 +183,22 @@ void listenBeacon() {
   if (!beaconOpen) return;
   int size;
   while ((size = beacon.parsePacket()) > 0) {
-    char text[40] = {};
+    // BOOP_HOST <port> <host IPv4> <HMAC(key, "boop:wifi:beacon" | "<port> <ip>")[0..16]>.
+    // Signed and bound to the sender's address: a copy sent from elsewhere is ignored.
+    char text[96] = {};
     beacon.read(text, sizeof(text) - 1);
     unsigned port = 0;
-    if (sscanf(text, "BOOP_HOST %u", &port) == 1 && port > 0 && port < 65536) {
-      hostIp = beacon.remoteIP();
-      hostPort = static_cast<uint16_t>(port);
-      hostSeenAt = millis();
-    }
+    char ip[16] = {}, tagHex[33] = {};
+    if (sscanf(text, "BOOP_HOST %5u %15s %32s", &port, ip, tagHex) != 3 || port == 0 || port > 65535 || strlen(tagHex) != 32) continue;
+    if (strcmp(ip, beacon.remoteIP().toString().c_str()) != 0) continue;
+    char signedPart[24];
+    const int n = snprintf(signedPart, sizeof(signedPart), "%u %s", port, ip);
+    uint8_t full[32], tag[16];
+    hmac(pairKey, "boop:wifi:beacon", reinterpret_cast<const uint8_t *>(signedPart), n, nullptr, 0, full);
+    if (!fromHex(tagHex, 32, tag) || !sameBytes(tag, full, 16)) continue;
+    hostIp = beacon.remoteIP();
+    hostPort = static_cast<uint16_t>(port);
+    hostSeenAt = millis();
   }
 }
 

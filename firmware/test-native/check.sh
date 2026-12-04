@@ -9,8 +9,8 @@ c++ -std=c++17 -w -Ifirmware/test-native -I$L -include firmware/test-native/Prog
   firmware/test-native/wifi_hmac.cpp $L/SHA256.cpp $L/Hash.cpp $L/Crypto.cpp -o "$OUT/hmac"
 "$OUT/hmac" > "$OUT/firmware.txt"
 node_modules/.bin/tsx -e "
-import { frameTag, wifiProofs } from './scripts/transport.ts';
+import { beaconText, frameTag, wifiProofs } from './scripts/transport.ts';
 const key=Buffer.from(Array.from({length:32},(_,i)=>(i*7+1)&255)), dn=Buffer.from(Array.from({length:16},(_,i)=>0xa0+i)), hn=Buffer.from(Array.from({length:16},(_,i)=>0x10+3*i));
 const p=wifiProofs(key,dn,hn);
-console.log([p.host.toString('hex'),p.device.toString('hex'),p.session.toString('hex'),frameTag(p.session,'H',1n,'pay 1234 5 researcher abc'),frameTag(p.session,'D',0x0102030405060708n,'BOOP_PONG')].join('\n'))" > "$OUT/host.txt"
+console.log([p.host.toString('hex'),p.device.toString('hex'),p.session.toString('hex'),frameTag(p.session,'H',1n,'pay 1234 5 researcher abc'),frameTag(p.session,'D',0x0102030405060708n,'BOOP_PONG'),beaconText(key,4022,'192.168.1.23').split(' ')[3]].join('\n'))" > "$OUT/host.txt"
 diff "$OUT/firmware.txt" "$OUT/host.txt" && echo "Wi-Fi HMAC: firmware and host agree"

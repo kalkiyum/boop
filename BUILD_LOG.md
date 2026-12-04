@@ -669,3 +669,10 @@ User asked for Wi-Fi as well as USB, a smooth demo and a full onboarding UI
   whenever the supervisor's active link was Wi-Fi; the board then refuses it,
   but too late. Now `wifi:pair` refuses unless the link is USB, and the Wi-Fi
   transport never sends a `wifi-` line (test added).
+- Commit review findings (fixed, reflashed): (1) a frame such as `F 01 <tag>`
+  made the payload length negative and read out of bounds before the tag check
+  (reachable only on an authenticated or relayed link); the sequence is now plain
+  decimal ending before the tag. (2) Unsigned beacons let anyone on the network
+  steer the board to the wrong host (denial of service); beacons now carry an
+  HMAC with the pairing key over port and sender IP, and the IP must match.
+  Native check extended to the beacon tag; 75 tests pass; USB re-verified.

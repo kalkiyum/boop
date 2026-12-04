@@ -65,7 +65,7 @@ A second host link next to USB (`src/wifi_link.cpp`). USB-only commands:
   NVS `boop-wifi` and joins. Use `npm run wifi:pair`, which generates the key.
 - `wifi-clear`, `wifi-status`.
 
-The board joins the network, listens for `BOOP_HOST <port>` on UDP 4023 and
+The board joins the network, listens on UDP 4023 for `BOOP_HOST <port> <host IPv4> <tag>`, where the tag is the first 16 bytes of `HMAC(key, "boop:wifi:beacon" | "<port> <ip>")` and the IP must be the sender's, and
 connects to that host only while no request is pending. Handshake:
 `BOOP_HELLO <board nonce>`, `AUTH <host nonce> <HMAC(key, "boop:wifi:host" |
 nonces)>`, `OK <HMAC(key, "boop:wifi:device" | nonces)>`; session key

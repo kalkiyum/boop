@@ -101,11 +101,11 @@ Exit: repeatable attack demo; no duplicate settlement or budget bypass through r
 
 ## M7 Reproducible demo and submission — Day 7
 
-- [ ] Freeze features and run a clean-install rehearsal.
-- [ ] Record a video of at most three minutes.
-- [ ] Finish hardware setup, environment configuration and demo instructions.
-- [ ] Prepare project description, explorer evidence and mainnet roadmap.
-- [ ] Confirm repository remote and publish authorized source without secrets.
+- [ ] Freeze features and run a clean-install rehearsal. Software part done December 4: fresh clone, `npm ci`, check, 69 tests, demo, both firmware builds. Feature freeze is the user's call; a run on another machine has not been done.
+- [ ] Record a video of at most three minutes. Shot list: `docs/VIDEO.md`. Needs the user.
+- [ ] Finish hardware setup, environment configuration and demo instructions. `docs/DEMO.md` written; OLED wiring still to be soldered; nobody else has followed the instructions yet.
+- [x] Prepare project description, explorer evidence and mainnet roadmap. Draft for the user to review: `docs/SUBMISSION.md`.
+- [ ] Confirm repository remote and publish authorized source without secrets. Full history scanned December 4 for the three local secret keys: none found. The repository is private; publishing is the user's decision.
 - [ ] Check submission contents and links.
 
 Exit: another builder can reproduce the demonstrated flow; submission package is ready. No claim of production key security or 500 live agents.

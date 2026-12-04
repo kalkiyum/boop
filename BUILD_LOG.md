@@ -626,3 +626,11 @@ Git branch and delivery status (verify with Git):
   board is missing. Impersonating `sim-shopper` gave HTTP 500 (wallet not on
   chain); now refused as `bad_agent_signature`, with a test (69 host tests).
 - `docs/TRUST.md`. Audit log re-anchored with the new live entries.
+
+## 2026-12-04 — M7 preparation
+
+- Clean-install rehearsal from a fresh clone of `m5-dashboard`: `npm ci`, check,
+  69 tests, demo, both firmware profiles build. History scanned for the three
+  local secret keys: none.
+- `docs/DEMO.md`, `docs/VIDEO.md`, `docs/SUBMISSION.md` (draft), and
+  `policies/demo-epoch-5.json` for the next activation.

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Boop: editor brief for the demo video intro</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap">
+<style>
+  :root {
+    --ink: #12131a; --mint: #6ff2a2; --paper: #f7f5f0; --muted: #5a5f6a; --line: #e7e2d7; --ok: #127f48; --bad: #c42d2d;
+    --sp-measure: 70ch;
+  }
+  body { background: var(--paper); color: var(--ink); margin: 0; font-family: Poppins, var(--sp-font-sans); line-height: 1.55; }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 28px 96px; }
+  header.top { display: grid; grid-template-columns: 120px 1fr; gap: 28px; align-items: center; border-bottom: 2px solid var(--ink); padding-bottom: 28px; }
+  header.top img { width: 120px; height: 120px; }
+  h1 { font-size: 40px; line-height: 1.1; margin: 0 0 8px; letter-spacing: -0.02em; }
+  .lede { font-size: 18px; color: var(--muted); margin: 0; max-width: 60ch; }
+  h2 { font-size: 24px; margin: 56px 0 6px; letter-spacing: -0.01em; }
+  h2 small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+  p, li { max-width: var(--sp-measure); }
+  .oneliner { background: var(--ink); color: var(--paper); padding: 22px 26px; font-size: 21px; font-weight: 600; margin-top: 28px; border-left: 8px solid var(--mint); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; margin-top: 16px; }
+  .card { background: #fff; border: 1px solid var(--line); padding: 18px 20px; }
+  .card h3 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; }
+  .sw { width: 150px; border: 1px solid var(--line); background: #fff; font-size: 13px; }
+  .sw div { height: 64px; }
+  .sw span { display: block; padding: 8px 10px; }
+  .wrap { overflow-x: auto; margin-top: 16px; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; background: #fff; }
+  th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); font-size: 15px; }
+  th { background: var(--ink); color: var(--paper); font-weight: 600; font-size: 13px; letter-spacing: 0.04em; }
+  td.t { white-space: nowrap; font-weight: 700; }
+  td.vo { font-style: italic; width: 34%; }
+  .tag { display: inline-block; background: var(--mint); color: var(--ink); font-size: 12px; font-weight: 700; padding: 2px 8px; margin: 2px 4px 2px 0; }
+  .tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0; margin-top: 16px; border: 2px solid var(--ink); }
+  .tier { padding: 18px; border-right: 1px solid var(--line); background: #fff; }
+  .tier:last-child { border-right: 0; }
+  .tier b { display: block; font-size: 26px; }
+  .tier .what { font-weight: 600; }
+  .tier p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .oled { font-family: var(--sp-font-mono); background: #050608; color: #8fd8ff; padding: 10px 12px; font-size: 13px; line-height: 1.35; white-space: pre; display: inline-block; margin-top: 8px; }
+  .script { background: #fff; border: 1px solid var(--line); padding: 24px 28px; margin-top: 16px; font-size: 17px; }
+  .script p { margin: 0 0 14px; }
+  .script .new { background: #e3f9ea; }
+  .dont li { margin-bottom: 6px; }
+  code { background: var(--sp-code-bg); padding: 1px 5px; font-size: 0.9em; }
+  footer { margin-top: 64px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+  @media (max-width: 640px) { header.top { grid-template-columns: 1fr; } h1 { font-size: 30px; } }
+</style>
+</head>
+<body class="light">
+<main>
+
+<header class="top">
+  <img src="boop-logo.png" alt="Boop logo: a round button with a check mark and a smiling face">
+  <div>
+    <h1>Boop: brief for the first 30 seconds of the demo video</h1>
+    <p class="lede">What the product is, the voiceover, and the graphics we want for each line. The rest of the video is real footage of the device and terminal, already recorded.</p>
+  </div>
+</header>
+
+<div class="oneliner">Boop is a small hardware device on your desk that keeps AI agents inside the spending limits you set, enforced on the Concordium blockchain.</div>
+
+<h2><small>Context</small>What we built</h2>
+<p>AI agents can now buy things on their own: data, APIs, services. To do that they need money, and handing an agent a wallet key means it can spend all of it. Boop sits between the agents and the money.</p>
+<div class="grid2">
+  <div class="card"><h3>The device</h3><p>A small box with a screen and one button. It lives on your desk, stays on, and watches every agent payment on chain. When nothing is happening it shows a pair of robot eyes that look around and blink.</p></div>
+  <div class="card"><h3>Daily permission</h3><p>Once a day you check each agent's budget and allowed shops on the device and hold the button. The device signs that permission and publishes it on Concordium.</p></div>
+  <div class="card"><h3>The vault</h3><p>A smart contract on Concordium holds the agents' money and enforces the rules: daily budgets, per-payment caps, allowed shops, and a pause switch only the device can use.</p></div>
+  <div class="card"><h3>One button, instant stop</h3><p>A long press pauses every agent, on chain, immediately. Even with its own key, an agent cannot spend from the vault while it is paused.</p></div>
+</div>
+
+<h2><small>How payments work</small>Four cases to show as graphics</h2>
+<div class="tiers">
+  <div class="tier"><b>0.05 CCD</b><span class="what">Small: automatic</span><p>Paid from the vault within the daily limit. The device isn't asked.</p></div>
+  <div class="tier"><b>0.10 CCD</b><span class="what">Medium: 15-second countdown</span><p>Pays when the countdown ends. Any tap stops it: <em>VETOED</em>.</p></div>
+  <div class="tier"><b>0.30 CCD</b><span class="what">Big: hold to approve</span><p>Needs a deliberate hold on the button. A tap declines.</p></div>
+  <div class="tier"><b>New shop</b><span class="what">Unknown payee: you decide</span><p>The screen shows <em>NEW PAYEE</em> with the full address. Hold to pay, tap to refuse.</p></div>
+</div>
+<p>Words that appear on the device screen, useful for matching graphics: <span class="tag">PAY</span><span class="tag">AUTO PAY</span><span class="tag">PAID</span><span class="tag">VETOED</span><span class="tag">DECLINED</span><span class="tag">NEW PAYEE</span><span class="tag">PAUSE AGENTS?</span><span class="tag">agents paused</span></p>
+
+<h2><small>Voiceover</small>The script</h2>
+<p>Final wording. The first 30 seconds run up to "One screen. One button. That's it." The rest leads into the footage. Timecodes are approximate: sync to the recorded voice.</p>
+<div class="script">
+  <p>"AI agents are starting to pay for things on their own: data, APIs, services. To do that, they need access to money.</p>
+  <p>And that's the problem. Give an agent a wallet key, and it can spend everything. One bad prompt, a malicious website, or a hacked laptop, and your money is gone. Limits written in software don't help much, because the same compromised software can ignore them. Today you either trust the agent completely, or approve every single payment yourself.</p>
+  <p>So I built Boop: a small hardware device that sits between your agents and your money.</p>
+  <p>It lives on your desk. It's always on. It watches every agent payment on chain, around the clock, even when your laptop is closed. One screen. One button. That's it.</p>
+  <p>Once a day, you approve each agent's budget and allowed shops with a hold on the button. The device signs that permission and puts it on Concordium, where a vault contract enforces it. Even with its key, an agent can't spend beyond it. Each agent has an on-chain CIS-8004 identity and pays in CCD over x402, with sponsored transactions on Concordium.</p>
+  <p>Small payments go through automatically. Bigger ones need a tap or a hold. A shop you never approved shows up on the screen for your decision. And one long press pauses every agent, instantly, on chain.</p>
+  <p>Your agents work for you. Boop makes sure it stays that way.</p>
+  <p>Let me show you."</p>
+</div>
+
+<h2><small>Shot list</small>Graphics for each line</h2>
+<div class="wrap">
+<table>
+  <thead><tr><th>Time</th><th>Voiceover</th><th>Visual and graphics</th></tr></thead>
+  <tbody>
+    <tr><td class="t">0:00–0:06</td><td class="vo">AI agents are starting to pay for things on their own: data, APIs, services. To do that, they need access to money.</td><td>Animated AI agent icons (simple robot heads or chat bubbles) sending coins to shop icons labelled <em>Data</em>, <em>API</em>, <em>Service</em>. Quick and upbeat, light background.</td></tr>
+    <tr><td class="t">0:06–0:10</td><td class="vo">And that's the problem. Give an agent a wallet key, and it can spend everything.</td><td>The music drops. A key slides into an agent; a wallet balance counter starts racing down to zero.</td></tr>
+    <tr><td class="t">0:10–0:15</td><td class="vo">One bad prompt, a malicious website, or a hacked laptop, and your money is gone.</td><td>Three quick red warning cards, one per threat: a chat bubble with a hidden instruction, a fake website, a laptop with a skull or glitch. Balance hits <strong>0</strong>, screen flashes red (<code>#c42d2d</code>).</td></tr>
+    <tr><td class="t">0:15–0:19</td><td class="vo">Limits written in software don't help much, because the same compromised software can ignore them.</td><td>A "Limit: 10 CCD" setting in a software window gets crossed out or deleted by the same glitchy cursor.</td></tr>
+    <tr><td class="t">0:19–0:23</td><td class="vo">Today you either trust the agent completely, or approve every single payment yourself.</td><td>Split screen: left, an agent with a blank cheque; right, a person buried in endless "Approve?" pop-ups. Both feel bad.</td></tr>
+    <tr><td class="t">0:23–0:26</td><td class="vo">So I built Boop: a small hardware device that sits between your agents and your money.</td><td>Hard cut to a clean shot of the real device. Boop logo animates in. Simple diagram: <em>Agents → Boop → Money</em>, Boop in mint (<code>#6ff2a2</code>) in the middle.</td></tr>
+    <tr><td class="t">0:26–0:32</td><td class="vo">It lives on your desk. It's always on. It watches every agent payment on chain… One screen. One button. That's it.</td><td>Slow push-in on the device on a desk, robot eyes idling and blinking. One word on screen per beat: <strong>Always on.</strong> / <strong>On chain.</strong> / <strong>One screen.</strong> / <strong>One button.</strong> Minimal, lots of space, Apple-style.</td></tr>
+    <tr><td class="t">0:32–0:45</td><td class="vo">Once a day, you approve each agent's budget… Each agent has an on-chain CIS-8004 identity and pays in CCD over x402…</td><td>Close-up of a thumb holding the button. Then a lower-third tech strip: <span class="tag">Concordium</span><span class="tag">Vault smart contract</span><span class="tag">CIS-8004 agent identity</span><span class="tag">x402 payments</span><span class="tag">CCD</span></td></tr>
+    <tr><td class="t">0:45–0:55</td><td class="vo">Small payments go through automatically. Bigger ones need a tap or a hold… one long press pauses every agent…</td><td>The four payment cases from above as four quick cards (0.05 auto / 0.10 countdown / 0.30 hold / New shop), then a big pause icon closing the robot eyes.</td></tr>
+    <tr><td class="t">0:55–1:00</td><td class="vo">Your agents work for you. Boop makes sure it stays that way. Let me show you.</td><td>Logo lock-up on paper background, then cut into the real demo footage.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2><small>Brand</small>Look and feel</h2>
+<div class="grid2">
+  <div class="card"><h3>Logo</h3><p>Use <code>boop-logo.png</code> (in the repo at <code>docs/brand/boop-logo.png</code>): a round button with a check mark and a smiling face, "boop" in heavy rounded type.</p></div>
+  <div class="card"><h3>Type</h3><p>Poppins: bold for big words, regular for captions. Short words on screen, never full sentences.</p></div>
+  <div class="card"><h3>Mood</h3><p>Calm, friendly, confident. Light paper background, black ink, one mint accent. The problem section can go darker and red, then Boop brings the light back.</p></div>
+</div>
+<div class="swatches">
+  <div class="sw"><div style="background:#6ff2a2"></div><span><b>Mint</b> #6ff2a2<br>accent, Boop</span></div>
+  <div class="sw"><div style="background:#12131a"></div><span><b>Ink</b> #12131a<br>text, outlines</span></div>
+  <div class="sw"><div style="background:#f7f5f0"></div><span><b>Paper</b> #f7f5f0<br>background</span></div>
+  <div class="sw"><div style="background:#127f48"></div><span><b>Paid green</b> #127f48<br>success</span></div>
+  <div class="sw"><div style="background:#c42d2d"></div><span><b>Danger red</b> #c42d2d<br>problem section only</span></div>
+</div>
+
+<h2><small>Real proof</small>On-chain transactions from the recording</h2>
+<p>Optional captions over the matching footage. All on Concordium testnet; each opens at <code>ccdexplorer.io/testnet/transaction/&lt;id&gt;</code>.</p>
+<div class="wrap">
+<table>
+  <thead><tr><th>Moment</th><th>Transaction</th></tr></thead>
+  <tbody>
+    <tr><td>Vault pays 0.05 automatically</td><td><code>662d267f…</code></td></tr>
+    <tr><td>0.30 approved with a hold</td><td><code>793a17e7…</code></td></tr>
+    <tr><td>0.10 countdown, untouched</td><td><code>06ff98eb…</code></td></tr>
+    <tr><td>New shop approved with a hold</td><td><code>09356706…</code></td></tr>
+    <tr><td>Daily permission published</td><td><code>c76301cc…</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2><small>Guardrails</small>Please avoid</h2>
+<ul class="dont">
+  <li>Calling it a "board": it's <strong>the device</strong>.</li>
+  <li>Implying real money or a finished product: it runs on <strong>Concordium testnet</strong> and is a prototype.</li>
+  <li>Logos or branding of other companies (wallets, AI labs, exchanges). Generic icons only.</li>
+  <li>Purple-blue "AI" gradients and stock robot imagery. Keep to the palette above.</li>
+  <li>Showing hardware internals or naming the chip; the story is the device and Concordium.</li>
+</ul>
+
+<footer>Boop · hackathon submission video · source: <code>docs/video-brief/index.html</code></footer>
+</main>
+</body>
+</html>

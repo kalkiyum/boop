@@ -1311,7 +1311,7 @@ void drawScreen() {
   }
   if (requestKind == RequestKind::Idle && webSetupMode()) {
     char line[32];
-    oled.drawStr(0, 10, "WIFI SETUP");
+    oled.drawStr(0, 10, webCanStopSetup() ? "WIFI SETUP  Tap=stop" : "WIFI SETUP");
     oled.drawStr(0, 22, "Phone: join Wi-Fi");
     oled.drawStr(0, 34, webSetupSsid());
     snprintf(line, sizeof(line), "Pass %s", webSetupPassword());
@@ -2534,6 +2534,8 @@ void loop() {
       // counts only once it has approved it; a veto or decline earns nothing.
       if (!pending && !pressAnswers) countdownsLeft = COUNTDOWN_RUN;
       if (!pending && (alertOpen || noticeShowing)) { alertOpen = false; noticeShowing = false; drawScreen(); }
+      // A press while the setup hotspot is open closes it (back to the saved network).
+      else if (!pending && !pressAnswers && webStopSetup()) drawScreen();
       logPrintf("button_pressed count=%lu\n", static_cast<unsigned long>(presses));
       if (pending && requestReleased && !(requestKind == RequestKind::Payment && payment.countdown)) {
         holdTracking = true;

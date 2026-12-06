@@ -16,6 +16,8 @@ DNSServer dns;
 bool started = false;
 bool setupMode = false;
 bool mdnsStarted = false;
+bool stopRequested = false;
+uint32_t stopRequestedAt = 0;
 char apSsid[24] = {};
 char apPass[13] = {};
 uint32_t setupStartedAt = 0;
@@ -39,15 +41,19 @@ const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><m
 <main class="wrap stack" style="max-width:560px"><div><h1 style="font-size:26px">Connect Boop to your Wi-Fi</h1><p class="sub">The board joins this network to watch the chain and serve its page. Nothing changes until you hold the button on the board.</p></div>
 <div class="card"><form id="f"><div class="field"><label for="ssid">Network</label><input name="ssid" id="ssid" list="nets" maxlength="32" required autocomplete="off"><datalist id="nets"></datalist></div>
 <div class="field"><label for="pass">Password</label><input name="pass" id="pass" type="password" maxlength="63" autocomplete="off"><div class="help">Leave empty for an open network.</div></div><button class="pri" style="width:100%">Send to the board</button></form>
-<p id="msg" class="note" aria-live="polite"></p></div></main><script>
+<p id="msg" class="note" aria-live="polite"></p></div>
+<div class="card" id="keep" hidden><h2>Keep the current network</h2><p class="sub" style="margin:6px 0 14px">Close this hotspot and send the board back to the Wi-Fi it already knows. A tap on the board's button does the same.</p><button class="ghost" id="stop" style="width:100%">Stop setup</button></div></main><script>
 const $=id=>document.getElementById(id);
+fetch('/setup-status',{cache:'no-store'}).then(r=>r.text()).then(t=>{if(t.includes('saved-network'))$('keep').hidden=false}).catch(()=>{});
+$('stop').onclick=async()=>{$('stop').disabled=true;try{const r=await fetch('/wifi-setup/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const t=await r.text();
+  $('msg').textContent=r.ok?'Stopped. The board is going back to your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local':t;if(!r.ok)$('stop').disabled=false}catch(e){$('msg').textContent='The board did not answer.';$('stop').disabled=false}};
 fetch('/scan').then(r=>r.json()).then(list=>{for(const n of list){const o=document.createElement('option');o.value=n;$('nets').append(o)}}).catch(()=>{});
 $('f').onsubmit=async e=>{e.preventDefault();const p=$('pass').value;if(p&&p.length<8){$('msg').textContent='A Wi-Fi password has at least 8 characters.';return}
   const r=await fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({ssid:$('ssid').value,pass:p})});
   const t=await r.text();$('msg').textContent=r.ok?'Code '+t+'. Check the board shows code '+t+' and your network name, then hold the button for 1.5 seconds. If the code differs, tap: someone else sent it.':t;if(r.ok)poll()};
 async function poll(){try{const s=await (await fetch('/setup-status',{cache:'no-store'})).text();
-  if(s==='saved'){$('msg').textContent='Saved. The board is joining your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local';return}
-  if(s==='declined'){$('msg').textContent='Not saved: the board said no or timed out.';return}}catch(e){}setTimeout(poll,1000)}
+  if(s.startsWith('saved')){$('msg').textContent='Saved. The board is joining your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local';return}
+  if(s.startsWith('declined')){$('msg').textContent='Not saved: the board said no or timed out.';return}}catch(e){}setTimeout(poll,1000)}
 </script></body></html>)HTML";
 
 // Only names this board answers to: a page on another site that points its
@@ -131,7 +137,10 @@ void routes() {
     const char *text = proposal == Proposal::Saved ? "saved" : proposal == Proposal::Declined ? "declined" :
                        proposal == Proposal::None ? "idle" : "waiting";
     server.sendHeader("Cache-Control", "no-store");
-    server.send(200, "text/plain", text);
+    // "idle saved": a network is saved, so setup can be stopped to go back to it.
+    String reply = text;
+    if (wifiHasNetwork()) reply += " saved-network";
+    server.send(200, "text/plain", reply);
   });
   server.on("/wifi", HTTP_POST, [] {
     // Only on the setup hotspot, whose password is shown on the board's screen.
@@ -192,6 +201,15 @@ void routes() {
     server.sendHeader("Cache-Control", "no-store");
     server.send(ok ? 200 : 409, "application/json", reply);
   });
+  server.on("/wifi-setup/stop", HTTP_POST, [] {
+    // Closing the hotspot only takes the board back to its saved network; the
+    // sender is on the hotspot (password on the board) or the board is wired.
+    if (refuseForeign()) return;
+    if (!webCanStopSetup()) { server.send(409, "text/plain", "Nothing to stop: the board is not in Wi-Fi setup, has no saved network, or is asking about a network."); return; }
+    stopRequestedAt = millis();
+    stopRequested = true;
+    server.send(200, "text/plain", "ok");
+  });
   server.on("/wifi-setup", HTTP_POST, [] {
     if (refuseForeign() || refusePost()) return;
     if (!usbWired()) { server.send(409, "application/json", "{\"error\":\"Read-only: the board is not wired to a computer\"}"); return; }
@@ -210,6 +228,7 @@ void routes() {
 }
 
 void stopSetup() {
+  stopRequested = false;
   dns.stop();
   WiFi.softAPdisconnect(true);
   setupMode = false;
@@ -240,6 +259,7 @@ void webStartSetup() {
   static const char letters[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   for (size_t i = 0; i < 12; ++i) apPass[i] = letters[esp_random() & 31];
   apPass[12] = 0;
+  if (mdnsStarted) { MDNS.end(); mdnsStarted = false; } // restarted once back on Wi-Fi
   WiFi.disconnect(true);
   WiFi.mode(WIFI_AP);
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
@@ -258,6 +278,7 @@ void webLoop() {
   if (setupMode) dns.processNextRequest();
   server.handleClient();
   if (setupRequested) { setupRequested = false; webStartSetup(); }
+  if (stopRequested && millis() - stopRequestedAt > 1000) webStopSetup(); // let the page get its answer first
   if (setupMode && proposal == Proposal::Saved && millis() - savedAt > 5000) {
     // Leave the hotspot up long enough for the page to show the result.
     stopSetup();
@@ -280,6 +301,18 @@ void webLoop() {
 }
 
 bool webSetupMode() { return setupMode; }
+
+bool webCanStopSetup() {
+  return setupMode && wifiHasNetwork() && proposal != Proposal::New && proposal != Proposal::Waiting && proposal != Proposal::Saved;
+}
+
+bool webStopSetup() {
+  if (!webCanStopSetup()) return false;
+  stopSetup();
+  wifiBegin();
+  logLine("BOOP_WEB setup stopped; back to the saved network");
+  return true;
+}
 const char *webSetupSsid() { return apSsid; }
 const char *webSetupPassword() { return apPass; }
 

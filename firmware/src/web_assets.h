@@ -156,7 +156,7 @@ const txUrl=x=>'https://ccdexplorer.io/testnet/transaction/'+encodeURIComponent(
 function addr(a,label){return h('span',{class:'addr'},h('a',{href:explorer(a),target:'_blank',rel:'noreferrer',title:a},label||short(a)),h('button',{class:'icon',type:'button','aria-label':'Copy address',onclick:()=>copy(a,'Address')},ico('copy')))}
 async function post(path,body){try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}if(!r.ok&&!j.error)j.error='The board answered '+r.status;return j}catch(e){return{error:'The board is not reachable'}}}
 
-let S=null,draft=null,sentEpoch=null,offline=false,wasOffline=false,lastKey='';const bal={};
+let S=null,draft=null,sentEpoch=null,offline=false,setupAt=0,wasOffline=false,lastKey='';const bal={};
 const tabs=['overview','agents','activity','settings'];
 function tab(){const t=location.hash.slice(1);return tabs.includes(t)?t:'overview'}
 function showTab(){const t=tab();for(const x of tabs){$(x).hidden=x!==t;$('t-'+x).setAttribute('aria-selected',x===t)}}
@@ -196,10 +196,11 @@ function agentErrors(a,budget,others){const e={},P=S.limits.payment,c=x=>Number(
 
 // ---- rendering
 function render(){if(!S)return;renderMode();renderBanner();renderOverview();renderAgents();renderActivity();renderSettings();renderDraftBar()}
-function renderMode(){const m=$('mode');m.replaceChildren();if(offline){m.className='chip bad';m.append(ico('alert'),'Board offline');return}
+function renderMode(){const m=$('mode');m.replaceChildren();if(offline){m.className='chip '+(setupAt?'warn':'bad');m.append(ico(setupAt?'wifi':'alert'),setupAt?'In Wi-Fi setup':'Board offline');return}
   if(S.wired){m.className='chip ok';m.append(ico('usb'),'Wired · editing on')}else{m.className='chip';m.append(ico('lock'),'Read-only')}}
 function renderBanner(){const b=$('banner');b.replaceChildren();
-  if(offline)b.append(h('div',{class:'banner bad'},ico('alert'),h('div',null,h('b',null,'The board is not reachable.'),h('div',{class:'small muted'},'Check it is powered and on this network. Retrying…'))));
+  if(offline&&setupAt&&Date.now()-setupAt<11*60000)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,'The board is in Wi-Fi setup.'),h('div',{class:'small muted'},'Join its hotspot from a phone (name and password on its screen) and open 192.168.4.1. To cancel, tap the board\'s button: it comes back to this network and this page reconnects.'))));
+  else if(offline)b.append(h('div',{class:'banner bad'},ico('alert'),h('div',null,h('b',null,'The board is not reachable.'),h('div',{class:'small muted'},'Check it is powered and on this network. Retrying…'))));
   if(S.pendingCode)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingRenewal?'Renewal for epoch '+S.pendingEpoch:'A new permission')+' is on the board'),
     h('div',{class:'small muted'},'Let every page show. Hold the button only if the last page says the same code. Tap to refuse.')),h('span',{class:'code'},S.pendingCode)));
   if(S.pendingKey)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingKey.action==='show'?'Show the key of ':S.pendingKey.action==='import'?'Add the key of ':'Delete the key of ')+S.pendingKey.name+'?'),h('div',{class:'small muted'},'Hold only if you asked from this page and the board shows the code in your dialog. Otherwise tap to refuse.'))))}
@@ -267,7 +268,7 @@ function renderActivity(){const o=$('activity'),alerts=S.notices.filter(n=>n.ale
     h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Decisions on the board')),recs))}
 function renderSettings(){const o=$('settings'),w=S.wifi,wok=w!=='off'&&w!=='joining';
   const wifi=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Wi-Fi'),h('span',{class:'chip '+(wok?'ok':'bad')},wok?'Connected':'Not connected')),h('dl',{class:'kv'},h('dt',null,'Network'),h('dd',null,S.ssid||'—'),h('dt',null,'Laptop link'),h('dd',null,w==='linked'?'Linked':'Not linked (optional)')));
-  if(S.wired)wifi.append(h('div',{class:'foot'},h('button',{class:'ghost sm',type:'button',onclick:async e=>{e.target.disabled=true;const j=await post('/wifi-setup');toast(j.error||'Setup hotspot opening: name and password on the board\'s screen')}},ico('wifi'),'Change Wi-Fi network')));
+  if(S.wired)wifi.append(h('div',{class:'foot'},h('button',{class:'ghost sm',type:'button',onclick:wifiDialog},ico('wifi'),'Change Wi-Fi network')));
   const dev=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Device')),h('dl',{class:'kv'},h('dt',null,'Owner account'),h('dd',null,addr(S.owner)),h('dt',null,'Owner balance'),h('dd',null,balText(S.owner)),h('dt',null,'Device key'),h('dd',{class:'mono'},S.deviceKey),
     h('dt',null,'Signs as'),h('dd',null,'credential 0, key 1 of the owner account'),h('dt',null,'Last signed nonce'),h('dd',null,S.lastSignedNonce),h('dt',null,'Display'),h('dd',null,S.display?'OK':'Missing: signing blocked')));
   const file=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Permission file')),S.bundleFile?h('p',{class:'small',style:'margin:0'},'Agents, sellers and the laptop fetch the signed permission and its proofs from ',h('a',{href:'/bundle.json',target:'_blank'},'/bundle.json'),'.'):h('p',{class:'small muted',style:'margin:0'},'Published here after the next renewal from this page.'));
@@ -284,6 +285,11 @@ function open(title,body,foot,close){dlg.replaceChildren(h('div',{class:'dlg-h'}
 function fieldEl(lbl,input,help,id){input.id=input.id||id;return h('div',{class:'field'},h('label',{for:input.id},lbl),input,help?h('div',{class:'help'},help):null,h('div',{class:'err',id:input.id+'-e'}))}
 function showErrors(root,errs){for(const e of root.querySelectorAll('.err'))e.textContent='';for(const i of root.querySelectorAll('[aria-invalid]'))i.removeAttribute('aria-invalid');let first=null;
   for(const[k,v]of Object.entries(errs)){const i=root.querySelector('#f-'+k);const e=root.querySelector('#f-'+k+'-e');if(e)e.textContent=v;if(i){i.setAttribute('aria-invalid','true');first=first||i}}if(first)first.focus();return!first&&!Object.keys(errs).length}
+function wifiDialog(){const body=h('div',null,h('p',{class:'note',style:'margin:0 0 12px'},'The board leaves '+(S.ssid||'this network')+' and opens its own setup hotspot. This page goes offline until it is back.'),
+    h('ol',{class:'steps'},h('li',null,'On a phone, join the hotspot named on the board\'s screen, with the password shown there.'),h('li',null,'Open 192.168.4.1, pick the new network and send it.'),h('li',null,'Hold the board\'s button if it shows the same code and network name.')),
+    h('p',{class:'note',style:'margin:0'},h('b',null,'Changed your mind? '),'Tap the board\'s button, or press Stop setup on the hotspot page: the board goes back to '+(S.ssid||'its saved network')+'. Setup also closes by itself after 10 minutes.'));
+  const go=h('button',{class:'pri',type:'button'},ico('wifi'),'Open setup hotspot');go.onclick=async()=>{go.disabled=true;const j=await post('/wifi-setup');if(j.error){go.disabled=false;toast(j.error);return}setupAt=Date.now();dlg.close();render()};
+  open('Change Wi-Fi network',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),go])}
 function budgetDialog(){const w=working(),i=h('input',{id:'f-budget',inputmode:'decimal',value:num(w.budget)});const b=h('div',null,fieldEl('Daily budget (CCD)',i,'Most the owner account may spend for all agents together in one permission. At most '+ccd(S.limits.budget)+'.'));
   open('Daily budget',b,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),h('button',{class:'pri',type:'button',onclick:()=>{const v=micro(i.value);if(v===null||v<1||v>S.limits.budget){showErrors(b,{budget:'A number above 0, at most '+num(S.limits.budget)});return}edit().budget=v;dlg.close();render()}},'Apply')])}
 function agentDialog(id){const w=working(),src=id?w.agents.find(a=>a.id===id):null,others=w.agents.filter(a=>a.id!==id);
@@ -362,7 +368,7 @@ function review(){const ch=changes(),d=working();
   open('Review the new permission',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),send])}
 
 // ---- polling
-async function poll(){clearTimeout(poll.t);try{const r=await fetch('/status.json',{cache:'no-store'});S=await r.json();offline=false;
+async function poll(){clearTimeout(poll.t);try{const r=await fetch('/status.json',{cache:'no-store'});S=await r.json();if(offline&&setupAt){setupAt=0;toast('The board is back on Wi-Fi')}offline=false;
   if(sentEpoch&&S.bundle&&S.bundle.epoch>=sentEpoch){draft=null;sentEpoch=null;toast('New permission active')}
   if(!S.wired&&dlg.open)dlg.close();const k=JSON.stringify(Object.assign({},S,{clock:Math.floor((S.clock||0)/60)}));if(k!==lastKey||offline!==wasOffline){lastKey=k;wasOffline=offline;render()}}catch(e){offline=true;if(S&&!wasOffline){wasOffline=true;render()}else{$('mode').className='chip bad';$('mode').textContent='Board offline'}}poll.t=setTimeout(poll,3000)}
 showTab();poll().then(refreshBalances);setInterval(refreshBalances,30000);

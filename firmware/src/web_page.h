@@ -13,7 +13,7 @@
 //
 // Setup hotspot ("Boop-Setup-XXXX"): started when no Wi-Fi is saved, by
 // holding the button at power-on, or with wifi-setup over USB; it closes after
-// 10 minutes. Its WPA2 password (12 characters, 60 bits) is shown only on the
+// 10 minutes, or earlier with a tap on the board or Stop setup on its page. Its WPA2 password (12 characters, 60 bits) is shown only on the
 // OLED. The page proposes a network and shows a 4-digit code; the board shows
 // the same code and the full name, and saves it only after a hold. Every page
 // checks the Host header (no DNS rebinding).
@@ -22,6 +22,10 @@ void webBegin(bool setupMode);
 void webLoop();
 void webStartSetup();
 bool webSetupMode();
+// Close the hotspot and go back to the saved network (tap on the board, or
+// "Stop setup" on the setup page). False if there is nothing to go back to.
+bool webCanStopSetup();
+bool webStopSetup();
 const char *webSetupSsid();
 const char *webSetupPassword();
 // A network proposed on the setup page, once: its name, the code the page

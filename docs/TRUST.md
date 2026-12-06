@@ -42,6 +42,7 @@ reboot or a lost link cancels a waiting request. Proven: `2026-12-04-bundle-v3-*
 ## Known limits
 
 - A Wi-Fi host that stops reading can stall the board's loop for up to about 10 s while it writes. Nothing is signed meanwhile, and the request's link heartbeat expires.
+- Vault and board keep separate day counters. Payments above the auto cap are owner payments approved on the board (countdown or hold) and are not counted by the vault; vault payments are not counted by the board. So in one day an agent can reach its daily cap from the vault and again through board approvals, and the total budget likewise, but everything beyond the vault's share needs the board's countdown or hold (at most three countdowns without a fresh press).
 - 32 request records per epoch, also used by cancelled and refused-after-display requests.
 - A button that fails after the last press still allows the remaining countdowns, at most three.
 - The supervisor cannot identify a payment whose hash nobody reports. It stays `unknown` and counted.

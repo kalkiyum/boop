@@ -2,11 +2,54 @@
   "note": "The real board and vault <13267,0> on testnet. Board key = owner account credential 0 key 1 (fce2d0b9...c466). Firmware m11-vault 57cabc2, flashed over COM.",
   "vault": "<13267,0>",
   "steps": [
-    { "step": "activate with the board-signed epoch 6 permission (from boop.local/bundle.json)", "transaction": "55ee9c9b5c6a2cb38e1f0b2378eab8d24ce66e857a56abd7a9add320fb8b9e76", "simulatedEnergy": "1159" },
-    { "step": "researcher buys testnet-report (0.05 CCD) from the vault", "transaction": "f4f0ec2084d1583d09efd9d0236c6f993de5674a245f3e2cc256a881fc7d6e44", "agentWallet": "50000 before and after", "vaultBalance": "1.00 -> 0.95 CCD" },
-    { "step": "pause: hold on the board, signed and sent by the board from the owner account", "transaction": "85b0eae39f8b33ab491d3e7efd672f42a38d7dc875680119b67e708f338f8825", "action": 1, "adminNonce": "1796564946", "outcome": "success" },
-    { "step": "resume: hold on the board, signed and sent by the board", "transaction": "35100a3277bc930cb7d341b302c9d3a710b2d3ed28a28fb9e8a0a835b39116c3", "action": 2, "adminNonce": "1796565002", "outcome": "success" },
-    { "step": "researcher buys again after resume", "transaction": "4df861c21b58c1b00648f4c016bbf3b19459395bad839e223d4b84dc5dfc1dc1", "vaultBalance": "0.90 CCD", "researcherSpentToday": "0.10 CCD" }
+    {
+      "step": "activate with the board-signed epoch 6 permission (from boop.local/bundle.json)",
+      "transaction": "55ee9c9b5c6a2cb38e1f0b2378eab8d24ce66e857a56abd7a9add320fb8b9e76",
+      "simulatedEnergy": "1159"
+    },
+    {
+      "step": "researcher buys testnet-report (0.05 CCD) from the vault",
+      "transaction": "f4f0ec2084d1583d09efd9d0236c6f993de5674a245f3e2cc256a881fc7d6e44",
+      "agentWallet": "50000 before and after",
+      "vaultBalance": "1.00 -> 0.95 CCD"
+    },
+    {
+      "step": "pause: hold on the board, signed and sent by the board from the owner account",
+      "transaction": "85b0eae39f8b33ab491d3e7efd672f42a38d7dc875680119b67e708f338f8825",
+      "action": 1,
+      "adminNonce": "1796564946",
+      "outcome": "success"
+    },
+    {
+      "step": "resume: hold on the board, signed and sent by the board",
+      "transaction": "35100a3277bc930cb7d341b302c9d3a710b2d3ed28a28fb9e8a0a835b39116c3",
+      "action": 2,
+      "adminNonce": "1796565002",
+      "outcome": "success"
+    },
+    {
+      "step": "researcher buys again after resume",
+      "transaction": "4df861c21b58c1b00648f4c016bbf3b19459395bad839e223d4b84dc5dfc1dc1",
+      "vaultBalance": "0.90 CCD",
+      "researcherSpentToday": "0.10 CCD"
+    },
+    {
+      "step": "researcher buys chain-parameters (0.10 CCD, above its 0.05 auto cap): supervisor over Wi-Fi asks the board, owner holds, owner account pays",
+      "transaction": "231aeecdd4d28b330bf84a8ae7ec0bb6f53c824120245ee82424439e7c800f60",
+      "approval": "hold (no recent press, so no countdown)",
+      "vaultBalance": "0.90 CCD, unchanged"
+    },
+    {
+      "step": "researcher asks for validator-list (0.30 CCD): declined on the board",
+      "refused": "declined",
+      "by": "owner"
+    },
+    {
+      "step": "same again, owner holds: owner account pays 0.30 CCD",
+      "transaction": "797481eb48df68f328fd461c87a3d08bd67cea5cf6d574c7c4e94fae0e7fe902",
+      "approval": "hold",
+      "vaultBalance": "0.90 CCD, unchanged"
+    }
   ],
   "notShownLive": "A purchase refused while this vault was paused (shown on the rehearsal vault <13268,0> and in the contract tests)."
 }

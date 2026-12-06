@@ -164,8 +164,12 @@ recall it. With the board wired and today's permission renewed from its page:
 npm run vault -- status                                       # balance, paused, permission
 npm run vault -- deposit 1 --submit                           # owner key A adds 1 CCD
 npm run vault -- activate http://boop.local/bundle.json       # dry run: does the vault accept it?
-npm run vault -- activate http://boop.local/bundle.json --submit
+npm run vault -- activate http://boop.local/bundle.json --submit  # only for a laptop-published permission
 ```
+
+Since M13 the board activates each renewal it publishes in the vault by itself
+(the Vault card shows "Permission in the vault: epoch N"); the command above is
+only needed for a permission the laptop published, or to check.
 
 Set `"payFrom": "vault"` for the agent in `config/testnet.json`, start the
 seller, then `npm run agent:buy -- BUNDLE researcher chain-parameters`: the

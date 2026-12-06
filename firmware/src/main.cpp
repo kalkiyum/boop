@@ -200,7 +200,23 @@ const char *renewProblem();
 bool publishedNonce(uint64_t nonce);
 // A computer on the ESP32's own USB port (not the COM/UART port): USB frames
 // arrive. A charger or power bank sends none.
-bool usbWired() { return HWCDC::isPlugged(); }
+// The SOF check flickers on a healthy link, so it is smoothed: wired as soon
+// as frames arrive, unplugged after 2 s without any.
+bool usbWired() {
+  static uint32_t lastPluggedAt = 0;
+  static bool seen = false;
+  if (HWCDC::isPlugged()) { lastPluggedAt = millis(); seen = true; }
+  return seen && millis() - lastPluggedAt < 2000;
+}
+
+// What the screen says about Wi-Fi: "waiting" means joined and waiting for
+// the laptop, which read as "no Wi-Fi".
+const char *wifiLabel() {
+  const char *state = wifiState();
+  if (!strcmp(state, "online") || !strcmp(state, "waiting")) return "ok";
+  if (!strcmp(state, "linked")) return "+laptop";
+  return state;
+}
 
 enum class RequestKind { Idle, Demo, Payment, Bundle, Settings };
 char proposedSsid[33] = {}; // Settings: a network proposed on the setup hotspot
@@ -1238,7 +1254,7 @@ void drawScreen() {
       oled.drawStr(113, 7, "USB");
       oled.setFont(u8g2_font_6x10_tf);
     }
-    snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiState());
+    snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiLabel());
     oled.drawStr(0, 22, line);
     if (bundleActive) {
       // The 24-hour reminder. The clock is the explorer's, for display only.
@@ -2101,6 +2117,9 @@ void setup() {
   Serial.setRxBufferSize(2048);
   Serial0.begin(115200);
   Serial.begin(115200);
+  // A computer on the USB port that never opens it does not read: without
+  // this, every log line would wait 100 ms for room and the board would crawl.
+  Serial.setTxTimeoutMs(0);
   // Never wait indefinitely for a serial monitor; the display works standalone.
   delay(1200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);

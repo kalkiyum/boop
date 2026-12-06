@@ -73,7 +73,7 @@ const pill=(name,value,cls)=>el('span','pill '+cls,name+' ',el('b','',value));
 function render(s){
   const p=$('pills');p.replaceChildren(
     pill('Key',s.key?'ready':'missing',s.key?'ok':'bad'),
-    pill('Wi-Fi',s.wifi+(s.ssid?' · '+s.ssid:''),s.wifi==='off'?'bad':'ok'),
+    pill('Wi-Fi',({waiting:'connected',online:'connected',linked:'connected',joining:'joining…',off:'not set'}[s.wifi]||s.wifi)+(s.ssid?' · '+s.ssid:''),s.wifi==='off'||s.wifi==='joining'?'bad':'ok'),
     pill('Laptop',s.wifi==='linked'?'linked':'not linked',s.wifi==='linked'?'ok':'warn'),
     pill('Chain watch',s.chain,s.chain==='ok'?'ok':s.chain==='error'?'bad':'warn'),
     pill('Request',s.request,s.request==='idle'?'':'warn'));

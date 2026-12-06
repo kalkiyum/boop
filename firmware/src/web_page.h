@@ -6,8 +6,9 @@
 // Status page (http://boop.local, on the owner's Wi-Fi): shows the permission,
 // budgets, what the board saw on chain and its decisions. Read-only unless
 // the board is wired to a computer (USB frames on its own USB port): then it
-// also offers a renewal (same or edited numbers), publishing again, and Wi-Fi
-// setup. Every one of those still waits for a hold on the board. POSTs need a
+// also offers a renewal (limits, agents and payees edited), publishing again,
+// agent wallet keys and Wi-Fi setup. Every change that matters waits for a
+// hold on the board. POSTs need a
 // JSON body (a cross-site form cannot send one) and a matching Origin.
 //
 // Setup hotspot ("Boop-Setup-XXXX"): started when no Wi-Fi is saved, by
@@ -36,3 +37,7 @@ bool usbWired();
 bool webRenew(const String &body, String &reply);
 bool webRetryPublish(String &reply);
 bool webBundleJson(String &out, bool draft);
+// Agent wallet keys (wallets.h): import while wired; show or delete after a hold.
+bool webKeyImport(const String &body, String &reply);
+bool webKeyRequest(const String &body, String &reply);
+bool webKeyTake(const String &body, String &reply);

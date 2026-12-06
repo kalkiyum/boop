@@ -10,6 +10,7 @@
 #include "wifi_link.h"
 #include "chain_watch.h"
 #include "web_page.h"
+#include "wallets.h"
 #include <ArduinoJson.h>
 #include <WiFi.h>
 
@@ -218,7 +219,23 @@ const char *wifiLabel() {
   return state;
 }
 
-enum class RequestKind { Idle, Demo, Payment, Bundle, Settings };
+enum class RequestKind { Idle, Demo, Payment, Bundle, Settings, Key };
+// Key: show or delete an agent wallet key kept on the board (wallets.h), asked
+// from the wired status page. The page shows a code; the board shows the same
+// code, the wallet's name and full address, and acts only after a hold. A
+// shown key is handed once, within a minute, to the page holding the token.
+enum class KeyAction : uint8_t { Show, Delete };
+enum class KeyState : uint8_t { None, Waiting, Granted, Refused, Done };
+struct KeyRequest {
+  KeyAction action;
+  KeyState state;
+  size_t slot;
+  char code[5];
+  char token[33];
+  char address[51];
+  uint32_t grantedAt;
+} keyRequest = {};
+constexpr uint32_t KEY_GRANT_MS = 60000;
 char proposedSsid[33] = {}; // Settings: a network proposed on the setup hotspot
 char proposalCode[5] = {};
 bool proposedScanned = false;
@@ -784,6 +801,7 @@ void initializeKeys() {
   loadRecords();
   loadOwnerChecked();
   loadPublished();
+  walletsLoad();
 }
 
 void drawPaymentScreen() {
@@ -1094,6 +1112,7 @@ const char *requestName() {
     case RequestKind::Bundle: return "bundle";
     case RequestKind::Demo: return "demo";
     case RequestKind::Settings: return "wifi change";
+    case RequestKind::Key: return keyRequest.action == KeyAction::Show ? "show key" : "delete key";
     default: return "idle";
   }
 }
@@ -1121,6 +1140,31 @@ void webStatusJson(String &out) {
     snprintf(code, sizeof(code), "%.8s", bundleHashHex);
     doc["pendingCode"] = code;
     doc["pendingRenewal"] = renewOnBoard;
+    doc["pendingEpoch"] = staged.epoch;
+  }
+  if (pending && requestKind == RequestKind::Key) {
+    JsonObject k = doc["pendingKey"].to<JsonObject>();
+    k["action"] = keyRequest.action == KeyAction::Show ? "show" : "delete";
+    k["name"] = walletAt(keyRequest.slot).name;
+  }
+  {
+    JsonObject limits = doc["limits"].to<JsonObject>();
+    limits["agents"] = MAX_LEAVES;
+    limits["payees"] = MAX_PAYEES;
+    limits["budget"] = MAX_TOTAL_BUDGET;
+    limits["payment"] = MAX_PAYMENT_MICROCCD;
+    limits["wallets"] = WALLET_SLOTS;
+  }
+  hexEncode(paymentPublicKey, 32, text);
+  doc["deviceKey"] = text;
+  JsonArray wallets = doc["wallets"].to<JsonArray>();
+  for (size_t i = 0; i < WALLET_SLOTS; ++i) {
+    const WalletInfo &wallet = walletAt(i);
+    if (!wallet.used) continue;
+    JsonObject w = wallets.add<JsonObject>();
+    w["name"] = wallet.name;
+    accountToBase58(wallet.address, text);
+    w["address"] = text;
   }
   {
     static const char *names[] = {"none", "laptop", "reading nonce", "sending", "on chain", "failed"};
@@ -1160,8 +1204,14 @@ void webStatusJson(String &out) {
     a["countdown"] = agent.supervisedCap;
     a["hold"] = agent.perPaymentCap;
     a["topup"] = agent.walletCap;
+    a["key"] = walletFind(agent.wallet) >= 0;
     JsonArray payees = a["payees"].to<JsonArray>();
-    for (size_t p = 0; p < agent.payeeCount; ++p) payees.add(agent.payees[p].label);
+    for (size_t p = 0; p < agent.payeeCount; ++p) {
+      JsonObject payee = payees.add<JsonObject>();
+      payee["label"] = agent.payees[p].label;
+      accountToBase58(agent.payees[p].address, text);
+      payee["address"] = text;
+    }
   }
   JsonArray list = doc["notices"].to<JsonArray>();
   for (size_t i = noticeCount > NOTICE_KEEP ? noticeCount - NOTICE_KEEP : 0; i < noticeCount; ++i) {
@@ -1221,6 +1271,24 @@ void drawScreen() {
     if (strlen(proposedSsid) > 25) { snprintf(line, sizeof(line), "%.7s", proposedSsid + 25); oled.drawStr(0, 31, line); }
     oled.drawStr(0, 42, proposedScanned ? "Network seen nearby" : "NOT SEEN IN SCAN");
     oled.drawStr(0, 51, "Same code on the phone?");
+    oled.setFont(u8g2_font_6x10_tf);
+    oled.drawStr(0, 61, holdTracking ? "Keep holding" : "Hold=YES   Tap=NO");
+    oled.sendBuffer();
+    return;
+  }
+  if (requestKind == RequestKind::Key) {
+    char line[40];
+    const WalletInfo &wallet = walletAt(keyRequest.slot);
+    snprintf(line, sizeof(line), "%s KEY? %s", keyRequest.action == KeyAction::Show ? "SHOW" : "DELETE", keyRequest.code);
+    oled.drawStr(0, 10, line);
+    oled.setFont(u8g2_font_5x7_tf);
+    snprintf(line, sizeof(line), "Wallet: %.16s", wallet.name);
+    oled.drawStr(0, 21, line);
+    snprintf(line, sizeof(line), "%.25s", keyRequest.address);
+    oled.drawStr(0, 30, line);
+    snprintf(line, sizeof(line), "%.25s", keyRequest.address + 25);
+    oled.drawStr(0, 38, line);
+    oled.drawStr(0, 49, keyRequest.action == KeyAction::Show ? "Same code on the page?" : "Gone for good. Same code?");
     oled.setFont(u8g2_font_6x10_tf);
     oled.drawStr(0, 61, holdTracking ? "Keep holding" : "Hold=YES   Tap=NO");
     oled.sendBuffer();
@@ -1318,6 +1386,12 @@ void cancelRequest(const char *reason, RecordState state = RecordState::Aborted)
   if (!pending) { logLine("BOOP_STATUS Idle"); return; }
   if (requestKind == RequestKind::Settings) {
     webProposalResult(false);
+    requestKind = RequestKind::Idle;
+    finishRequest(reason);
+    return;
+  }
+  if (requestKind == RequestKind::Key) {
+    keyRequest.state = KeyState::Refused;
     requestKind = RequestKind::Idle;
     finishRequest(reason);
     return;
@@ -1537,41 +1611,92 @@ const char *limitsText(const char *error) {
   return error;
 }
 
-// POST /renew {"budget":micro,"agents":{"id":{"day","hold","countdown","auto","topup"}}}; absent
-// values stay as they are. Same thread as the loop (webLoop), so no locking.
+// POST /renew {"budget":micro,"agents":[{"id","wallet","badge","day","hold","countdown","auto","topup",
+// "payees":[{"address","label"}]}]}: the whole next permission, agents and
+// payees included. Every leaf is then checked like any bundle and the board
+// pages through what is new before a hold. Same thread as the loop (webLoop),
+// so no locking.
 bool webRenew(const String &body, String &reply) {
   JsonDocument out;
   auto fail = [&](const char *error) { out["error"] = error; serializeJson(out, reply); return false; };
   if (const char *problem = renewProblem()) return fail(problem);
   JsonDocument in;
-  if (body.length() > 2048 || deserializeJson(in, body) || !in.is<JsonObject>()) return fail("Bad request");
+  if (body.length() > 4096 || deserializeJson(in, body) || !in.is<JsonObject>()) return fail("Bad request");
   Bundle next = active;
   next.epoch = (active.epoch > newest.epoch ? active.epoch : newest.epoch) + 1;
   next.issuedAt = chainWatchClock();
   next.expiresAt = next.issuedAt + RENEW_LIFETIME;
   auto number = [](JsonVariantConst value, uint64_t &target) {
-    if (value.isNull()) return true;
     if (!value.is<uint64_t>()) return false;
     target = value.as<uint64_t>();
     return true;
   };
   if (!number(in["budget"], next.totalBudget) || next.totalBudget < 1 || next.totalBudget > MAX_TOTAL_BUDGET)
     return fail("Total budget must be more than 0 and at most 10 CCD");
-  JsonObjectConst edits = in["agents"];
-  for (JsonPairConst edit : edits) if (findAgent(next, edit.key().c_str()) < 0) return fail("Unknown agent");
-  uint8_t bytes[MAX_LEAF_BYTES];
+  JsonArrayConst list = in["agents"];
+  if (list.isNull() || list.size() < 1) return fail("Keep at least one agent");
+  if (list.size() > MAX_LEAVES) return fail("At most 4 agents");
   static char message[160];
+  next.leafCount = list.size();
+  memset(next.agents, 0, sizeof(next.agents));
+  for (size_t i = 0; i < next.leafCount; ++i) {
+    JsonObjectConst a = list[i];
+    AgentPolicy &agent = next.agents[i];
+    const char *id = a["id"] | "";
+    const size_t idLength = strlen(id);
+    bool idOk = idLength >= 1 && idLength <= 16;
+    for (size_t k = 0; k < idLength; ++k) idOk &= agentChar(id[k]);
+    if (!idOk) return fail("Agent names: 1 to 16 lowercase letters, digits or dashes");
+    memcpy(agent.agentId, id, idLength);
+    if (!base58ToAccount(a["wallet"] | "", agent.wallet)) {
+      snprintf(message, sizeof(message), "%s: the wallet is not a Concordium address", id);
+      return fail(message);
+    }
+    if (!(number(a["badge"], agent.badge) && number(a["day"], agent.dailyCap) && number(a["hold"], agent.perPaymentCap) &&
+          number(a["countdown"], agent.supervisedCap) && number(a["auto"], agent.autoCap) && number(a["topup"], agent.walletCap)))
+      return fail("Limits must be whole numbers of micro-CCD");
+    JsonArrayConst payees = a["payees"];
+    if (payees.isNull() || payees.size() < 1 || payees.size() > MAX_PAYEES) {
+      snprintf(message, sizeof(message), "%s: 1 to 3 payees", id);
+      return fail(message);
+    }
+    agent.payeeCount = payees.size();
+    for (size_t p = 0; p < agent.payeeCount; ++p) {
+      BundlePayee &payee = agent.payees[p];
+      const char *label = payees[p]["label"] | "";
+      const size_t length = strlen(label);
+      bool labelOk = length >= 1 && length <= 16;
+      for (size_t k = 0; k < length; ++k) labelOk &= labelChar(label[k]);
+      if (!labelOk) return fail("Payee names: 1 to 16 letters, digits, spaces, dots or dashes");
+      memcpy(payee.label, label, length);
+      if (!base58ToAccount(payees[p]["address"] | "", payee.address)) {
+        snprintf(message, sizeof(message), "%s: payee %s is not a Concordium address", id, label);
+        return fail(message);
+      }
+    }
+    // Payees in address order, as the leaf requires.
+    for (size_t p = 1; p < agent.payeeCount; ++p)
+      for (size_t q = p; q > 0 && memcmp(agent.payees[q - 1].address, agent.payees[q].address, 32) > 0; --q) {
+        BundlePayee swap = agent.payees[q - 1]; agent.payees[q - 1] = agent.payees[q]; agent.payees[q] = swap;
+      }
+  }
+  // Leaves in agent-name order; a name only once.
+  for (size_t i = 1; i < next.leafCount; ++i)
+    for (size_t j = i; j > 0 && strcmp(next.agents[j - 1].agentId, next.agents[j].agentId) > 0; --j) {
+      AgentPolicy swap = next.agents[j - 1]; next.agents[j - 1] = next.agents[j]; next.agents[j] = swap;
+    }
+  for (size_t i = 1; i < next.leafCount; ++i)
+    if (!strcmp(next.agents[i - 1].agentId, next.agents[i].agentId)) return fail("Two agents have the same name");
+  uint8_t bytes[MAX_LEAF_BYTES];
   for (size_t i = 0; i < next.leafCount; ++i) {
     AgentPolicy &agent = next.agents[i];
-    JsonObjectConst edit = edits[agent.agentId];
-    if (!edit.isNull() && !(number(edit["day"], agent.dailyCap) && number(edit["hold"], agent.perPaymentCap) &&
-                            number(edit["countdown"], agent.supervisedCap) && number(edit["auto"], agent.autoCap) &&
-                            number(edit["topup"], agent.walletCap)))
-      return fail("Limits must be whole numbers of micro-CCD");
     const size_t size = encodeLeaf(agent, bytes);
     AgentPolicy check;
     if (const char *error = parseLeaf(bytes, size, next.totalBudget, check)) {
-      snprintf(message, sizeof(message), "%s: %s", agent.agentId, limitsText(error));
+      const char *text = !strcmp(error, "bundle_wallet") ? "the owner account cannot be an agent wallet" :
+                         !strcmp(error, "bundle_payees") ? "payees must differ from each other, the owner and the agent's wallet" :
+                         limitsText(error);
+      snprintf(message, sizeof(message), "%s: %s", agent.agentId, text);
       return fail(message);
     }
     leafHash(bytes, size, stagedLeafHashes[i]);
@@ -1600,6 +1725,105 @@ bool webRenew(const String &body, String &reply) {
   out["seconds"] = bundlePages * BUNDLE_PAGE_MS / 1000;
   serializeJson(out, reply);
   return true;
+}
+
+// --- Agent wallet keys from the wired status page (wallets.h) -----------------
+const char *keyProblem() {
+  if (!usbWired()) return "Read-only: plug the board into a computer (its USB port, not COM) to change anything";
+  if (!displayReady) return "The board's display is not ready";
+  if (pending || staging) return "The board is busy with another request";
+  if (webSetupMode()) return "Wi-Fi setup is open";
+  return nullptr;
+}
+
+bool parseKeyBody(const String &body, JsonDocument &in) {
+  return body.length() <= 1024 && !deserializeJson(in, body) && in.is<JsonObject>();
+}
+
+// POST /keys/import {"name","address","key"(64 hex),"verifyKey"(64 hex, optional)}.
+// Storing a key moves no funds and needs no hold; showing or deleting one does.
+bool webKeyImport(const String &body, String &reply) {
+  JsonDocument out, in;
+  auto done = [&](const char *error) { if (error) out["error"] = error; else out["ok"] = true; serializeJson(out, reply); return !error; };
+  if (!usbWired()) return done("Read-only: plug the board into a computer (its USB port, not COM) to change anything");
+  if (!parseKeyBody(body, in)) return done("Bad request");
+  uint8_t address[32], seed[32], verify[32];
+  if (!base58ToAccount(in["address"] | "", address)) return done("The address is not a Concordium address");
+  if (!memcmp(address, ENROLLED_SENDER, 32)) return done("That is the owner account: its key never goes on the board");
+  const char *keyText = in["key"] | "";
+  if (strlen(keyText) != 64 || !parseHex(keyText, 64, seed, 32)) return done("The key is 64 hexadecimal characters");
+  const char *verifyText = in["verifyKey"] | "";
+  const bool hasVerify = strlen(verifyText) == 64 && parseHex(verifyText, 64, verify, 32);
+  if (strlen(verifyText) && !hasVerify) return done("The public key in the file is unreadable");
+  const char *error = walletImport(in["name"] | "", address, seed, hasVerify ? verify : nullptr);
+  volatile uint8_t *wipe = seed;
+  for (size_t i = 0; i < sizeof(seed); ++i) wipe[i] = 0;
+  if (!error) logPrintf("BOOP_KEY imported %s\n", in["address"] | "");
+  return done(error);
+}
+
+// POST /keys/request {"action":"show"|"delete","address"}: asks for a hold on
+// the board. Answers the code the board shows and, for show, the token that
+// collects the key once.
+bool webKeyRequest(const String &body, String &reply) {
+  JsonDocument out, in;
+  auto fail = [&](const char *error) { out["error"] = error; serializeJson(out, reply); return false; };
+  if (const char *problem = keyProblem()) return fail(problem);
+  if (!parseKeyBody(body, in)) return fail("Bad request");
+  uint8_t address[32];
+  const int slot = base58ToAccount(in["address"] | "", address) ? walletFind(address) : -1;
+  if (slot < 0) return fail("That wallet's key is not on the board");
+  const char *action = in["action"] | "";
+  if (strcmp(action, "show") && strcmp(action, "delete")) return fail("Bad request");
+  keyRequest = {};
+  keyRequest.action = !strcmp(action, "show") ? KeyAction::Show : KeyAction::Delete;
+  keyRequest.state = KeyState::Waiting;
+  keyRequest.slot = slot;
+  snprintf(keyRequest.code, sizeof(keyRequest.code), "%04lu", static_cast<unsigned long>(esp_random() % 10000UL));
+  uint8_t token[16];
+  esp_fill_random(token, sizeof(token));
+  hexEncode(token, sizeof(token), keyRequest.token);
+  accountToBase58(address, keyRequest.address);
+  requestKind = RequestKind::Key;
+  setPending(true);
+  requestReleased = false;
+  holdTracking = false;
+  requestedAt = millis();
+  logPrintf("BOOP_PENDING key %s %s\n", action, keyRequest.address);
+  drawScreen();
+  out["ok"] = true;
+  out["code"] = keyRequest.code;
+  out["token"] = keyRequest.token;
+  serializeJson(out, reply);
+  return true;
+}
+
+// POST /keys/take {"token"}: the request's state; once held, the key, one time.
+bool webKeyTake(const String &body, String &reply) {
+  JsonDocument out, in;
+  auto answer = [&](const char *state) { out["state"] = state; serializeJson(out, reply); return true; };
+  if (!parseKeyBody(body, in) || !keyRequest.token[0] || strcmp(in["token"] | "", keyRequest.token) != 0) {
+    out["error"] = "Unknown request";
+    serializeJson(out, reply);
+    return false;
+  }
+  if (keyRequest.state == KeyState::Waiting) return answer("waiting");
+  if (keyRequest.state == KeyState::Refused) return answer("refused");
+  if (keyRequest.state == KeyState::Done) return answer("done");
+  if (keyRequest.state != KeyState::Granted) return answer("refused");
+  if (!usbWired() || millis() - keyRequest.grantedAt > KEY_GRANT_MS) { keyRequest.state = KeyState::Refused; return answer("expired"); }
+  uint8_t seed[32];
+  char text[65];
+  const bool ok = walletSeed(keyRequest.slot, seed);
+  keyRequest.state = KeyState::Done;
+  memset(keyRequest.token, 0, sizeof(keyRequest.token));
+  if (!ok) return answer("unreadable");
+  hexEncode(seed, 32, text);
+  volatile uint8_t *wipe = seed;
+  for (size_t i = 0; i < sizeof(seed); ++i) wipe[i] = 0;
+  out["key"] = text;
+  memset(text, 0, sizeof(text));
+  return answer("shown");
 }
 
 bool webRetryPublish(String &reply) {
@@ -1712,6 +1936,22 @@ void approveRequest() {
     requestKind = RequestKind::Idle;
     signStatus = "Wi-Fi saved";
     logLine("BOOP_STATUS Wi-Fi saved");
+    drawScreen();
+    return;
+  }
+  if (requestKind == RequestKind::Key) {
+    setPending(false);
+    requestKind = RequestKind::Idle;
+    if (keyRequest.action == KeyAction::Show) {
+      keyRequest.state = KeyState::Granted;
+      keyRequest.grantedAt = millis();
+      signStatus = "Key on the page 1 min";
+    } else {
+      const bool deleted = walletDelete(keyRequest.slot);
+      keyRequest.state = deleted ? KeyState::Done : KeyState::Refused;
+      signStatus = deleted ? "Key deleted" : "Delete failed";
+    }
+    logPrintf("BOOP_KEY %s %s\n", keyRequest.action == KeyAction::Show ? "shown" : "deleted", keyRequest.address);
     drawScreen();
     return;
   }
@@ -2242,6 +2482,7 @@ void loop() {
         holdTracking = false;
         if (pending && requestKind == RequestKind::Payment) settleRequest(RecordState::Declined, "Declined");
         else if (pending && requestKind == RequestKind::Settings) cancelRequest("Wi-Fi not changed");
+        else if (pending && requestKind == RequestKind::Key) cancelRequest("Key request refused");
         else drawScreen();
       }
     } else if (armed) {

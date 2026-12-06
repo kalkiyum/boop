@@ -1,9 +1,10 @@
 # Boop handover
 
-Updated December 5, 2026 (M8: board watches the chain, setup hotspot, status page). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first. Sections below the line "History" are kept as written at the time and may be out of date.
+Updated December 6, 2026 (M9: board page redesign, agent editing, wallet keys). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first. Sections below the line "History" are kept as written at the time and may be out of date.
 
 ## Current position
 
+- December 6, M9 (branch `m9-board-ui`, from main `3736afa`): redesigned board page with agent/payee/budget editing (draft, review, one renewal with a hold) and agent wallet keys kept on the board (import from a Concordium Wallet export, show or delete after a hold). Flashed; read-only side verified live. Next with the user: plug the board's USB port, import W's key from `~/boop-secrets/` (or the wallet file), test show/delete, renew epoch 6 from the page, then the demo session and video. The page lives in `firmware/src/web_assets.h`; the mock server used for browser testing is not in the repo.
 - December 5, M8 (branch `m8-standalone-device`, stacked on `m5-dashboard`): the board, on Wi-Fi, reads its agents' wallets and the owner nonce itself (wallet-proxy, HTTPS) and shows payments / red alerts on the OLED; setup hotspot `Boop-Setup-XXXX` (password on the OLED, hold to confirm); read-only page http://boop.local. The board is on the user's Wi-Fi and this laptop is paired (`~/boop-secrets/wifi-pair.key`); Wi-Fi link verified live. Board is in beacon mode (`wifi-host -`). Next: epoch 5 session (activate, paid steps, trigger a red alert for the video, e.g. a wallet payment to an unlisted payee), then video. See `docs/MILESTONES.md` M8.
 - December 5: `npm run demo:live` is the demo entry point (seller + supervisor + interactive dashboard, see `docs/DEMO.md`). The board has Wi-Fi as a second link (now verified on the user's network). Scripts that touch the board take `supervisor` to borrow it. Next: pair Wi-Fi, activate epoch 5 from the dashboard, run every step over USB and Wi-Fi, then the video.
 

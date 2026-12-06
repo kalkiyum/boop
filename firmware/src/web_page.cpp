@@ -1,5 +1,6 @@
 #include "web_page.h"
 #include "wifi_link.h"
+#include "web_assets.h"
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
@@ -32,113 +33,13 @@ bool proposedScanned = false;
 uint32_t savedAt = 0;
 bool setupRequested = false; // from the status page while wired; opened after the reply is sent
 
-const char STYLE[] PROGMEM = R"CSS(
-:root{color-scheme:dark;--bg:#0b0d10;--card:#14181d;--line:#232a31;--text:#e8edf2;--muted:#8b97a3;--ok:#3ecf8e;--warn:#f5a524;--bad:#ff5c5c;--accent:#7aa2ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
-main{max-width:760px;margin:0 auto;padding:20px 16px 40px}h1{font-size:20px;margin:0}h2{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}.sub{color:var(--muted);font-size:13px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
-.pills{display:flex;flex-wrap:wrap;gap:8px}.pill{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--muted)}
-.pill b{color:var(--text);font-weight:600}.pill.ok b{color:var(--ok)}.pill.warn b{color:var(--warn)}.pill.bad b{color:var(--bad)}
-.big{font-size:26px;font-weight:650}.row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
-.bar{height:8px;background:#0e1114;border-radius:6px;overflow:hidden;margin:8px 0 4px}.bar i{display:block;height:100%;background:var(--accent)}
-.feed .item{padding:8px 0;border-top:1px solid var(--line)}.feed .item:first-child{border-top:0}.alert{color:var(--bad)}.muted{color:var(--muted)}
-code{font:12px ui-monospace,Menlo,monospace;color:var(--muted);word-break:break-all}a{color:var(--accent)}
-input,button{font:inherit;width:100%;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:#0e1114;color:var(--text);margin:6px 0}
-button{background:var(--accent);color:#08101f;font-weight:650;border:0;cursor:pointer}.note{font-size:13px;color:var(--muted)}
-button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}button:disabled{opacity:.5;cursor:default}
-.lock{display:flex;gap:10px;align-items:flex-start}.lock b{color:var(--warn)}.unlocked b{color:var(--ok)}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:4px 12px}.grid label{font-size:12px;color:var(--muted)}
-.agent{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}.code{font:600 20px ui-monospace,Menlo,monospace;letter-spacing:.08em;color:var(--warn)}
-)CSS";
-
-const char STATUS_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Boop</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<div class="top"><div><h1>Boop</h1><div class="sub" id="mode">This page is served by the board itself.</div></div><div class="sub" id="seen"></div></div>
-<div class="card"><div class="pills" id="pills"></div></div>
-<div class="card" id="controls"><h2>Renew and settings</h2><div id="lock"></div><div id="renew"></div><div id="publish"></div><div id="wifibox"></div></div>
-<div class="card"><h2>Today's permission</h2><div id="permit" class="muted">Loading…</div></div>
-<div class="card"><h2>Agents</h2><div id="agents"></div></div>
-<div class="card feed"><h2>Seen on chain by this board</h2><div id="feed"></div></div>
-<div class="card feed"><h2>Decisions on this board</h2><div id="records"></div></div>
-<div class="card"><h2>Accounts</h2><div id="accounts"></div></div>
-<p class="note">Nothing here signs anything: every change waits for a hold on the board, which shows what it will sign. Renewals are published on chain by the board itself, from the owner account. What the board shows from the chain comes from Concordium's public wallet-proxy and is for information only.</p>
-</main><script>
-const $=id=>document.getElementById(id);
-const el=(t,c,...k)=>{const e=document.createElement(t);if(c)e.className=c;for(const x of k)e.append(x instanceof Node?x:document.createTextNode(String(x)));return e};
-const ccd=m=>{const n=Number(m)/1e6;return (Math.round(n*1e6)/1e6)+' CCD'};
-const acct=a=>{const x=el('a','',el('code','',a));x.href='https://ccdexplorer.io/testnet/account/'+encodeURIComponent(a);x.target='_blank';x.rel='noreferrer';return x};
-const ago=(t,now)=>{if(!t||!now)return'';const s=Math.max(0,now-t);return s<60?s+'s ago':s<3600?Math.floor(s/60)+'m ago':Math.floor(s/3600)+'h ago'};
-const pill=(name,value,cls)=>el('span','pill '+cls,name+' ',el('b','',value));
-function render(s){
-  const p=$('pills');p.replaceChildren(
-    pill('Key',s.key?'ready':'missing',s.key?'ok':'bad'),
-    pill('Wi-Fi',({waiting:'connected',online:'connected',linked:'connected',joining:'joining…',off:'not set'}[s.wifi]||s.wifi)+(s.ssid?' · '+s.ssid:''),s.wifi==='off'||s.wifi==='joining'?'bad':'ok'),
-    pill('Laptop',s.wifi==='linked'?'linked':'not linked',s.wifi==='linked'?'ok':'warn'),
-    pill('Chain watch',s.chain,s.chain==='ok'?'ok':s.chain==='error'?'bad':'warn'),
-    pill('Request',s.request,s.request==='idle'?'':'warn'));
-  $('seen').textContent=s.seen+' seen · '+s.flagged+' flagged';
-  const b=s.bundle,pm=$('permit');
-  if(!b){pm.replaceChildren(el('div','alert','No permission loaded. Payments are blocked.'))}
-  else{const left=s.clock?b.expiresAt-s.clock:null;
-    const ends=left===null?'expiry time unknown':left<=0?'EXPIRED: renew from the laptop dashboard':'ends in '+Math.floor(left/3600)+'h '+Math.floor(left%3600/60)+'m';
-    const bar=el('div','bar',el('i'));bar.firstChild.style.width=Math.min(100,b.budget?100*b.spent/b.budget:0)+'%';
-    pm.replaceChildren(el('div','big','Epoch '+b.epoch),el('div',left!==null&&left<=0?'alert':'muted',ends),bar,el('div','muted',ccd(b.spent)+' of '+ccd(b.budget)+' spent by the owner account'))}
-  $('agents').replaceChildren(...(s.agents.length?s.agents.map(a=>el('div','row',el('div','',el('b','',a.id),el('div','muted','own wallet up to '+ccd(a.auto)+' each · countdown up to '+ccd(a.countdown)+' · hold up to '+ccd(a.hold)),el('div','muted','pays: '+a.payees.join(', '))),el('div','',ccd(a.spent)+' / '+ccd(a.day)))):[el('div','muted','None')]));
-  $('feed').replaceChildren(...(s.notices.length?s.notices.slice().reverse().map(n=>el('div','item'+(n.alert?' alert':''),el('b','',(n.alert?'⚠ ':'')+n.title),el('div','',n.line1+' · '+n.line2),el('div','muted',ago(n.time,s.clock)))):[el('div','muted',s.chain==='off'?'The board is not online yet.':'Nothing new since the board started watching.')]));
-  $('records').replaceChildren(...(s.records.length?s.records.slice().reverse().map(r=>el('div','item',el('b','',r.state+' '+ccd(r.amount)),el('span','muted',' · '+(r.funding?'top-up of ':'for ')+r.agent+(r.nonce?' · nonce '+r.nonce:'')))):[el('div','muted','No decisions this epoch.')]));
-  $('accounts').replaceChildren(el('div','row',el('span','muted','Owner'),acct(s.owner)),...s.agents.map(a=>el('div','row',el('span','muted',a.id+' wallet'),acct(a.wallet))));
-  controls(s);
-}
-let formKey='',sent=null;
-const micro=v=>{const t=String(v).trim();if(!/^\d+(\.\d{1,6})?$/.test(t))return null;const [w,f='']=t.split('.');return Number(w)*1e6+Number((f+'000000').slice(0,6))};
-const tx=h=>{const a=el('a','',el('code','',h));a.href='https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash='+encodeURIComponent(h);a.target='_blank';a.rel='noreferrer';return a};
-async function post(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}return j}
-function field(name,label,value){const i=el('input');i.name=name;i.inputMode='decimal';i.value=String(Number(value)/1e6);return el('div','',el('label','',label),i)}
-function controls(s){
-  $('mode').textContent=s.wired?'Served by the board. Wired to a computer: settings unlocked.':'Served by the board. Read-only: plug it into a computer to change settings.';
-  $('lock').replaceChildren(s.wired?el('div','lock unlocked',el('b','','● Wired'),el('span','note','You can renew and change settings here. The board shows each change and waits for your hold.')):
-    el('div','lock',el('b','','● Read-only'),el('span','note','Plug the board into a computer, on its USB port (not COM), to renew or change settings. Over Wi-Fi alone this page only shows.')));
-  const r=$('renew');
-  if(!s.wired||!s.bundle){if(formKey){formKey='';r.replaceChildren()}if(s.wired&&!s.bundle)r.replaceChildren(el('p','note',s.renewNote))}
-  else{const key=s.bundle.epoch+':'+s.agents.map(a=>a.id).join(',');
-    if(key!==formKey){formKey=key;
-      const f=el('form');f.append(el('p','note','A new 24-hour permission, starting now, with these limits (CCD). Spend counters start again at zero. Agents, wallets and payees stay as they are.'),
-        el('div','grid',field('budget','Total budget',s.bundle.budget)));
-      for(const a of s.agents){const g=el('div','agent',el('b','',a.id),el('div','grid',field('day','Per day',a.day),field('hold','Hold up to (each)',a.hold),field('countdown','Countdown up to',a.countdown),field('auto','Own wallet up to',a.auto),field('topup','Top-up up to',a.topup)));g.dataset.agent=a.id;f.append(g)}
-      const b=el('button','','Renew for 24 hours');f.append(b,el('div','note',''));f.onsubmit=e=>{e.preventDefault();renew(f)};r.replaceChildren(f)}
-    const b=r.querySelector('button'),m=r.querySelector('form>.note:last-child');
-    if(b)b.disabled=!s.canRenew;
-    if(m){if(s.pendingCode&&s.pendingRenewal){m.replaceChildren('Now on the board: RENEW epoch '+(s.bundle.epoch+1)+'. Let every page show, then hold only if it ends with ',el('span','code','Hold: '+s.pendingCode),'. Tap the button to refuse.')}
-      else if(!s.canRenew)m.textContent=s.renewNote;else if(!sent)m.textContent='The owner account pays the publishing fee (a few test CCD).'}}
-  const p=s.publish,pb=$('publish');
-  if(p.state==='none'||p.state==='laptop'||!p.epoch){pb.replaceChildren()}
-  else{const rows=[el('b','','Renewal epoch '+p.epoch+': '+p.state)];
-    if(p.tx)rows.push(el('div','',tx(p.tx)));if(p.state==='failed')rows.push(el('div','alert',p.error));
-    if(p.state==='on chain')rows.push(el('div','note','Agents and the laptop get it from ',(()=>{const a=el('a','','/bundle.json');a.href='/bundle.json';return a})(),'.'));
-    if(p.retry&&s.wired){const b=el('button','ghost','Publish again ('+p.tries+' of 3 tries used)');b.onclick=async()=>{b.disabled=true;const j=await post('/publish');if(j.error)pb.append(el('div','alert',j.error))};rows.push(b)}
-    pb.replaceChildren(el('div','agent',...rows))}
-  const w=$('wifibox');
-  if(!s.wired){w.replaceChildren()}else if(!w.firstChild){const b=el('button','ghost','Change Wi-Fi network');const m=el('div','note','');
-    b.onclick=async()=>{b.disabled=true;const j=await post('/wifi-setup');m.textContent=j.error||'The board is opening its setup hotspot: the name and password are on its screen. Join it from this device and the setup page opens.'};
-    w.replaceChildren(el('div','agent',b,m))}
-}
-async function renew(f){
-  const body={agents:{}},m=f.querySelector('form>.note:last-child');
-  const v=micro(f.querySelector('[name=budget]').value);if(v===null){m.textContent='Use numbers like 0.8';return}body.budget=v;
-  for(const g of f.querySelectorAll('.agent')){const e={};for(const i of g.querySelectorAll('input')){const x=micro(i.value);if(x===null){m.textContent='Use numbers like 0.05';return}e[i.name]=x}body.agents[g.dataset.agent]=e}
-  f.querySelector('button').disabled=true;sent=body;const j=await post('/renew',body);
-  m.textContent=j.error?j.error:'Sent. Check the board: it pages through the renewal for about '+j.seconds+' seconds, then shows Hold: '+j.code+'.';if(j.error)sent=null}
-async function tick(){try{const r=await fetch('/status.json',{cache:'no-store'});render(await r.json())}catch(e){$('permit').textContent='Board not reachable'}setTimeout(tick,3000)}
-tick();
-</script></body></html>)HTML";
-
 const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Boop setup</title><link rel="stylesheet" href="/style.css"></head><body><main>
-<h1>Set up Boop's Wi-Fi</h1><p class="sub">The board will join this network to watch the chain and reach your laptop. Nothing changes until you hold the button on the board.</p>
-<div class="card"><form id="f"><label class="note">Network</label><input name="ssid" id="ssid" list="nets" maxlength="32" required autocomplete="off"><datalist id="nets"></datalist>
-<label class="note">Password (empty for an open network)</label><input name="pass" id="pass" type="password" maxlength="63" autocomplete="off"><button>Send to the board</button></form>
-<div id="msg" class="note"></div></div></main><script>
+<title>Boop setup</title><link rel="stylesheet" href="/style.css"></head><body>
+<header class="bar"><div class="wrap bar-in"><span class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="ring" cx="16" cy="16" r="13.5"/><circle class="dot" cx="16" cy="16" r="6.5"/></svg>boop<small>setup</small></span></div></header>
+<main class="wrap stack" style="max-width:560px"><div><h1 style="font-size:26px">Connect Boop to your Wi-Fi</h1><p class="sub">The board joins this network to watch the chain and serve its page. Nothing changes until you hold the button on the board.</p></div>
+<div class="card"><form id="f"><div class="field"><label for="ssid">Network</label><input name="ssid" id="ssid" list="nets" maxlength="32" required autocomplete="off"><datalist id="nets"></datalist></div>
+<div class="field"><label for="pass">Password</label><input name="pass" id="pass" type="password" maxlength="63" autocomplete="off"><div class="help">Leave empty for an open network.</div></div><button class="pri" style="width:100%">Send to the board</button></form>
+<p id="msg" class="note" aria-live="polite"></p></div></main><script>
 const $=id=>document.getElementById(id);
 fetch('/scan').then(r=>r.json()).then(list=>{for(const n of list){const o=document.createElement('option');o.value=n;$('nets').append(o)}}).catch(()=>{});
 $('f').onsubmit=async e=>{e.preventDefault();const p=$('pass').value;if(p&&p.length<8){$('msg').textContent='A Wi-Fi password has at least 8 characters.';return}
@@ -268,6 +169,27 @@ void routes() {
     if (refuseForeign() || refusePost()) return;
     String reply;
     const bool ok = webRetryPublish(reply);
+    server.send(ok ? 200 : 409, "application/json", reply);
+  });
+  server.on("/keys/import", HTTP_POST, [] {
+    if (refuseForeign() || refusePost()) return;
+    String reply;
+    const bool ok = webKeyImport(server.arg("plain"), reply);
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(ok ? 200 : 409, "application/json", reply);
+  });
+  server.on("/keys/request", HTTP_POST, [] {
+    if (refuseForeign() || refusePost()) return;
+    String reply;
+    const bool ok = webKeyRequest(server.arg("plain"), reply);
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(ok ? 200 : 409, "application/json", reply);
+  });
+  server.on("/keys/take", HTTP_POST, [] {
+    if (refuseForeign() || refusePost()) return;
+    String reply;
+    const bool ok = webKeyTake(server.arg("plain"), reply);
+    server.sendHeader("Cache-Control", "no-store");
     server.send(ok ? 200 : 409, "application/json", reply);
   });
   server.on("/wifi-setup", HTTP_POST, [] {

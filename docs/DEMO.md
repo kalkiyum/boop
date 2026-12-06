@@ -98,9 +98,22 @@ On Wi-Fi the board does two things:
    a 4-digit code.
 3. The board shows `CHANGE WIFI? code NNNN`, the full network name and whether
    it was seen nearby. If the code matches, hold the button 1.5 s; a tap says no.
-4. Back on your Wi-Fi, open **http://boop.local**: the board's own read-only
-   page (permission and when it ends, budgets, what it saw on chain, its
-   decisions).
+4. Back on your Wi-Fi, open **http://boop.local** (or the board's IP): the
+   board's own page (permission and when it ends, budgets, agents, what it saw
+   on chain, its decisions). Over Wi-Fi it only shows.
+
+**Manage agents from the board's page** (board plugged into a computer on its
+USB port, not COM; the chip at the top says "Wired · editing on"):
+
+- Agents → Add wallet: in Concordium Wallet (testnet) add an account for the
+  agent, export its key, choose the file. The board keeps the key.
+- Agents → New agent / Edit / Remove, payees, daily budget: changes collect in
+  a draft. "Review and send" lists them; the board pages through the new
+  permission and signs after a hold, then publishes the commitment itself.
+- Show key: the page and the board show the same 4-digit code; hold, and the
+  key appears for a minute (Copy key, Download .signkey) to give to the agent.
+- A new agent also needs its identity badge from the laptop
+  (`npm run agent:register`), or sellers refuse it.
 
 **Pair this laptop** (for payment requests over Wi-Fi), with the board on USB:
 

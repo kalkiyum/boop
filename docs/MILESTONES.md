@@ -122,9 +122,18 @@ The PRD has the device on Wi-Fi reading its agents' wallets itself and beeping/d
 - [x] Wi-Fi setup from a phone: hotspot with the password on the OLED, network saved only after a hold. The user set up their network this way. Security review fixes since (per-proposal code on page and OLED, full name, 60-bit password, 10-minute limit, Host check) are flashed but the code comparison has not been used live yet.
 - [x] Read-only status page served by the board at http://boop.local. Live from the laptop; a foreign Host header is refused.
 - [x] Laptop pairing without a Wi-Fi password (`npm run wifi:pair -- PORT --key-only`) and a fixed supervisor address (`--host NAME PORT`) for a supervisor off the board's network. Both live against this laptop; a DNS name as host is not tested, and no remote server has been set up.
-- [ ] Renewing the daily permission without the laptop. Not built: the commitment is published by the laptop (account M's key); the board would need to submit transactions itself.
+- [x] Renewing the daily permission without the laptop. Built December 5: the board builds, signs after a hold and publishes the commitment from the owner account. Live: epoch 5 renewed from boop.local, RegisterData `1ebe2308…` finalized.
 
 Exit: with only power and Wi-Fi, the board shows its agents' payments and flags unapproved spending; payment requests can come from a supervisor that is not on the same network.
+
+## M9 Board page you can manage from — December 6 (branch `m9-board-ui`)
+
+Added at the user's request: the status page looked rough and could not add agents, payees or wallets.
+
+- [x] Redesigned page (served from flash, no external assets): Overview (permission time left, budget meter, renew), Agents (cards with limits, payees, wallet balance, key-on-board, badge), Activity, Settings; works on a phone. Seen live from the board over Wi-Fi (read-only) with no console errors; edit flows tested in Chrome against a local mock of the board's API.
+- [x] Editing as a draft: add, edit and remove agents (up to 4) and payees (up to 3), change the daily budget; a review lists every change, then one `/renew` with the whole agent list; the board validates each leaf with the same parser as signing and asks for a hold. Builds; refused while read-only (checked live). Not yet: a live renewal with an edited agent list.
+- [x] Agent wallet keys on the board: import from a Concordium Wallet export file or by pasting a key (owner key refused), show (hold, code, one-time token, copy or download `.signkey`) or delete (hold). Accounts are still created in Concordium Wallet (Concordium needs an identity). Refused while read-only (checked live). Not yet: import, show and delete on the wired board.
+- [ ] New agents still need a CIS-8004 badge from the laptop (`npm run agent:register`); without one, sellers refuse them. The page flags agents without a badge.
 
 ## Scope decisions
 

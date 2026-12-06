@@ -144,7 +144,8 @@ Added at the user's request: an agent that holds its own funded key can spend wi
 - [x] Deployed on testnet: `<13267,0>`, 1 CCD deposited by the owner. Rehearsal of every step on `<13268,0>` with a software key standing in for the board (evidence `docs/evidence/2026-12-06-vault-rehearsal.json`).
 - [x] Agent and seller vault mode (`payFrom: "vault"`); seller sponsors and submits vault payments with fee-drain checks; tests.
 - [x] Firmware: pause / resume / recall signed and sent by the board (3 s hold on the idle screen, page Vault card, serial); owner payments refused while paused. Builds; payload bytes match the SDK. Not flashed.
-- [ ] On the real board: flash, activate `<13267,0>` with a fresh board permission, agent buys from the vault, pause on the board stops the next purchase, resume.
+- [x] On the real board: flashed; `<13267,0>` activated with the board's epoch-6 permission; agent bought from the vault; pause and resume signed and sent by the board (evidence `docs/evidence/2026-12-06-vault-board.json`). Not yet seen live on this vault: a purchase refused while paused.
+- [ ] Above the auto cap, a vault agent is refused instead of asking the board (countdown/hold): not wired yet.
 - [ ] Docs for judges: DEMO and VIDEO steps for the vault.
 
 ## Scope decisions

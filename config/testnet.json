@@ -24,7 +24,8 @@
     "researcher": {
       "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
       "keyFile": "W.signkey",
-      "badge": "1632"
+      "badge": "1632",
+      "payFrom": "vault"
     }
   },
   "vault": {

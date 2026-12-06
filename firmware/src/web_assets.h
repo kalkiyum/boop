@@ -4,9 +4,12 @@
 // Balances are read by the browser from Concordium's public wallet-proxy and
 // shown as information only.
 
+// The Boop mascot (button with a check), redrawn from the brand logo, on a light tile.
+#define BOOP_LOGO_SVG R"SVG(<svg class="logo" viewBox="330 200 640 570" aria-hidden="true"><rect x="330" y="200" width="640" height="570" rx="120" fill="#faf8f5"/><g stroke="#12131a" stroke-linecap="round" stroke-linejoin="round"><path d="M428 445L366 590Q348 652 386 690Q455 745 622 745Q790 745 858 690Q896 652 878 590L816 445Z" fill="#12131a" stroke="none"/><path d="M440 505L404 600Q396 640 430 656L815 656Q849 640 840 600L804 505Z" fill="#faf8f5" stroke="none"/><path d="M430 660Q428 590 455 572Q480 560 520 572Q570 584 622 584Q674 584 724 572Q764 560 790 572Q816 590 815 660Z" fill="#12131a" stroke="none"/><path d="M530 648Q534 618 558 618Q582 618 586 648M668 648Q672 618 696 618Q720 618 724 648" fill="none" stroke="#faf8f5" stroke-width="11"/><ellipse cx="623" cy="462" rx="203" ry="92" fill="#faf8f5" stroke-width="24"/><ellipse cx="623" cy="459" rx="172" ry="76" fill="#6ff2a2" stroke-width="10"/><path d="M561 460L606 496L694 424" fill="none" stroke-width="22"/><path d="M770 246L748 312M878 300L822 356M926 402L862 418" fill="none" stroke-width="24"/></g></svg>)SVG"
+
 const char STYLE[] PROGMEM = R"CSS(
 :root{color-scheme:dark;--bg:#0a0d12;--s1:#10151c;--s2:#151b24;--s3:#1b2330;--line:#222b37;--text:#e8edf4;--muted:#93a0b2;--faint:#5d6878;
---pri:#f5b841;--on-pri:#1c1400;--ok:#3dd68c;--bad:#ff6b6b;--info:#7aa7ff;--r:14px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+--pri:#6ff2a2;--on-pri:#06170d;--warn:#f5b841;--ok:#6ff2a2;--bad:#ff6b6b;--info:#7aa7ff;--r:14px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;min-height:100dvh}
 a{color:var(--info);text-underline-offset:2px}h1,h2,h3{margin:0;line-height:1.25}h2{font-size:17px;font-weight:650}h3{font-size:15px;font-weight:650}
@@ -14,11 +17,11 @@ a{color:var(--info);text-underline-offset:2px}h1,h2,h3{margin:0;line-height:1.25
 .bar{position:sticky;top:0;z-index:20;background:rgba(10,13,18,.86);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .bar-in{display:flex;align-items:center;justify-content:space-between;gap:12px;height:60px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--text);text-decoration:none;font:800 25px/1 ui-rounded,"SF Pro Rounded",-apple-system,system-ui,sans-serif;letter-spacing:-.03em}
-.mark{width:30px;height:30px;flex:none}.mark .ring{fill:none;stroke:var(--pri);stroke-width:2.5}.mark .dot{fill:var(--pri)}
+.logo{width:44px;height:39px;flex:none;display:block}
 .brand small{font:600 11px/1 var(--mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase;border:1px solid var(--line);border-radius:6px;padding:4px 6px}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);white-space:nowrap}
-.chip.ok{color:var(--ok);border-color:rgba(61,214,140,.35);background:rgba(61,214,140,.08)}.chip.bad{color:var(--bad);border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.08)}
-.chip.warn{color:var(--pri);border-color:rgba(245,184,65,.35);background:rgba(245,184,65,.08)}.chip.info{color:var(--info);border-color:rgba(122,167,255,.35)}
+.chip.ok{color:var(--ok);border-color:rgba(111,242,162,.35);background:rgba(111,242,162,.08)}.chip.bad{color:var(--bad);border-color:rgba(255,107,107,.35);background:rgba(255,107,107,.08)}
+.chip.warn{color:var(--warn);border-color:rgba(245,184,65,.35);background:rgba(245,184,65,.08)}.chip.info{color:var(--info);border-color:rgba(122,167,255,.35)}
 .chip svg{width:14px;height:14px}
 .tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
 .tab{appearance:none;background:none;border:0;color:var(--muted);font-family:inherit;font-size:15px;font-weight:600;line-height:1;padding:14px 12px 13px;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;min-height:44px}
@@ -39,7 +42,7 @@ main{padding:20px 0 120px}section[hidden]{display:none}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 button,.btn{appearance:none;font-family:inherit;font-size:15px;font-weight:600;line-height:1.1;border-radius:10px;border:1px solid transparent;padding:0 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background .15s,border-color .15s,opacity .15s;text-decoration:none;touch-action:manipulation;white-space:nowrap}
 button svg,.btn svg{width:17px;height:17px;flex:none}
-.pri{background:var(--pri);color:var(--on-pri)}.pri:hover{background:#ffc75a}
+.pri{background:var(--pri);color:var(--on-pri)}.pri:hover{background:#94f7bb}
 .ghost{background:transparent;color:var(--text);border-color:var(--line)}.ghost:hover{background:var(--s2);border-color:#2e3947}
 .danger{background:transparent;color:var(--bad);border-color:rgba(255,107,107,.35)}.danger:hover{background:rgba(255,107,107,.08)}
 .icon{min-height:36px;min-width:36px;padding:0 8px;background:transparent;border-color:transparent;color:var(--muted)}.icon:hover{color:var(--text);background:var(--s2)}
@@ -50,7 +53,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tile{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:14px}
 .tile .k{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}.tile .k svg{width:16px;height:16px}
 .tile .v{margin-top:6px;font-weight:650;display:flex;align-items:center;gap:8px}.tile .s{font-size:13px;color:var(--muted);margin:2px 0 0 16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(61,214,140,.15)}.dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(255,107,107,.15)}.dot.warn{background:var(--pri)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(111,242,162,.15)}.dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(255,107,107,.15)}.dot.warn{background:var(--warn)}
 .list>*+*{border-top:1px solid var(--line)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0}.row:first-child{padding-top:0}.row:last-child{padding-bottom:0}
 .who{display:flex;align-items:center;gap:12px;min-width:0}.who>div{min-width:0}
@@ -69,8 +72,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .feed .alert .ic{background:rgba(255,107,107,.14);color:var(--bad)}.feed .alert b{color:var(--bad)}
 .banner{border-radius:var(--r);padding:16px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:16px}
 .banner.hold{background:rgba(245,184,65,.1);border:1px solid rgba(245,184,65,.4)}.banner.bad{background:rgba(255,107,107,.1);border:1px solid rgba(255,107,107,.4)}
-.banner .code{font:700 26px/1 var(--mono);letter-spacing:.12em;color:var(--pri);background:var(--bg);padding:10px 14px;border-radius:10px}
-.pulse{width:12px;height:12px;border-radius:50%;background:var(--pri);animation:p 1.4s ease-out infinite;flex:none}@keyframes p{0%{box-shadow:0 0 0 0 rgba(245,184,65,.6)}100%{box-shadow:0 0 0 14px rgba(245,184,65,0)}}
+.banner .code{font:700 26px/1 var(--mono);letter-spacing:.12em;color:var(--warn);background:var(--bg);padding:10px 14px;border-radius:10px}
+.pulse{width:12px;height:12px;border-radius:50%;background:var(--warn);animation:p 1.4s ease-out infinite;flex:none}@keyframes p{0%{box-shadow:0 0 0 0 rgba(245,184,65,.6)}100%{box-shadow:0 0 0 14px rgba(245,184,65,0)}}
 .draftbar{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:rgba(16,21,28,.96);border-top:1px solid rgba(245,184,65,.45);backdrop-filter:blur(10px)}
 .draftbar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 dialog{border:1px solid var(--line);border-radius:18px;background:var(--s1);color:var(--text);padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
@@ -88,16 +91,16 @@ input[aria-invalid=true]{border-color:var(--bad)}textarea{font-family:var(--mono
 .payrow{display:grid;grid-template-columns:1fr 1.6fr auto;gap:8px;align-items:start;margin-bottom:8px}@media(max-width:520px){.payrow{grid-template-columns:1fr auto}.payrow .pa{grid-column:1/-1;grid-row:2}}
 .change{display:flex;gap:10px;padding:10px 0;font-size:14px}.change+.change{border-top:1px solid var(--line)}
 .secret{background:var(--bg);border:1px dashed rgba(245,184,65,.5);border-radius:10px;padding:12px;font:14px/1.5 var(--mono);word-break:break-all;user-select:all}
-.big-code{font:700 34px/1 var(--mono);letter-spacing:.14em;color:var(--pri);text-align:center;padding:18px;background:var(--bg);border-radius:12px;margin:12px 0}
+.big-code{font:700 34px/1 var(--mono);letter-spacing:.14em;color:var(--warn);text-align:center;padding:18px;background:var(--bg);border-radius:12px;margin:12px 0}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:50;background:var(--s3);border:1px solid var(--line);border-radius:12px;padding:10px 16px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
-.note{font-size:14px;color:var(--muted)}.sub{color:var(--muted);font-size:14px}.code{font:700 22px var(--mono);letter-spacing:.1em;color:var(--pri)}
+.note{font-size:14px;color:var(--muted)}.sub{color:var(--muted);font-size:14px}.code{font:700 22px var(--mono);letter-spacing:.1em;color:var(--warn)}
 @media(max-width:520px){.tiles{grid-template-columns:1fr 1fr}.display{font-size:36px}.card{padding:16px}.hero{padding:18px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 )CSS";
 
 const char STATUS_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a0d12"><title>Boop</title><link rel="stylesheet" href="/style.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='none' stroke='%23f5b841' stroke-width='3'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23f5b841'/%3E%3C/svg%3E"></head><body>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="330 200 640 570"%3E%3Crect x="330" y="200" width="640" height="570" rx="120" fill="#faf8f5"/%3E%3Cg stroke="#12131a" stroke-linecap="round" stroke-linejoin="round"%3E%3Cpath d="M428 445L366 590Q348 652 386 690Q455 745 622 745Q790 745 858 690Q896 652 878 590L816 445Z" fill="#12131a" stroke="none"/%3E%3Cpath d="M440 505L404 600Q396 640 430 656L815 656Q849 640 840 600L804 505Z" fill="#faf8f5" stroke="none"/%3E%3Cpath d="M430 660Q428 590 455 572Q480 560 520 572Q570 584 622 584Q674 584 724 572Q764 560 790 572Q816 590 815 660Z" fill="#12131a" stroke="none"/%3E%3Cpath d="M530 648Q534 618 558 618Q582 618 586 648M668 648Q672 618 696 618Q720 618 724 648" fill="none" stroke="#faf8f5" stroke-width="11"/%3E%3Cellipse cx="623" cy="462" rx="203" ry="92" fill="#faf8f5" stroke-width="24"/%3E%3Cellipse cx="623" cy="459" rx="172" ry="76" fill="#6ff2a2" stroke-width="10"/%3E%3Cpath d="M561 460L606 496L694 424" fill="none" stroke-width="22"/%3E%3Cpath d="M770 246L748 312M878 300L822 356M926 402L862 418" fill="none" stroke-width="24"/%3E%3C/g%3E%3C/svg%3E"></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M16 7l3 3M14 9l2 2"/></symbol>
 <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0"/><circle cx="12" cy="20" r="1" fill="currentColor"/></symbol>
@@ -118,7 +121,7 @@ const char STATUS_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><
 <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol>
 </defs></svg>
 <header class="bar"><div class="wrap bar-in">
-<a class="brand" href="#overview" aria-label="Boop, overview"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="ring" cx="16" cy="16" r="13.5"/><circle class="dot" cx="16" cy="16" r="6.5"/></svg>boop<small>testnet</small></a>
+<a class="brand" href="#overview" aria-label="Boop, overview">)HTML" BOOP_LOGO_SVG R"HTML(boop<small>testnet</small></a>
 <span id="mode" class="chip">Connecting…</span></div>
 <nav class="wrap tabs" role="tablist" aria-label="Sections">
 <button class="tab" role="tab" id="t-overview" aria-controls="overview">Overview</button>

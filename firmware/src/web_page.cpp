@@ -37,7 +37,7 @@ bool setupRequested = false; // from the status page while wired; opened after t
 
 const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Boop setup</title><link rel="stylesheet" href="/style.css"></head><body>
-<header class="bar"><div class="wrap bar-in"><span class="brand"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle class="ring" cx="16" cy="16" r="13.5"/><circle class="dot" cx="16" cy="16" r="6.5"/></svg>boop<small>setup</small></span></div></header>
+<header class="bar"><div class="wrap bar-in"><span class="brand">)HTML" BOOP_LOGO_SVG R"HTML(boop<small>setup</small></span></div></header>
 <main class="wrap stack" style="max-width:560px"><div><h1 style="font-size:26px">Connect Boop to your Wi-Fi</h1><p class="sub">The board joins this network to watch the chain and serve its page. Nothing changes until you hold the button on the board.</p></div>
 <div class="card"><form id="f"><div class="field"><label for="ssid">Network</label><input name="ssid" id="ssid" list="nets" maxlength="32" required autocomplete="off"><datalist id="nets"></datalist></div>
 <div class="field"><label for="pass">Password</label><input name="pass" id="pass" type="password" maxlength="63" autocomplete="off"><div class="help">Leave empty for an open network.</div></div><button class="pri" style="width:100%">Send to the board</button></form>

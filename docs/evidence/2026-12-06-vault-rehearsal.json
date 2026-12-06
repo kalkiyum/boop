@@ -1,0 +1,140 @@
+{
+  "note": "Rehearsal: owner and board key are the sponsor account, signed in software. Proves the contract on testnet, not the board.",
+  "module": "af0b7301d01399a085651cd1cb1b033e62b46be398dcb95ee18c523a55c4ce89",
+  "vault": "<13268,0>",
+  "steps": [
+    {
+      "step": "created",
+      "vault": "<13268,0>",
+      "transaction": "cf72f84280cd6bc11b73d77ba2f8627c2c1fbe9a62fdea39990fc4308bd23c83"
+    },
+    {
+      "step": "pay before any permission",
+      "refusedBy": "vault",
+      "reason": "no_permission"
+    },
+    {
+      "step": "deposit",
+      "amount": "0.3 CCD",
+      "transaction": "5335636699dd786494e1f567088d007f2b5c73fbefe8c31f3b96adcc71641909"
+    },
+    {
+      "step": "activate",
+      "epoch": 1,
+      "transaction": "74ce0254a545ad65a92781cf7fda4272a7edcd789b3f8467c60c7c79e1c5d56f",
+      "events": [
+        {
+          "type": "activated",
+          "epoch": "1",
+          "expiresAt": "1796574532"
+        }
+      ]
+    },
+    {
+      "step": "agent pays 0.05 CCD from the vault (sponsored)",
+      "transaction": "0ef22424498d84cdf2b684fc471b279b0263a21f9b35630cffd1e01420db5237",
+      "outcome": {
+        "state": "finalized",
+        "sender": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
+        "recipient": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+        "amount": "50000",
+        "memo": "58ade1d855f53f310502ef518f2141d1004cefa26b7c116c5425f7e10cbfebfb"
+      },
+      "agentBalanceChange": "0",
+      "payeeBalanceChange": "50000"
+    },
+    {
+      "step": "over the auto cap",
+      "refusedBy": "vault",
+      "reason": "amount_over_cap"
+    },
+    {
+      "step": "payee not listed",
+      "refusedBy": "vault",
+      "reason": "payee_not_allowed"
+    },
+    {
+      "step": "leaf edited by the agent",
+      "refusedBy": "vault",
+      "reason": "bad_proof"
+    },
+    {
+      "step": "pause",
+      "nonce": "1",
+      "transaction": "1f033cf95ea6f477bcd14eccc66dc2fac11c2f2b22cf9fde8f8ca24214b77154",
+      "events": [
+        {
+          "type": "paused",
+          "nonce": "1"
+        }
+      ]
+    },
+    {
+      "step": "pay while paused",
+      "refusedBy": "vault",
+      "reason": "paused"
+    },
+    {
+      "step": "resume with a used nonce",
+      "refusedBy": "vault",
+      "reason": "stale_nonce"
+    },
+    {
+      "step": "resume signed by another key",
+      "refusedBy": "vault",
+      "reason": "bad_signature"
+    },
+    {
+      "step": "resume",
+      "nonce": "2",
+      "transaction": "6ebf7b15208c474fb7a6ef963d15d525b877a31d56c198e84b1bf6567f7fca2c",
+      "events": [
+        {
+          "type": "resumed",
+          "nonce": "2"
+        }
+      ]
+    },
+    {
+      "step": "agent pays 0.03 CCD after resume",
+      "transaction": "f89e1bb7283e4005e7255be0e08f9c5d0e109122ccce57d22b8c5fb10cb49137",
+      "outcome": {
+        "state": "finalized",
+        "sender": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
+        "recipient": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+        "amount": "30000",
+        "memo": "933dd69f5dbfbc7c7dcc43422723bd9328dcae8275197316166aa1b9ca3da201"
+      }
+    },
+    {
+      "step": "over the agent budget for the day",
+      "refusedBy": "vault",
+      "reason": "over_agent_budget"
+    },
+    {
+      "step": "recall",
+      "nonce": "3",
+      "transaction": "6f96c393cab064840df9b6f34461d9c59be5828161a8c87fe251f706251befe7",
+      "events": [
+        {
+          "type": "recalled",
+          "nonce": "3",
+          "amount": "220000"
+        }
+      ]
+    },
+    {
+      "step": "after recall",
+      "recalled": "220000",
+      "vaultBalance": "0",
+      "paused": true,
+      "spent": [
+        {
+          "agent": "researcher",
+          "epoch": "1",
+          "amount": "80000"
+        }
+      ]
+    }
+  ]
+}

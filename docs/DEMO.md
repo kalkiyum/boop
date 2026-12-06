@@ -98,9 +98,22 @@ On Wi-Fi the board does two things:
    a 4-digit code.
 3. The board shows `CHANGE WIFI? code NNNN`, the full network name and whether
    it was seen nearby. If the code matches, hold the button 1.5 s; a tap says no.
-4. Back on your Wi-Fi, open **http://boop.local**: the board's own read-only
-   page (permission and when it ends, budgets, what it saw on chain, its
-   decisions).
+4. Back on your Wi-Fi, open **http://boop.local** (or the board's IP): the
+   board's own page (permission and when it ends, budgets, agents, what it saw
+   on chain, its decisions). Over Wi-Fi it only shows.
+
+**Manage agents from the board's page** (board plugged into a computer on its
+USB port, not COM; the chip at the top says "Wired · editing on"):
+
+- Agents → Add wallet: in Concordium Wallet (testnet) add an account for the
+  agent, export its key, choose the file. The board keeps the key.
+- Agents → New agent / Edit / Remove, payees, daily budget: changes collect in
+  a draft. "Review and send" lists them; the board pages through the new
+  permission and signs after a hold, then publishes the commitment itself.
+- Show key: the page and the board show the same 4-digit code; hold, and the
+  key appears for a minute (Copy key, Download .signkey) to give to the agent.
+- A new agent also needs its identity badge from the laptop
+  (`npm run agent:register`), or sellers refuse it.
 
 **Pair this laptop** (for payment requests over Wi-Fi), with the board on USB:
 
@@ -140,3 +153,27 @@ npm run audit:anchor && npm run audit:verify
 
 The dashboard writes each new permission to `.boop-state/policies/epoch-N.json`,
 one above the highest epoch the board or laptop has seen.
+
+## 7. The vault: agents pay from a contract the board controls (M11)
+
+The vault `<13267,0>` holds the agents' money on testnet. It pays only within
+today's board-signed permission, and only the board can pause, resume or
+recall it. With the board wired and today's permission renewed from its page:
+
+```sh
+npm run vault -- status                                       # balance, paused, permission
+npm run vault -- deposit 1 --submit                           # owner key A adds 1 CCD
+npm run vault -- activate http://boop.local/bundle.json       # dry run: does the vault accept it?
+npm run vault -- activate http://boop.local/bundle.json --submit
+```
+
+Set `"payFrom": "vault"` for the agent in `config/testnet.json`, start the
+seller, then `npm run agent:buy -- BUNDLE researcher chain-parameters`: the
+payment comes from the vault and the agent's own wallet does not change.
+
+To stop the agents: hold the board's button for 3 seconds on its idle screen,
+or press Pause agents on its page, then hold to confirm. The board sends the
+pause from the owner account; the next `agent:buy` is refused by the vault
+(`paused`). Hold 3 seconds again (or Resume on the wired page) to resume.
+Recall all to owner (wired page) sends the whole vault balance back to the
+owner account and leaves it paused.

@@ -1,0 +1,23 @@
+[package]
+name = "boop-vault"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Boop vault: agent payments within a board-signed daily permission, paused and resumed only by the board"
+
+[dependencies]
+concordium-std = "11"
+
+[dev-dependencies]
+concordium-smart-contract-testing = "5"
+ed25519-dalek = "2"
+sha2 = "0.10"
+serde_json = "1"
+hex = "0.4"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1

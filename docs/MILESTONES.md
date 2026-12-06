@@ -122,21 +122,49 @@ The PRD has the device on Wi-Fi reading its agents' wallets itself and beeping/d
 - [x] Wi-Fi setup from a phone: hotspot with the password on the OLED, network saved only after a hold. The user set up their network this way. Security review fixes since (per-proposal code on page and OLED, full name, 60-bit password, 10-minute limit, Host check) are flashed but the code comparison has not been used live yet.
 - [x] Read-only status page served by the board at http://boop.local. Live from the laptop; a foreign Host header is refused.
 - [x] Laptop pairing without a Wi-Fi password (`npm run wifi:pair -- PORT --key-only`) and a fixed supervisor address (`--host NAME PORT`) for a supervisor off the board's network. Both live against this laptop; a DNS name as host is not tested, and no remote server has been set up.
-- [ ] Renewing the daily permission without the laptop. Not built: the commitment is published by the laptop (account M's key); the board would need to submit transactions itself.
+- [x] Renewing the daily permission without the laptop. Built December 5: the board builds, signs after a hold and publishes the commitment from the owner account. Live: epoch 5 renewed from boop.local, RegisterData `1ebe2308…` finalized.
 
 Exit: with only power and Wi-Fi, the board shows its agents' payments and flags unapproved spending; payment requests can come from a supervisor that is not on the same network.
 
+## M9 Board page you can manage from — December 6 (branch `m9-board-ui`)
+
+Added at the user's request: the status page looked rough and could not add agents, payees or wallets.
+
+- [x] Redesigned page (served from flash, no external assets): Overview (permission time left, budget meter, renew), Agents (cards with limits, payees, wallet balance, key-on-board, badge), Activity, Settings; works on a phone. Seen live from the board over Wi-Fi (read-only) with no console errors; edit flows tested in Chrome against a local mock of the board's API.
+- [x] Editing as a draft: add, edit and remove agents (up to 4) and payees (up to 3), change the daily budget; a review lists every change, then one `/renew` with the whole agent list; the board validates each leaf with the same parser as signing and asks for a hold. Builds; refused while read-only (checked live). Epoch 6 renewed from the page and published by the board (tx `be571fa6…86d2`, on chain). Not yet confirmed: a renewal with an edited agent list.
+- [x] Agent wallet keys on the board: import from a Concordium Wallet export file or by pasting a key (owner key refused; saved after a hold), show (hold, code, one-time token, copy or download `.signkey`) or delete (hold). Accounts are still created in Concordium Wallet (Concordium needs an identity). Refused while read-only (checked live). Not yet: import, show and delete on the wired board.
+- [x] Light theme matching the logo: paper background, mint and ink, Poppins Bold headings served from the board (OFL). Seen live at desktop and phone width.
+- [ ] New agents still need a CIS-8004 badge from the laptop (`npm run agent:register`); without one, sellers refuse them. The page flags agents without a badge.
+
+## M11 Vault: the board controls agent money on chain — December 6 (branch `m11-vault`)
+
+Added at the user's request: an agent that holds its own funded key can spend without the board, so the board must control the money itself.
+
+- [x] Contract `boop_vault`: pays agents only within the board-signed permission (leaf proof, payee list, auto cap, per-agent and total day budget, valid now); pause / resume / recall only with the board's signature; 13 local tests.
+- [x] Deployed on testnet: `<13267,0>`, 1 CCD deposited by the owner. Rehearsal of every step on `<13268,0>` with a software key standing in for the board (evidence `docs/evidence/2026-12-06-vault-rehearsal.json`).
+- [x] Agent and seller vault mode (`payFrom: "vault"`); seller sponsors and submits vault payments with fee-drain checks; tests.
+- [x] Firmware: pause / resume / recall signed and sent by the board (3 s hold on the idle screen, page Vault card, serial); owner payments refused while paused. Builds; payload bytes match the SDK. Not flashed.
+- [x] On the real board: flashed; `<13267,0>` activated with the board's epoch-6 permission; agent bought from the vault; pause and resume signed and sent by the board (evidence `docs/evidence/2026-12-06-vault-board.json`).; while paused both a vault purchase (refused by the vault) and a board payment (refused by the board on arrival) were refused live.
+- [x] Above the auto cap, a vault agent asks the board (supervisor running): seen live, 0.10 CCD approved by hold and paid by the owner account, 0.30 CCD declined on the board, then approved by hold and paid. Small payments come from the vault, larger ones from the owner account after the board's countdown or hold. The vault and the board keep separate day counters (TRUST, known limits).
+- [ ] Docs for judges: DEMO and VIDEO steps for the vault.
+
 ## Scope decisions
 
-No voice approval, offline pool, wearable, mainnet, vault, full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
+No voice approval, offline pool, wearable, mainnet, (vault: added on December 6 at the user's request, M11), full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
 
 ## Carryover for November 25
 
 User requested pausing on November 24. Resume with OLED/button wiring, USB connection and physical firmware validation, then hardware signing and testnet proof. M1 remains incomplete; M2 depends on its exit gates. Remaining milestones are unchanged.
 
-## Immediate next tasks
+## Immediate next tasks (December 6, deadline December 9 23:59 UTC = December 10 05:29 IST)
 
-1. Review and merge PR #5 (M4), then #6 (M5–M7), then the M8 PR.
-2. Epoch 5 session with the user: activate, paid steps (0.3 hold first), trigger a red alert on the board for the video.
-3. Add a dedicated sponsor/publisher account so the main account is not both fee payer and payee.
-4. Consider scanning commitments instead of trusting the latest epoch the seller happened to see.
+Checked against the PRD and the final submission rules (six required fields; scoring: technical 30%, usefulness 25%, creativity 20%, judge can run the core flow 15%, presentation 10%).
+
+0. M11 vault on the real board (see M11), then decide by the evening of December 8 whether the demo uses it.
+1. Wired board session: import, show and delete a key; renew with an edited agent list; tap to stop Wi-Fi setup; trigger a red alert live (agent wallet pays an unlisted payee); one supervised and one hold payment; `audit:anchor`. Epoch 6 ends 2026-12-07 09:26 UTC.
+2. Solder the OLED wiring before filming.
+3. Update `docs/SUBMISSION.md` (M8/M9, current evidence table with CCDExplorer links, agent #1632, registry `<12802,0>`), `docs/VIDEO.md` (board page and standalone board) and the README.
+4. Record the video (3 minutes at most).
+5. A path for judges without the board: `npm run demo` and the video, stated in the README.
+6. Merge PR #8 into main, make main the GitHub default branch (now `plan-boop-build-6f2ad749`, which stops at M1), rescan history for secrets, then the user makes the repository public.
+7. Submit on encodeclub.com: details, repo, video, testnet link, components, path to mainnet.

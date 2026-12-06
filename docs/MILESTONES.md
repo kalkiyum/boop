@@ -144,9 +144,14 @@ No voice approval, offline pool, wearable, mainnet, vault, full MCP/A2A implemen
 
 User requested pausing on November 24. Resume with OLED/button wiring, USB connection and physical firmware validation, then hardware signing and testnet proof. M1 remains incomplete; M2 depends on its exit gates. Remaining milestones are unchanged.
 
-## Immediate next tasks
+## Immediate next tasks (December 6, deadline December 9 23:59 UTC = December 10 05:29 IST)
 
-1. Review and merge PR #5 (M4), then #6 (M5–M7), then the M8 PR.
-2. Epoch 5 session with the user: activate, paid steps (0.3 hold first), trigger a red alert on the board for the video.
-3. Add a dedicated sponsor/publisher account so the main account is not both fee payer and payee.
-4. Consider scanning commitments instead of trusting the latest epoch the seller happened to see.
+Checked against the PRD and the final submission rules (six required fields; scoring: technical 30%, usefulness 25%, creativity 20%, judge can run the core flow 15%, presentation 10%).
+
+1. Wired board session: import, show and delete a key; renew with an edited agent list; tap to stop Wi-Fi setup; trigger a red alert live (agent wallet pays an unlisted payee); one supervised and one hold payment; `audit:anchor`. Epoch 6 ends 2026-12-07 09:26 UTC.
+2. Solder the OLED wiring before filming.
+3. Update `docs/SUBMISSION.md` (M8/M9, current evidence table with CCDExplorer links, agent #1632, registry `<12802,0>`), `docs/VIDEO.md` (board page and standalone board) and the README.
+4. Record the video (3 minutes at most).
+5. A path for judges without the board: `npm run demo` and the video, stated in the README.
+6. Merge PR #8 into main, make main the GitHub default branch (now `plan-boop-build-6f2ad749`, which stops at M1), rescan history for secrets, then the user makes the repository public.
+7. Submit on encodeclub.com: details, repo, video, testnet link, components, path to mainnet.

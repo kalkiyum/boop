@@ -45,3 +45,4 @@ bool webBundleJson(String &out, bool draft);
 bool webKeyImport(const String &body, String &reply);
 bool webKeyRequest(const String &body, String &reply);
 bool webKeyTake(const String &body, String &reply);
+bool webVaultRequest(const String &body, String &reply);

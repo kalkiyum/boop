@@ -136,9 +136,20 @@ Added at the user's request: the status page looked rough and could not add agen
 - [x] Light theme matching the logo: paper background, mint and ink, Poppins Bold headings served from the board (OFL). Seen live at desktop and phone width.
 - [ ] New agents still need a CIS-8004 badge from the laptop (`npm run agent:register`); without one, sellers refuse them. The page flags agents without a badge.
 
+## M11 Vault: the board controls agent money on chain — December 6 (branch `m11-vault`)
+
+Added at the user's request: an agent that holds its own funded key can spend without the board, so the board must control the money itself.
+
+- [x] Contract `boop_vault`: pays agents only within the board-signed permission (leaf proof, payee list, auto cap, per-agent and total day budget, valid now); pause / resume / recall only with the board's signature; 13 local tests.
+- [x] Deployed on testnet: `<13267,0>`, 1 CCD deposited by the owner. Rehearsal of every step on `<13268,0>` with a software key standing in for the board (evidence `docs/evidence/2026-12-06-vault-rehearsal.json`).
+- [x] Agent and seller vault mode (`payFrom: "vault"`); seller sponsors and submits vault payments with fee-drain checks; tests.
+- [x] Firmware: pause / resume / recall signed and sent by the board (3 s hold on the idle screen, page Vault card, serial); owner payments refused while paused. Builds; payload bytes match the SDK. Not flashed.
+- [ ] On the real board: flash, activate `<13267,0>` with a fresh board permission, agent buys from the vault, pause on the board stops the next purchase, resume.
+- [ ] Docs for judges: DEMO and VIDEO steps for the vault.
+
 ## Scope decisions
 
-No voice approval, offline pool, wearable, mainnet, vault, full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
+No voice approval, offline pool, wearable, mainnet, (vault: added on December 6 at the user's request, M11), full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
 
 ## Carryover for November 25
 
@@ -148,6 +159,7 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 Checked against the PRD and the final submission rules (six required fields; scoring: technical 30%, usefulness 25%, creativity 20%, judge can run the core flow 15%, presentation 10%).
 
+0. M11 vault on the real board (see M11), then decide by the evening of December 8 whether the demo uses it.
 1. Wired board session: import, show and delete a key; renew with an edited agent list; tap to stop Wi-Fi setup; trigger a red alert live (agent wallet pays an unlisted payee); one supervised and one hold payment; `audit:anchor`. Epoch 6 ends 2026-12-07 09:26 UTC.
 2. Solder the OLED wiring before filming.
 3. Update `docs/SUBMISSION.md` (M8/M9, current evidence table with CCDExplorer links, agent #1632, registry `<12802,0>`), `docs/VIDEO.md` (board page and standalone board) and the README.

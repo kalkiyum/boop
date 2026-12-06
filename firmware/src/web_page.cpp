@@ -186,6 +186,13 @@ void routes() {
     const bool ok = webRetryPublish(reply);
     server.send(ok ? 200 : 409, "application/json", reply);
   });
+  server.on("/vault", HTTP_POST, [] {
+    if (refuseForeign() || refusePost()) return;
+    String reply;
+    const bool ok = webVaultRequest(server.arg("plain"), reply);
+    server.sendHeader("Cache-Control", "no-store");
+    server.send(ok ? 200 : 409, "application/json", reply);
+  });
   server.on("/keys/import", HTTP_POST, [] {
     if (refuseForeign() || refusePost()) return;
     String reply;

@@ -26,6 +26,10 @@ Bundle v3 (`boop:bundle:v3`, `boop:leaf:v3`) adds two per-payment thresholds per
 
 Limits: chain time is host-reported (the chain enforces the real expiry); a button that fails after the last press is only bounded by the run of three; a malicious host can mint new request ids, bounded by the caps; 32 request records per epoch, also used by cancelled requests. The device signature is one of two keys on a 1-of-2 account, so this is not exclusive custody.
 
+## Vault: agent money held by a contract the board controls (M11, December 6)
+
+`contracts/vault` (`boop_vault`) on testnet at `<13267,0>`. The owner deposits CCD. Each day the board's signed permission envelope (the same 175 bytes as the bundle) is submitted to `activate`; the contract checks the board's account-message signature against the owner account's credential 0 key 1 on chain. An agent calls `pay` with its leaf, Merkle proof, payee, amount and request id; the contract checks proof against the active root, payee list, auto cap, the agent's and the total day budget, validity time and pause, then transfers from its balance. The seller sponsors the transaction (agent pays no fee) and accepts it only if it pays this seller from this vault. The board signs `admin` messages (pause, resume, recall) and sends them itself from the owner account through wallet-proxy, after a hold. While paused, nothing pays from the vault and the board refuses owner payments too. Laptop side: `packages/concordium/src/vault.ts`, `npm run vault`, agents with `"payFrom": "vault"`.
+
 ## Agent wallets, purchases and bundle v2 (December 2, run live in M3)
 
 Bundle v2 (`boop:bundle:v2`, `boop:leaf:v2`) adds three values to each leaf: the agent's own wallet, its CIS-8004 badge id and a wallet balance cap. Order per-payment cap ≤ wallet cap ≤ daily cap, wallet cap ≤ 1 CCD; a wallet cannot be the owner, its own payee or shared. v1 bundles no longer decode, so the M2 evidence files verify only with the M2 code. The rest of the v1 description below still holds.

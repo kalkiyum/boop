@@ -457,3 +457,16 @@ fn accepts_a_bundle_signed_by_the_real_board() {
     let over = PayParams { amount: Amount::from_micro_ccd(50_001), ..params };
     assert_eq!(reason(s.update(wallet, "pay", &over, Amount::zero()).unwrap_err()), Error::AmountOverCap);
 }
+
+#[test]
+fn admin_calls_fit_the_boards_energy_ceiling() {
+    // The board sends admin messages with a fixed 30000 NRG ceiling (firmware VAULT_ENERGY),
+    // which also covers the transaction header (about 2000 NRG for one signature and 186 bytes).
+    let mut s = setup();
+    s.activate(5).unwrap();
+    for (action, nonce) in [(ACTION_PAUSE, 1), (ACTION_RESUME, 2), (ACTION_RECALL, 3)] {
+        let used = s.admin(action, nonce).unwrap().energy_used.energy;
+        println!("admin action {action}: {used} NRG");
+        assert!(used < 20_000, "admin action {action} used {used} NRG");
+    }
+}

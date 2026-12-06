@@ -153,3 +153,27 @@ npm run audit:anchor && npm run audit:verify
 
 The dashboard writes each new permission to `.boop-state/policies/epoch-N.json`,
 one above the highest epoch the board or laptop has seen.
+
+## 7. The vault: agents pay from a contract the board controls (M11)
+
+The vault `<13267,0>` holds the agents' money on testnet. It pays only within
+today's board-signed permission, and only the board can pause, resume or
+recall it. With the board wired and today's permission renewed from its page:
+
+```sh
+npm run vault -- status                                       # balance, paused, permission
+npm run vault -- deposit 1 --submit                           # owner key A adds 1 CCD
+npm run vault -- activate http://boop.local/bundle.json       # dry run: does the vault accept it?
+npm run vault -- activate http://boop.local/bundle.json --submit
+```
+
+Set `"payFrom": "vault"` for the agent in `config/testnet.json`, start the
+seller, then `npm run agent:buy -- BUNDLE researcher chain-parameters`: the
+payment comes from the vault and the agent's own wallet does not change.
+
+To stop the agents: hold the board's button for 3 seconds on its idle screen,
+or press Pause agents on its page, then hold to confirm. The board sends the
+pause from the owner account; the next `agent:buy` is refused by the vault
+(`paused`). Hold 3 seconds again (or Resume on the wired page) to resume.
+Recall all to owner (wired page) sends the whole vault balance back to the
+owner account and leaves it paused.

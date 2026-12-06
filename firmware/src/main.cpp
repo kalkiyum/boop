@@ -199,6 +199,46 @@ uint64_t ownerNextNonce = 0;
 uint32_t ownerNonceAt = 0, publishPokeAt = 0;
 const char *renewProblem();
 bool publishedNonce(uint64_t nonce);
+
+// The Boop vault (contracts/vault) holds the owner's money for agents. Only a
+// message signed by this board pauses, resumes or recalls it; the board sends
+// that message itself, as an owner-account transaction like a renewal.
+constexpr uint64_t VAULT_INDEX = 13267, VAULT_SUBINDEX = 0;
+constexpr const char *VAULT_ADMIN = "boop_vault.admin"; // 16 characters
+constexpr uint32_t VAULT_PAYLOAD = 1 + 8 + 16 + 2 + 16 + 2 + 81; // update: amount, address, name, parameter
+constexpr uint64_t VAULT_ENERGY = 30000; // ceiling; the chain charges what the call uses
+constexpr uint64_t VAULT_MESSAGE_LIFETIME = 600;
+constexpr uint32_t VAULT_HOLD_MS = 3000; // a hold this long on the idle screen asks to pause or resume
+constexpr uint8_t VAULT_SENT_KEEP = 4;
+enum class VaultAction : uint8_t { None, Pause, Resume, Recall };
+enum class VaultState : uint8_t { Idle, WaitNonce, Sending, Done, Failed };
+struct VaultStore {
+  uint32_t format;
+  bool paused;                            // as last confirmed on chain
+  uint64_t adminNonce;                    // highest admin nonce ever signed (only goes up)
+  uint64_t ownerNonces[VAULT_SENT_KEEP];  // owner nonces this board used for vault messages
+  uint8_t actions[VAULT_SENT_KEEP];
+  char tx[65];
+} vault = {};
+VaultAction vaultAsk = VaultAction::None;  // the pending request
+VaultAction vaultRunning = VaultAction::None;
+VaultState vaultState = VaultState::Idle;
+char vaultError[64] = "";
+uint8_t vaultSignature[64];
+uint64_t vaultMessageNonce = 0, vaultMessageExpiry = 0;
+uint32_t vaultPokeAt = 0;
+bool vaultHoldUsed = false; // the current idle press already asked
+bool vaultBusy() { return vaultState == VaultState::WaitNonce || vaultState == VaultState::Sending; }
+VaultAction vaultNonceAction(uint64_t nonce) {
+  for (uint8_t i = 0; i < VAULT_SENT_KEEP; ++i)
+    if (vault.ownerNonces[i] && vault.ownerNonces[i] == nonce) return static_cast<VaultAction>(vault.actions[i]);
+  return VaultAction::None;
+}
+void loadVault();
+const char *vaultProblem(VaultAction action, bool onBoard = false);
+const char *vaultActionWord(VaultAction action) {
+  return action == VaultAction::Pause ? "pause" : action == VaultAction::Resume ? "resume" : action == VaultAction::Recall ? "recall" : "none";
+}
 // A computer on the ESP32's own USB port (not the COM/UART port): USB frames
 // arrive. A charger or power bank sends none.
 // The SOF check flickers on a healthy link, so it is smoothed: wired as soon
@@ -219,7 +259,7 @@ const char *wifiLabel() {
   return state;
 }
 
-enum class RequestKind { Idle, Demo, Payment, Bundle, Settings, Key };
+enum class RequestKind { Idle, Demo, Payment, Bundle, Settings, Key, Vault };
 // Key: show or delete an agent wallet key kept on the board (wallets.h), asked
 // from the wired status page. The page shows a code; the board shows the same
 // code, the wallet's name and full address, and acts only after a hold. A
@@ -816,6 +856,7 @@ void initializeKeys() {
   loadRecords();
   loadOwnerChecked();
   loadPublished();
+  loadVault();
   walletsLoad();
 }
 
@@ -1081,7 +1122,12 @@ void chainOwner(const ChainEvent &event) {
       if (record.state == RecordState::Approved && record.nonce == n) mine = &record;
     char title[32], line1[32], line2[32], amount[16];
     const bool renewal = !mine && publishedNonce(n);
-    if (renewal) {
+    const VaultAction vaultSent = mine || renewal ? VaultAction::None : vaultNonceAction(n);
+    if (vaultSent != VaultAction::None) {
+      snprintf(title, sizeof(title), "%s", vaultSent == VaultAction::Pause ? "Agents paused" : vaultSent == VaultAction::Resume ? "Agents resumed" : "Vault recalled");
+      snprintf(line1, sizeof(line1), "Vault %llu", static_cast<unsigned long long>(VAULT_INDEX));
+      snprintf(line2, sizeof(line2), "Boop signed n%llu", static_cast<unsigned long long>(n));
+    } else if (renewal) {
       snprintf(title, sizeof(title), "Renewal on chain");
       snprintf(line1, sizeof(line1), "Epoch %llu published", static_cast<unsigned long long>(pub.epoch));
       snprintf(line2, sizeof(line2), "Boop signed n%llu", static_cast<unsigned long long>(n));
@@ -1095,7 +1141,7 @@ void chainOwner(const ChainEvent &event) {
       snprintf(line1, sizeof(line1), "Nonce %llu not signed", static_cast<unsigned long long>(n));
       snprintf(line2, sizeof(line2), "by Boop. Check keys");
     }
-    const bool ours = mine || renewal;
+    const bool ours = mine || renewal || vaultSent != VaultAction::None;
     ++chainSeen;
     if (!ours) ++chainFlagged;
     if (event.catchUp) { ++awaySeen; if (!ours) ++awayFlagged; }
@@ -1128,6 +1174,7 @@ const char *requestName() {
     case RequestKind::Demo: return "demo";
     case RequestKind::Settings: return "wifi change";
     case RequestKind::Key: return keyRequest.action == KeyAction::Show ? "show key" : keyRequest.action == KeyAction::Delete ? "delete key" : "add key";
+    case RequestKind::Vault: return vaultAsk == VaultAction::Pause ? "pause agents" : vaultAsk == VaultAction::Resume ? "resume agents" : "recall vault";
     default: return "idle";
   }
 }
@@ -1193,6 +1240,24 @@ void webStatusJson(String &out) {
     snprintf(text, sizeof(text), "%s", pub.block); p["block"] = text;
     snprintf(text, sizeof(text), "%s", pub.error); p["error"] = text;
     p["retry"] = pub.state == PubState::Failed && bundleActive && pub.epoch == active.epoch && pub.tries < PUBLISH_TRIES;
+  }
+  {
+    static const char *names[] = {"idle", "reading nonce", "sending", "on chain", "failed"};
+    JsonObject v = doc["vault"].to<JsonObject>();
+    v["index"] = VAULT_INDEX;
+    v["subindex"] = VAULT_SUBINDEX;
+    v["paused"] = vault.paused;
+    v["state"] = names[static_cast<uint8_t>(vaultState) % 5];
+    v["running"] = vaultActionWord(vaultRunning);
+    v["adminNonce"] = vault.adminNonce;
+    char text[65];
+    snprintf(text, sizeof(text), "%s", vault.tx); v["tx"] = text;
+    snprintf(text, sizeof(text), "%s", vaultError); v["error"] = text;
+    const char *pause = vaultProblem(VaultAction::Pause), *resume = vaultProblem(VaultAction::Resume), *recall = vaultProblem(VaultAction::Recall);
+    v["canPause"] = pause == nullptr && !vault.paused;
+    v["canResume"] = resume == nullptr;
+    v["canRecall"] = recall == nullptr;
+    v["note"] = vault.paused ? (resume ? resume : "") : (pause ? pause : "");
   }
   doc["bundleFile"] = bundleActive && pub.state == PubState::OnChain && pub.epoch == active.epoch;
   accountToBase58(ENROLLED_SENDER, text);
@@ -1309,6 +1374,20 @@ void drawScreen() {
     oled.sendBuffer();
     return;
   }
+  if (requestKind == RequestKind::Vault) {
+    char line[40];
+    oled.drawStr(0, 10, vaultAsk == VaultAction::Pause ? "PAUSE AGENTS?" : vaultAsk == VaultAction::Resume ? "RESUME AGENTS?" : "RECALL VAULT?");
+    oled.setFont(u8g2_font_5x7_tf);
+    snprintf(line, sizeof(line), "Vault %llu on testnet", static_cast<unsigned long long>(VAULT_INDEX));
+    oled.drawStr(0, 21, line);
+    if (vaultAsk == VaultAction::Pause) { oled.drawStr(0, 31, "Agents stop paying from"); oled.drawStr(0, 40, "the vault, and the board"); oled.drawStr(0, 49, "refuses owner payments."); }
+    else if (vaultAsk == VaultAction::Resume) { oled.drawStr(0, 31, "Agents may pay again"); oled.drawStr(0, 40, "within today's limits."); }
+    else { oled.drawStr(0, 31, "All vault CCD goes back"); oled.drawStr(0, 40, "to the owner account."); oled.drawStr(0, 49, "Agents stay paused."); }
+    oled.setFont(u8g2_font_6x10_tf);
+    oled.drawStr(0, 61, holdTracking ? "Keep holding" : "Hold=YES   Tap=NO");
+    oled.sendBuffer();
+    return;
+  }
   if (requestKind == RequestKind::Idle && webSetupMode()) {
     char line[32];
     oled.drawStr(0, 10, webCanStopSetup() ? "WIFI SETUP  Tap=stop" : "WIFI SETUP");
@@ -1337,7 +1416,8 @@ void drawScreen() {
       oled.drawStr(113, 7, "USB");
       oled.setFont(u8g2_font_6x10_tf);
     }
-    snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiLabel());
+    if (vault.paused) snprintf(line, sizeof(line), "AGENTS PAUSED. WiFi %s", wifiLabel());
+    else snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiLabel());
     oled.drawStr(0, 22, line);
     if (bundleActive) {
       // The 24-hour reminder. The clock is the explorer's, for display only.
@@ -1412,6 +1492,12 @@ void cancelRequest(const char *reason, RecordState state = RecordState::Aborted)
     finishRequest(reason);
     return;
   }
+  if (requestKind == RequestKind::Vault) {
+    vaultAsk = VaultAction::None;
+    requestKind = RequestKind::Idle;
+    finishRequest(reason);
+    return;
+  }
   renewOnBoard = false;
   if (requestKind == RequestKind::Payment) settleRequest(state, reason);
   else finishRequest(reason);
@@ -1424,6 +1510,8 @@ const char *paymentProblem() {
   const AgentPolicy &agent = active.agents[payment.agent];
   if (!recordsOk || !bundleActive || payment.agent >= active.leafCount || records[payment.record].epoch != active.epoch ||
       records[payment.record].state != RecordState::Pending) return "Request invalid";
+  // Paused means paused: no owner payment or top-up either, until the board resumes.
+  if (vault.paused || vaultRunning == VaultAction::Pause || vaultRunning == VaultAction::Recall) return "Agents paused";
   if (payment.funding ? memcmp(payment.recipient, agent.wallet, 32) != 0 : [&] {
         for (size_t p = 0; p < agent.payeeCount; ++p)
           if (!memcmp(agent.payees[p].address, payment.recipient, 32)) return false;
@@ -1536,6 +1624,7 @@ const char *renewProblem() {
   if (pending || staging) return "The board is busy with another request";
   if (webSetupMode()) return "Wi-Fi setup is open";
   if (pub.state == PubState::WaitNonce || pub.state == PubState::Sending) return "A renewal is being published";
+  if (vaultBusy()) return "A vault message is being sent";
   if (strcmp(chainWatchState(), "ok") != 0) return "The board cannot read the chain yet";
   const uint64_t now = chainWatchClock();
   if (!now) return "The board's clock is not set yet";
@@ -1619,6 +1708,182 @@ void publishStep() {
     logPrintf("BOOP_PUBLISH done %s %s\n", pub.tx, pub.block);
     drawScreen();
   } else if (status.state == ChainPublishStatus::Failed) publishFailed(status.error);
+}
+
+// --- Vault: pause, resume, recall -------------------------------------------
+void loadVault() {
+  Preferences prefs;
+  VaultStore stored = {};
+  if (prefs.begin("boop-vault", true) && prefs.getBytes("state", &stored, sizeof(stored)) == sizeof(stored) && stored.format == 1) vault = stored;
+  prefs.end();
+}
+void saveVault() {
+  vault.format = 1;
+  Preferences prefs;
+  if (prefs.begin("boop-vault", false)) prefs.putBytes("state", &vault, sizeof(vault));
+  prefs.end();
+}
+
+const char *vaultProblem(VaultAction action, bool onBoard) {
+  // Pausing is a safety action: allowed from the page over Wi-Fi too. The hold
+  // on the board is what approves it. From the page, resume and recall need
+  // the wired page; asked on the board itself (long hold), resume does not.
+  if (action != VaultAction::Pause && !onBoard && !usbWired()) return "Read-only: plug the board into a computer (its USB port, not COM) to resume or recall";
+  if (!paymentKeyReady || !displayReady) return "The board is not ready (key or display)";
+  if (pending || staging) return "The board is busy with another request";
+  if (webSetupMode()) return "Wi-Fi setup is open";
+  if (vaultBusy()) return "A vault message is being sent";
+  if (pub.state == PubState::WaitNonce || pub.state == PubState::Sending) return "A renewal is being published";
+  if (strcmp(chainWatchState(), "ok") != 0) return "The board cannot read the chain yet";
+  if (!chainWatchClock()) return "The board's clock is not set yet";
+  if (action == VaultAction::Resume && !vault.paused) return "The vault is not paused";
+  return nullptr;
+}
+
+bool startVaultRequest(VaultAction action, bool onBoard = false) {
+  if (vaultProblem(action, onBoard)) return false;
+  vaultAsk = action;
+  requestKind = RequestKind::Vault;
+  setPending(true);
+  requestReleased = false;
+  holdTracking = false;
+  requestedAt = millis();
+  logPrintf("BOOP_PENDING vault %s\n", vaultActionWord(action));
+  drawScreen();
+  return true;
+}
+
+void vaultFailed(const char *why) {
+  vaultState = VaultState::Failed;
+  vaultRunning = VaultAction::None;
+  snprintf(vaultError, sizeof(vaultError), "%s", why);
+  signStatus = "Vault not changed";
+  logPrintf("BOOP_VAULT failed %s\n", why);
+  drawScreen();
+}
+
+// The hold approved it: sign "boop:vault:v1" | index | subindex | action |
+// nonce | expiry (big-endian) as an owner account message, then send it.
+void approveVault() {
+  setPending(false);
+  requestKind = RequestKind::Idle;
+  const VaultAction action = vaultAsk;
+  vaultAsk = VaultAction::None;
+  const uint64_t now = chainWatchClock();
+  if (!now) { vaultFailed("Board clock not set"); return; }
+  // Nonces only go up: the clock, or one more than the last, whichever is higher.
+  vaultMessageNonce = now > vault.adminNonce ? now : vault.adminNonce + 1;
+  vaultMessageExpiry = now + VAULT_MESSAGE_LIFETIME;
+  uint8_t message[13 + 8 + 8 + 1 + 8 + 8];
+  memcpy(message, "boop:vault:v1", 13);
+  putU64(message + 13, VAULT_INDEX);
+  putU64(message + 21, VAULT_SUBINDEX);
+  message[29] = static_cast<uint8_t>(action);
+  putU64(message + 30, vaultMessageNonce);
+  putU64(message + 38, vaultMessageExpiry);
+  uint8_t framed[32 + 8 + sizeof(message)], digest[32];
+  memcpy(framed, ENROLLED_SENDER, 32);
+  memset(framed + 32, 0, 8);
+  memcpy(framed + 40, message, sizeof(message));
+  sha256(framed, sizeof(framed), digest);
+  char encoded[129];
+  // Stored before the signature exists: a nonce is never signed twice.
+  vault.adminNonce = vaultMessageNonce;
+  saveVault();
+  if (!signWithPaymentKey(digest, 32, encoded)) { vaultFailed("Payment key failed"); return; }
+  parseHex(encoded, 128, vaultSignature, sizeof(vaultSignature));
+  vaultRunning = action;
+  vaultState = VaultState::WaitNonce;
+  vaultError[0] = 0;
+  vaultPokeAt = millis();
+  chainWatchPoke();
+  signStatus = action == VaultAction::Pause ? "Pausing agents" : action == VaultAction::Resume ? "Resuming agents" : "Recalling vault";
+  logPrintf("BOOP_VAULT signed %s nonce=%llu expiry=%llu sig=%s\n", vaultActionWord(action),
+            static_cast<unsigned long long>(vaultMessageNonce), static_cast<unsigned long long>(vaultMessageExpiry), encoded);
+  drawScreen();
+}
+
+void putU64le(uint8_t *out, uint64_t value) {
+  for (int i = 0; i < 8; ++i) out[i] = static_cast<uint8_t>(value >> (8 * i));
+}
+
+// UpdateContract from the owner account to vault.admin, signed by key 1.
+void sendVaultMessage() {
+  const uint64_t now = chainWatchClock();
+  if (!now) { vaultFailed("Board clock not set"); return; }
+  const uint64_t nonce = ownerNextNonce;
+  uint8_t tx[60 + VAULT_PAYLOAD];
+  memcpy(tx, ENROLLED_SENDER, 32);
+  putU64(tx + 32, nonce);
+  putU64(tx + 40, VAULT_ENERGY);
+  tx[48] = 0; tx[49] = 0; tx[50] = 0; tx[51] = VAULT_PAYLOAD;
+  putU64(tx + 52, now + 600);
+  uint8_t *p = tx + 60;
+  p[0] = 2;                       // update contract
+  putU64(p + 1, 0);               // no CCD sent
+  putU64(p + 9, VAULT_INDEX);
+  putU64(p + 17, VAULT_SUBINDEX);
+  p[25] = 0; p[26] = 16;
+  memcpy(p + 27, VAULT_ADMIN, 16);
+  p[43] = 0; p[44] = 81;          // parameter: action, nonce, expiry (little-endian), signature
+  p[45] = static_cast<uint8_t>(vaultRunning);
+  putU64le(p + 46, vaultMessageNonce);
+  putU64le(p + 54, vaultMessageExpiry);
+  memcpy(p + 62, vaultSignature, 64);
+  uint8_t digest[32];
+  sha256(tx, sizeof(tx), digest);
+  // Known as ours to the chain watch before it can appear.
+  for (uint8_t i = VAULT_SENT_KEEP - 1; i > 0; --i) { vault.ownerNonces[i] = vault.ownerNonces[i - 1]; vault.actions[i] = vault.actions[i - 1]; }
+  vault.ownerNonces[0] = nonce;
+  vault.actions[0] = static_cast<uint8_t>(vaultRunning);
+  vault.tx[0] = 0;
+  saveVault();
+  if (nonce > lastSignedNonce) { lastSignedNonce = nonce; saveNonce(); }
+  char signature[129], hex[2 * sizeof(tx) + 1];
+  if (!signWithPaymentKey(digest, 32, signature)) { vaultFailed("Payment key failed"); return; }
+  hexEncode(tx, sizeof(tx), hex);
+  if (!chainPublish(hex, signature)) { vaultFailed("Publisher busy"); return; }
+  vaultState = VaultState::Sending;
+  logPrintf("BOOP_VAULT sending %s nonce=%llu\n", vaultActionWord(vaultRunning), static_cast<unsigned long long>(nonce));
+}
+
+void vaultStep() {
+  if (vaultState == VaultState::WaitNonce) {
+    if (ownerNonceAt && static_cast<int32_t>(ownerNonceAt - vaultPokeAt) >= 0 && ownerNextNonce) sendVaultMessage();
+    else if (millis() - vaultPokeAt > 45000) vaultFailed("Owner nonce not read");
+    return;
+  }
+  if (vaultState != VaultState::Sending) return;
+  const ChainPublishStatus status = chainPublishStatus();
+  if (status.hash[0] && strcmp(status.hash, vault.tx) != 0) {
+    snprintf(vault.tx, sizeof(vault.tx), "%s", status.hash);
+    saveVault();
+  }
+  if (status.state == ChainPublishStatus::Done) {
+    vault.paused = vaultRunning != VaultAction::Resume;
+    saveVault();
+    vaultState = VaultState::Done;
+    signStatus = vaultRunning == VaultAction::Pause ? "Agents paused" : vaultRunning == VaultAction::Resume ? "Agents resumed" : "Vault recalled";
+    logPrintf("BOOP_VAULT done %s %s\n", vaultActionWord(vaultRunning), vault.tx);
+    vaultRunning = VaultAction::None;
+    drawScreen();
+  } else if (status.state == ChainPublishStatus::Failed) vaultFailed(status.error);
+}
+
+// POST /vault {"action":"pause"|"resume"|"recall"}: asks for a hold on the board.
+bool webVaultRequest(const String &body, String &reply) {
+  JsonDocument out, in;
+  auto fail = [&](const char *error) { out["error"] = error; serializeJson(out, reply); return false; };
+  if (body.length() > 256 || deserializeJson(in, body) || !in.is<JsonObject>()) return fail("Bad request");
+  const char *word = in["action"] | "";
+  const VaultAction action = !strcmp(word, "pause") ? VaultAction::Pause : !strcmp(word, "resume") ? VaultAction::Resume
+                           : !strcmp(word, "recall") ? VaultAction::Recall : VaultAction::None;
+  if (action == VaultAction::None) return fail("Bad request");
+  if (const char *problem = vaultProblem(action)) return fail(problem);
+  startVaultRequest(action);
+  out["ok"] = true;
+  serializeJson(out, reply);
+  return true;
 }
 
 const char *limitsText(const char *error) {
@@ -1966,6 +2231,10 @@ void approveRequest() {
     approveBundle();
     return;
   }
+  if (requestKind == RequestKind::Vault) {
+    approveVault();
+    return;
+  }
   if (requestKind == RequestKind::Settings) {
     setPending(false);
     webProposalResult(true);
@@ -2040,6 +2309,18 @@ void handleCommand(const char *line) {
     for (size_t i = 0; bundleActive && i < active.leafCount; ++i)
       logPrintf("BOOP_AGENT %s spent=%llu day=%llu\n", active.agents[i].agentId,
                 static_cast<unsigned long long>(spend.agent[i]), static_cast<unsigned long long>(active.agents[i].dailyCap));
+  } else if (strncmp(line, "vault ", 6) == 0) {
+    // vault pause|resume|recall: same as the page, a hold on the board approves.
+    const char *word = line + 6;
+    const VaultAction action = !strcmp(word, "pause") ? VaultAction::Pause : !strcmp(word, "resume") ? VaultAction::Resume
+                             : !strcmp(word, "recall") ? VaultAction::Recall : VaultAction::None;
+    if (action == VaultAction::None) { logLine("BOOP_ERROR invalid_vault"); return; }
+    if (const char *problem = vaultProblem(action)) { logPrintf("BOOP_VAULT refused %s\n", problem); return; }
+    startVaultRequest(action);
+  } else if (strcmp(line, "vault-state") == 0) {
+    logPrintf("BOOP_VAULT_STATE index=%llu paused=%d state=%u running=%s adminNonce=%llu tx=%s error=%s\n",
+              static_cast<unsigned long long>(VAULT_INDEX), vault.paused, static_cast<unsigned>(vaultState), vaultActionWord(vaultRunning),
+              static_cast<unsigned long long>(vault.adminNonce), vault.tx[0] ? vault.tx : "-", vaultError[0] ? vaultError : "-");
   } else if (strcmp(line, "renew-state") == 0) {
     const char *problem = renewProblem();
     logPrintf("BOOP_RENEW wired=%d encoding=%d can=%d note=%s publish=%u epoch=%llu nonce=%llu tries=%u tx=%s error=%s\n",
@@ -2497,6 +2778,7 @@ void loop() {
   ChainEvent chainEvent;
   for (int i = 0; i < 4 && chainWatchNext(chainEvent); ++i) handleChainEvent(chainEvent);
   publishStep();
+  vaultStep();
   const uint32_t now = millis();
   static bool shownWired = false;
   const bool wired = usbWired();
@@ -2524,6 +2806,7 @@ void loop() {
         if (pending && requestKind == RequestKind::Payment) settleRequest(RecordState::Declined, "Declined");
         else if (pending && requestKind == RequestKind::Settings) cancelRequest("Wi-Fi not changed");
         else if (pending && requestKind == RequestKind::Key) cancelRequest("Key request refused");
+        else if (pending && requestKind == RequestKind::Vault) cancelRequest("Vault not changed");
         else drawScreen();
       }
     } else if (armed) {
@@ -2545,6 +2828,19 @@ void loop() {
   }
   if (!pending && pressAnswers && !rawPressed && !stablePressed && digitalRead(BUTTON_PIN) == HIGH &&
       static_cast<uint32_t>(now - lastChange) >= IDLE_MS && static_cast<uint32_t>(now - pressAnswersAt) >= IDLE_MS) pressAnswers = false;
+  // A long hold on the idle screen: pause the agents (or resume them when paused).
+  if (!stablePressed) vaultHoldUsed = false;
+  // Not a press that just answered a request (a hold that approved a payment and kept going).
+  if (!pending && !pressAnswers && requestKind == RequestKind::Idle && stablePressed && rawPressed && !vaultHoldUsed &&
+      static_cast<uint32_t>(now - pressedAt) >= VAULT_HOLD_MS && !alertOpen && !noticeShowing && !webSetupMode()) {
+    vaultHoldUsed = true;
+    const VaultAction action = vault.paused ? VaultAction::Resume : VaultAction::Pause;
+    if (const char *problem = vaultProblem(action, true)) {
+      signStatus = action == VaultAction::Resume ? "Resume not possible" : "Pause not possible";
+      logPrintf("BOOP_VAULT refused %s\n", problem);
+      drawScreen();
+    } else startVaultRequest(action, true);
+  }
   if (pending && holdTracking && stablePressed && rawPressed && static_cast<uint32_t>(now - pressedAt) >= HOLD_MS) {
     holdTracking = false;
     approveRequest();

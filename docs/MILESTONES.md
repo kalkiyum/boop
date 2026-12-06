@@ -157,7 +157,7 @@ Added at the user's request: agents meet shops nobody listed in advance, so a pa
 - [x] Firmware: unlisted payee shown as "NEW PAYEE" with the full 50-character address; hold only, never a countdown; refused if it is any agent wallet (`payee_is_agent_wallet`); checked again before signing. Both profiles build.
 - [x] Seller: an owner-signed payment to it is accepted without the list check; `npm run seller -- --shop ADDRESS` runs a second shop on port 4030 paid to an unlisted account. `agent:buy` and the MCP tool `buy_url` take any seller URL.
 - [x] Board page: each agent card says what happens with anyone else. Tests: 85 pass.
-- [ ] Live on the board: flash, buy from the shop (hold approves, tap declines). Needs a testnet account that is not in the list.
+- [x] Live on the board (epoch 9): shop paid to an unlisted account `3eyGNwsC…uBG1F5`; the board showed NEW PAYEE (`hold new_payee`), a tap declined, a hold paid 0.05 CCD from the owner account (`f6c63f55…fb6b`); the owner account as shop was refused by the agent. Evidence `docs/evidence/2026-12-06-new-payee-board.json`.
 
 ## Scope decisions
 

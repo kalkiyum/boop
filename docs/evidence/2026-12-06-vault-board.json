@@ -72,6 +72,18 @@
       "refused": "refused:agents_paused",
       "by": "owner",
       "note": "refused on arrival, nothing shown or stored"
+    },
+    {
+      "step": "owner resumes from the board",
+      "transaction": "432e6cf21d0a5b5e3994958fd332771a9c8c3f41a0964e284fee4bf7023fa549",
+      "adminNonce": "1796565962",
+      "vaultPaused": false
+    },
+    {
+      "step": "researcher 0.05 CCD from the vault after resume",
+      "refused": "over_agent_budget",
+      "by": "vault",
+      "note": "vault allowance = min(dailyCap 0.6, walletCap 0.1) = 0.1 CCD, already spent (0.05 + 0.05)"
     }
   ]
 }

@@ -3,10 +3,34 @@
   "sponsorKeyFile": "B.signkey",
   "payTo": "4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj",
   "services": {
-    "testnet-report": { "url": "http://127.0.0.1:4020/report", "priceMicroCCD": "50000", "description": "Live Concordium testnet status report" },
-    "chain-parameters": { "url": "http://127.0.0.1:4020/parameters", "priceMicroCCD": "100000", "description": "Testnet chain parameters" },
-    "validator-list": { "url": "http://127.0.0.1:4020/validators", "priceMicroCCD": "300000", "description": "Testnet validators and their stake" }
+    "testnet-report": {
+      "url": "http://127.0.0.1:4020/report",
+      "priceMicroCCD": "50000",
+      "description": "Live Concordium testnet status report"
+    },
+    "chain-parameters": {
+      "url": "http://127.0.0.1:4020/parameters",
+      "priceMicroCCD": "100000",
+      "description": "Testnet chain parameters"
+    },
+    "validator-list": {
+      "url": "http://127.0.0.1:4020/validators",
+      "priceMicroCCD": "300000",
+      "description": "Testnet validators and their stake"
+    }
   },
   "supervisor": "http://127.0.0.1:4021",
-  "agents": { "researcher": { "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC", "keyFile": "W.signkey", "badge": "1632" } }
+  "agents": {
+    "researcher": {
+      "wallet": "4jZQFtD6FuRM5a38UYTTKiGL8tKVE8S7PJzaQrgQGHiwXhK4wC",
+      "keyFile": "W.signkey",
+      "badge": "1632"
+    }
+  },
+  "vault": {
+    "index": "13267",
+    "subindex": "0",
+    "module": "af0b7301d01399a085651cd1cb1b033e62b46be398dcb95ee18c523a55c4ce89",
+    "initTransaction": "01683c82a6712e8c4a9721e53c357a554b2dc612035af8c3632f3e16d5c70f61"
+  }
 }

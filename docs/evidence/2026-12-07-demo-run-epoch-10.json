@@ -1,0 +1,15 @@
+{
+  "what": "Recorded demo run on hardware, permission epoch 10 (renewed on the device page; the device activated epoch 10 in vault <13267,0> itself)",
+  "bundle": "docs/evidence/2026-12-07-bundle-epoch-10.json",
+  "publishTx": "c76301cc1c6ebf6465e58312203489f82939b3f14669620d33ec7ab7bebc371b",
+  "steps": [
+    { "step": "vault payment 0.05, no touch", "result": "paid", "tx": "662d267fa9156b22f7fee57c56c5190822e5a8a4d81f050fef59c8607076ba85" },
+    { "step": "0.30 hold", "result": "paid", "tx": "793a17e7427e81409f4314a2ef3ad09afedebf16a39dc1bf65f95795f77cf6a3" },
+    { "step": "0.10 countdown untouched", "result": "paid", "tx": "06ff98eb92dbbb5d2e914de6db4c40adb45921bb93e310f4c0b5056e275bb730" },
+    { "step": "0.10 countdown, tap missed in the run", "result": "paid", "tx": "ea6acf34e552a8b8f88e4f6e4711dd7a16d48a4b8bf9f33bc63337caa074bf94" },
+    { "step": "new payee 0.05 (3eyGNwsC…uBG1F5), hold", "result": "paid", "tx": "093567060e0acd6c0aaa935aa2aa7e4c55bae01abffaccfff5c4d4585a7dc6fa" },
+    { "step": "3 s hold + hold: pause; vault buy while paused", "result": "refused paused by vault; then resumed with 3 s hold + hold" },
+    { "step": "retake: 0.10 countdown, tap", "result": "vetoed, nothing paid" }
+  ],
+  "earlierAttempts": "Two attempts failed before reaching the device: the long-running seller's testnet gRPC connection timed out (Deadline exceeded 15 s), and the agent then refused further purchases as earlier_payment_unresolved. Restarting the sellers fixed it."
+}

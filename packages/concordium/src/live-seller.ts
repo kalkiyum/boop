@@ -53,10 +53,17 @@ export async function liveSeller(config: Config, sponsorKey: string, service: Co
           const now = Math.floor(Date.now() / 1000);
           if (!w || signable.version !== 1) return { isValid: false, invalidReason: 'bad_vault_payment' };
           if (w.header.expiry <= now || w.header.expiry > now + 300) return { isValid: false, invalidReason: 'bad_expiry', payer: w.header.sender };
-          const sender = await node.getAccountInfo(AccountAddress.fromBase58(w.header.sender), await last());
+          const account = AccountAddress.fromBase58(w.header.sender);
+          // Only the sender's next nonce with nothing pending: a payment the sponsor pays for must be the one that runs next.
+          const next = await node.getNextAccountNonce(account);
+          if (!next.allFinal || next.nonce.value !== BigInt(w.header.nonce)) return { isValid: false, invalidReason: 'preflight_nonce_mismatch', payer: w.header.sender };
+          const sender = await node.getAccountInfo(account, await last());
           if (!(await Transaction.verifySignature(signable, signable.signatures.sender, sender))) return { isValid: false, invalidReason: 'bad_signature', payer: w.header.sender };
           const dry = await simulate(node, vault, w.header.sender, 'pay', encodePay(w.params));
-          return dry.ok ? { isValid: true, payer: w.header.sender } : { isValid: false, invalidReason: `vault_${dry.reason}`, payer: w.header.sender };
+          if (!dry.ok) return { isValid: false, invalidReason: `vault_${dry.reason}`, payer: w.header.sender };
+          // Too little energy would fail on chain with the sponsor paying for the attempt.
+          if (w.header.energy < dry.energy + 1_000n) return { isValid: false, invalidReason: 'energy_too_low', payer: w.header.sender };
+          return { isValid: true, payer: w.header.sender };
         },
         async transactionHash(signed: unknown) {
           return blockItemHash(toJsonSafe(Transaction.toJSON(await sponsored(signed))));

@@ -68,6 +68,8 @@ export interface SellerDeps {
 const MAX_HEADER = 12_288;
 /** The most execution energy a sponsored vault payment may reserve (the sponsor pays for it). */
 const MAX_VAULT_ENERGY = 60_000n;
+/** Below this a vault payment cannot complete (live verify also checks it against a simulation). */
+const MIN_VAULT_ENERGY = 5_000n;
 
 /** A vault payment seen as the transfer it makes: agent to payee, amount, request memo. */
 function vaultAsTransfer(w: VaultWire): WireTransaction {
@@ -167,7 +169,8 @@ export function createSeller(deps: SellerDeps) {
     const requirements = offer(requestId);
     if (JSON.stringify(payload.accepted) !== JSON.stringify(requirements)) { refuse(res, 402, 'requirements_mismatch'); return; }
     if (viaVault && (!ContractAddress.equals(viaVault.contract, deps.vault!.address) || viaVault.receiveName !== `${VAULT_CONTRACT}.pay` ||
-        viaVault.amount !== 0n || viaVault.header.sponsor !== requirements.extra.feePayer || viaVault.header.energy > MAX_VAULT_ENERGY)) {
+        viaVault.amount !== 0n || viaVault.header.sponsor !== requirements.extra.feePayer || viaVault.header.energy > MAX_VAULT_ENERGY ||
+        viaVault.header.energy < MIN_VAULT_ENERGY)) {
       refuse(res, 402, 'bad_vault_payment'); return;
     }
 

@@ -64,14 +64,30 @@ const uint8_t ENROLLED_SENDER[32] = {
   0x6d,0x59,0x71,0x37,0x16,0xb6,0x70,0x47,0x67,0x0a,0x89,0x8e,0xa3,0x40,0x7f,0xb1};
 constexpr uint64_t MAX_PAYMENT_MICROCCD = 1000000; // 1 test CCD per payment.
 // Sponsored V1 simple transfer: 300 base + 2 signatures x 100 + 135 bytes.
-constexpr uint64_t PAYMENT_ENERGY = 635;
-constexpr uint32_t PAYMENT_PAYLOAD_SIZE = 41;
-// Accept only nonces just above the last signed one: a host cannot get a far
-// future nonce approved (signing lockout or a held, later-valid signature).
-// The owner's wallet key also uses this account, hence a small window, not +1.
+// The payload is a transfer whose 32-byte memo is the request id.
+constexpr uint64_t PAYMENT_ENERGY = 669;
+constexpr uint32_t PAYMENT_PAYLOAD_SIZE = 75;
+// Accept only nonces near the last signed one: a host cannot get a far future
+// nonce approved (a held, later-valid signature). The owner's wallet key also
+// uses this account, hence a small window, not +1. A nonce at or below the last
+// signed one replaces a payment that was signed but never used. The chain lets
+// only one transaction per nonce settle, both stay counted, and replacing
+// always needs a hold, never a countdown.
 constexpr uint64_t NONCE_WINDOW = 16;
 
-// Daily permission bundle v2 (packages/protocol/src/bundle.ts has the same
+// Physical approval. A tap never approves anything; a hold does.
+constexpr uint32_t HOLD_MS = 1500;
+// Supervised payments sign after this unless the button is touched.
+constexpr uint32_t COUNTDOWN_MS = 15000;
+// Countdowns allowed since the last idle press or hold approval. Zero at boot
+// and after a veto or decline: a dead button, an absent owner or a refused one
+// cannot leave payments running on silence.
+constexpr uint8_t COUNTDOWN_RUN = 3;
+// A pending payment is dropped when the host stops answering.
+constexpr uint32_t LINK_TIMEOUT_MS = 6000;
+constexpr size_t MAX_RECORDS = 32; // Payment requests per bundle epoch.
+
+// Daily permission bundle v3 (packages/protocol/src/bundle.ts has the same
 // encoding and golden vectors). The host streams the leaves; the device
 // computes the Merkle root itself, shows every limit and full payee address,
 // and only after a press stores the bundle and signs its envelope as a
@@ -83,20 +99,22 @@ const uint8_t TESTNET_GENESIS[32] = {
   0x38,0x09,0x61,0x2c,0xb1,0x3d,0x00,0x0d,0x5c,0x2e,0x00,0xe8,0x5f,0x50,0xf7,0x96};
 constexpr size_t MAX_LEAVES = 4;
 constexpr size_t MAX_PAYEES = 3;
-constexpr size_t MAX_LEAF_BYTES = 2 + 16 + 32 + 8 + 24 + 1 + MAX_PAYEES * (32 + 1 + 16);
+constexpr size_t MAX_LEAF_BYTES = 2 + 16 + 32 + 8 + 40 + 1 + MAX_PAYEES * (32 + 1 + 16);
 constexpr uint64_t MAX_TOTAL_BUDGET = 10000000; // 10 test CCD per bundle.
 constexpr uint64_t MAX_BUNDLE_LIFETIME = 86400;
 constexpr uint32_t BUNDLE_PAGE_MS = 3000;
 constexpr uint32_t BUNDLE_TIMEOUT_MS = 180000;
 constexpr uint32_t PAYMENT_TIMEOUT_MS = 60000;
-constexpr uint32_t BUNDLE_FORMAT = 2;
+constexpr uint32_t BUNDLE_FORMAT = 3;
 
 struct BundlePayee { uint8_t address[32]; char label[17]; };
 struct AgentPolicy {
   char agentId[17];
   uint8_t wallet[32]; // The agent's own unattended account; top-ups go only here.
   uint64_t badge;     // CIS-8004 token id.
-  uint64_t dailyCap, perPaymentCap, walletCap;
+  // Per payment: autoCap from the agent's own wallet, supervisedCap from the
+  // owner after a countdown (0: never), perPaymentCap from the owner after a hold.
+  uint64_t dailyCap, perPaymentCap, walletCap, autoCap, supervisedCap;
   uint8_t payeeCount;
   BundlePayee payees[MAX_PAYEES];
 };
@@ -107,9 +125,20 @@ struct Bundle {
   uint8_t root[32], envelopeHash[32];
   AgentPolicy agents[MAX_LEAVES];
 };
-// Spend is tagged with its epoch: a stale record never carries into, or
-// resets, a different bundle. Reserved before signing, never released.
-struct Spend { uint64_t epoch, total, agent[MAX_LEAVES]; };
+// One stored record per payment request. Spend is the sum of this epoch's
+// Approved records, so reserving an amount and remembering its request is one
+// write, made before the signature exists and never released. Redelivering a
+// request returns its stored result; it can never be approved twice.
+enum class RecordState : uint8_t { Free, Pending, Approved, Vetoed, Declined, Expired, Aborted };
+struct Record {
+  uint64_t epoch, amount, nonce, expiry;
+  uint8_t requestId[32], digest[32];
+  uint8_t agent, funding;
+  RecordState state;
+};
+Record records[MAX_RECORDS] = {};
+bool recordsOk = false; // False blocks payments: spend would be unknown.
+struct Spend { uint64_t total, agent[MAX_LEAVES]; };
 Bundle active = {}, staged = {};
 Spend spend = {};
 bool bundleActive = false;
@@ -137,7 +166,10 @@ RequestKind requestKind = RequestKind::Idle;
 struct PaymentRequest {
   uint8_t sponsor[32], recipient[32], digest[32];
   uint64_t amount, nonce, expiry;
-  size_t agent;
+  uint8_t requestId[32];
+  size_t agent, record;
+  bool replaces;  // Uses a nonce already signed once; see NONCE_WINDOW.
+  bool countdown; // Signs after the countdown unless vetoed; otherwise needs a hold.
   bool funding; // Top-up of the agent's bundle wallet, not a payee payment.
   const char *payeeLabel;
   char recipientText[51], sponsorText[51], digestHex[65];
@@ -151,6 +183,23 @@ PaymentOutcome paymentOutcome = PaymentOutcome::None;
 char settledTx[9] = {};
 bool pending = false;
 bool requestReleased = false;
+bool holdTracking = false; // A press that started on the current request.
+uint32_t pressedAt = 0;
+uint32_t countdownAt = 0;
+uint32_t shownSecond = UINT32_MAX;
+uint8_t countdownsLeft = 0;
+// While a request waits, and until the button has then been up for IDLE_MS, a
+// press belongs to that request and cannot count as an idle press.
+constexpr uint32_t IDLE_MS = 300;
+bool pressAnswers = true;
+uint32_t pressAnswersAt = 0;
+// Any falling edge, even one shorter than a screen update, vetoes a countdown.
+volatile bool vetoEdge = false;
+void IRAM_ATTR onButtonEdge() { vetoEdge = true; }
+// Host link for the pending payment; chain time is host-reported.
+bool linkSeen = false;
+uint32_t linkAt = 0;
+uint64_t linkChainTime = 0;
 uint32_t requestedAt = 0;
 char challenge[65] = {};
 const char *signStatus = "Waiting for request";
@@ -256,7 +305,7 @@ void putU64(uint8_t *out, uint64_t value) {
 // Rebuild the exact V1 sponsored-transfer header and payload, then hash with
 // the 32-byte version prefix. Matches packages/concordium/test/sponsored-ccd.
 void paymentDigest(PaymentRequest &request) {
-  uint8_t message[32 + 94 + 41] = {};
+  uint8_t message[32 + 94 + PAYMENT_PAYLOAD_SIZE] = {};
   message[31] = 1;
   uint8_t *header = message + 32;
   header[0] = 0x00; header[1] = 0x01; // Sponsor present.
@@ -267,9 +316,11 @@ void paymentDigest(PaymentRequest &request) {
   putU64(header + 54, request.expiry);
   memcpy(header + 62, request.sponsor, 32);
   uint8_t *body = header + 94;
-  body[0] = 0x03; // Transfer.
+  body[0] = 0x16; // Transfer with memo.
   memcpy(body + 1, request.recipient, 32);
-  putU64(body + 33, request.amount);
+  body[33] = 0; body[34] = 32;
+  memcpy(body + 35, request.requestId, 32);
+  putU64(body + 67, request.amount);
   sha256(message, sizeof(message), request.digest);
   hexEncode(request.digest, 32, request.digestHex);
 }
@@ -312,25 +363,28 @@ const char *parseLeaf(const uint8_t *data, size_t size, uint64_t totalBudget, Ag
   out = {};
   size_t at = 0;
   auto need = [&](size_t n) { return at + n <= size; };
-  if (!need(2) || data[0] != 2) return "bundle_leaf_format";
+  if (!need(2) || data[0] != 3) return "bundle_leaf_format";
   const size_t idLength = data[1];
   at = 2;
   if (idLength < 1 || idLength > 16 || !need(idLength)) return "bundle_leaf_format";
   for (size_t i = 0; i < idLength; ++i) if (!agentChar(data[at + i])) return "bundle_agent_id";
   memcpy(out.agentId, data + at, idLength);
   at += idLength;
-  if (!need(32 + 8 + 24 + 1)) return "bundle_leaf_format";
+  if (!need(32 + 8 + 40 + 1)) return "bundle_leaf_format";
   memcpy(out.wallet, data + at, 32);
   out.badge = getU64(data + at + 32);
   out.dailyCap = getU64(data + at + 40);
   out.perPaymentCap = getU64(data + at + 48);
   out.walletCap = getU64(data + at + 56);
-  at += 64;
+  out.autoCap = getU64(data + at + 64);
+  out.supervisedCap = getU64(data + at + 72);
+  at += 80;
   if (!memcmp(out.wallet, ENROLLED_SENDER, 32)) return "bundle_wallet";
   out.payeeCount = data[at++];
   if (out.perPaymentCap < 1 || out.perPaymentCap > MAX_PAYMENT_MICROCCD ||
       out.dailyCap < out.perPaymentCap || out.dailyCap > totalBudget ||
-      out.walletCap < out.perPaymentCap || out.walletCap > out.dailyCap ||
+      out.autoCap < 1 || out.autoCap > out.perPaymentCap || out.supervisedCap > out.perPaymentCap ||
+      out.walletCap < out.autoCap || out.walletCap > out.dailyCap ||
       out.walletCap > MAX_PAYMENT_MICROCCD) return "bundle_limits";
   if (out.payeeCount < 1 || out.payeeCount > MAX_PAYEES) return "bundle_payees";
   for (size_t p = 0; p < out.payeeCount; ++p) {
@@ -353,7 +407,7 @@ void leafHash(const uint8_t *data, size_t size, uint8_t *out) {
   SHA256 hash;
   const uint8_t tag = 0;
   hash.update(&tag, 1);
-  hash.update("boop:leaf:v2", 12);
+  hash.update("boop:leaf:v3", 12);
   hash.update(data, size);
   hash.finalize(out, 32);
 }
@@ -382,7 +436,7 @@ void merkleRoot(const uint8_t hashes[][32], size_t count, uint8_t *out) {
 // SHA256(owner | 8 zero bytes | envelope) that the device key signs.
 void buildEnvelope(Bundle &bundle) {
   uint8_t *p = envelope;
-  memcpy(p, "boop:bundle:v2", 14); p += 14;
+  memcpy(p, "boop:bundle:v3", 14); p += 14;
   memcpy(p, TESTNET_GENESIS, 32); p += 32;
   memcpy(p, ENROLLED_SENDER, 32); p += 32;
   memcpy(p, paymentPublicKey, 32); p += 32;
@@ -400,11 +454,73 @@ void buildEnvelope(Bundle &bundle) {
   hash.finalize(bundleDigest, 32);
 }
 
-bool saveSpend() {
+bool saveRecord(size_t index) {
+  char key[8];
+  snprintf(key, sizeof(key), "r%02u", static_cast<unsigned>(index));
   Preferences prefs;
-  const bool stored = prefs.begin("boop-bundle", false) && prefs.putBytes("spend", &spend, sizeof(spend)) == sizeof(spend);
+  const bool stored = prefs.begin("boop-req", false) && prefs.putBytes(key, &records[index], sizeof(Record)) == sizeof(Record);
   prefs.end();
   return stored;
+}
+
+bool saveNonce() {
+  Preferences prefs;
+  const bool stored = prefs.begin("boop-pay-state", false) && prefs.putULong64("nonce", lastSignedNonce) == 8;
+  prefs.end();
+  return stored;
+}
+
+bool saveRecordState(size_t index, RecordState state) {
+  records[index].state = state;
+  return saveRecord(index) || saveRecord(index);
+}
+
+int findRecord(const uint8_t *requestId) {
+  for (size_t i = 0; i < MAX_RECORDS; ++i)
+    if (records[i].state != RecordState::Free && records[i].epoch == active.epoch &&
+        !memcmp(records[i].requestId, requestId, 32)) return static_cast<int>(i);
+  return -1;
+}
+
+const char *stateName(RecordState state) {
+  switch (state) {
+    case RecordState::Pending: return "pending";
+    case RecordState::Approved: return "approved";
+    case RecordState::Vetoed: return "vetoed";
+    case RecordState::Declined: return "declined";
+    case RecordState::Expired: return "expired";
+    default: return "aborted";
+  }
+}
+
+// Rebuild spend and the nonce high-water mark from the stored records. A
+// request that was waiting when power was lost was never approved.
+void loadRecords() {
+  recordsOk = true;
+  spend = {};
+  const uint64_t storedNonce = lastSignedNonce;
+  for (size_t i = 0; i < MAX_RECORDS; ++i) {
+    char key[8];
+    snprintf(key, sizeof(key), "r%02u", static_cast<unsigned>(i));
+    Record &record = records[i];
+    Preferences prefs;
+    if (!prefs.begin("boop-req", true)) { recordsOk = i == 0; return; } // Not created yet: no records.
+    const bool present = prefs.isKey(key);
+    const bool read = present && prefs.getBytesLength(key) == sizeof(Record) &&
+                      prefs.getBytes(key, &record, sizeof(Record)) == sizeof(Record);
+    prefs.end();
+    if (present && !read) { record = {}; recordsOk = false; continue; }
+    if (!present) continue;
+    if (record.state == RecordState::Approved && record.nonce > lastSignedNonce) lastSignedNonce = record.nonce;
+    if (!bundleActive || record.epoch != active.epoch) continue;
+    if (record.agent >= active.leafCount) { recordsOk = false; continue; }
+    if (record.state == RecordState::Pending) { record.state = RecordState::Aborted; saveRecord(i); }
+    if (record.state == RecordState::Approved) {
+      spend.total += record.amount;
+      spend.agent[record.agent] += record.amount;
+    }
+  }
+  if (lastSignedNonce != storedNonce) saveNonce();
 }
 
 void loadBundle() {
@@ -417,14 +533,8 @@ void loadBundle() {
   bundleActive = prefs.getBytesLength("active") == sizeof(active) &&
                  prefs.getBytes("active", &active, sizeof(active)) == sizeof(active) &&
                  active.format == BUNDLE_FORMAT && active.leafCount >= 1 && active.leafCount <= MAX_LEAVES;
-  Spend stored = {};
-  const bool spendOk = prefs.getBytesLength("spend") == sizeof(stored) &&
-                       prefs.getBytes("spend", &stored, sizeof(stored)) == sizeof(stored);
   prefs.end();
-  if (!bundleActive) { active = {}; return; }
-  // A record from another epoch is stale: the active bundle starts from zero.
-  if (spendOk && stored.epoch == active.epoch) spend = stored;
-  else { spend = {}; spend.epoch = active.epoch; }
+  if (!bundleActive) active = {};
 }
 
 void formatCcd(uint64_t micro, char *out, size_t size) {
@@ -467,7 +577,7 @@ void computeChanges() {
     const AgentPolicy *old = previous >= 0 ? &active.agents[previous] : nullptr;
     bool changed = !old || old->dailyCap != agent.dailyCap || old->perPaymentCap != agent.perPaymentCap ||
                    old->payeeCount != agent.payeeCount || old->walletCap != agent.walletCap ||
-                   old->badge != agent.badge;
+                   old->badge != agent.badge || old->autoCap != agent.autoCap || old->supervisedCap != agent.supervisedCap;
     walletIsNew[i] = !old || memcmp(old->wallet, agent.wallet, 32) != 0;
     changed |= walletIsNew[i];
     for (size_t p = 0; p < agent.payeeCount; ++p) {
@@ -521,14 +631,17 @@ void initializeKeys() {
     prefs.end();
   }
   loadBundle();
+  loadRecords();
 }
 
 void drawPaymentScreen() {
-  char line[24];
+  char line[32];
   const bool reported = paymentOutcome == PaymentOutcome::Paid || paymentOutcome == PaymentOutcome::Failed;
+  const RecordState state = records[payment.record].state;
   const char *title = paymentOutcome == PaymentOutcome::Paid ? (payment.funding ? "FUNDED" : "PAID") :
                       paymentOutcome == PaymentOutcome::Failed ? (payment.funding ? "NOT FUNDED" : "NOT PAID") :
-                      payment.funding ? "FUND" : "PAY";
+                      state == RecordState::Vetoed ? "VETOED" : state == RecordState::Declined ? "DECLINED" :
+                      payment.funding ? "FUND" : payment.countdown ? "AUTO PAY" : "PAY";
   char amount[16], left[16];
   formatCcd(payment.amount, amount, sizeof(amount));
   snprintf(line, sizeof(line), "%s %s CCD", title, amount);
@@ -545,16 +658,29 @@ void drawPaymentScreen() {
     oled.drawStr(0, 61, "Reported by host");
     return;
   }
-  // Sponsored transfer: the sender pays no fee; the facilitator does. "Left"
-  // is the agent's allowance after this payment (after reservation once signed).
+  // Sponsored transfer: the facilitator pays the fee. "Left" is the agent's
+  // allowance after this payment.
   const AgentPolicy &agent = active.agents[payment.agent];
   const uint64_t used = spend.agent[payment.agent] + (pending ? payment.amount : 0);
   formatCcd(agent.dailyCap > used ? agent.dailyCap - used : 0, left, sizeof(left));
-  snprintf(line, sizeof(line), "Fee 0. Left %s", left);
+  snprintf(line, sizeof(line), "Left %s %.6s", left, payment.digestHex);
   oled.drawStr(0, 46, line);
-  if (pending) snprintf(line, sizeof(line), "Press: %.8s", payment.digestHex);
-  else snprintf(line, sizeof(line), "%s", signStatus);
-  oled.drawStr(0, 61, line);
+  if (!pending) { oled.drawStr(0, 61, signStatus); return; }
+  if (payment.countdown) {
+    // Inverted bar: this screen pays by itself, unlike a hold request.
+    const uint32_t elapsed = requestReleased ? millis() - countdownAt : 0;
+    shownSecond = elapsed / 1000;
+    const uint32_t seconds = elapsed >= COUNTDOWN_MS ? 0 : (COUNTDOWN_MS - elapsed + 999) / 1000;
+    snprintf(line, sizeof(line), requestReleased ? "TAP TO STOP  %us" : "Release button", static_cast<unsigned>(seconds));
+    oled.drawBox(0, 51, 128, 13);
+    oled.setDrawColor(0);
+    oled.drawStr(2, 61, line);
+    oled.setDrawColor(1);
+    return;
+  }
+  if (holdTracking) oled.drawStr(0, 61, "Keep holding to pay");
+  else if (payment.replaces) oled.drawStr(0, 61, "Replaces. Hold=YES");
+  else oled.drawStr(0, 61, "Hold=YES   Tap=NO");
 }
 
 size_t currentBundlePage() {
@@ -571,7 +697,7 @@ void drawBundleScreen() {
   if (!pending) snprintf(line, sizeof(line), "%s", signStatus);
   else if (elapsed < bundlePages * BUNDLE_PAGE_MS)
     snprintf(line, sizeof(line), "Page %u/%u", static_cast<unsigned>(page + 1), static_cast<unsigned>(bundlePages));
-  else snprintf(line, sizeof(line), "Press: %.8s", bundleHashHex);
+  else snprintf(line, sizeof(line), holdTracking ? "Keep holding" : "Hold: %.8s", bundleHashHex);
   oled.drawStr(0, 61, line);
   if (page == 0) {
     snprintf(line, sizeof(line), "NEW BUNDLE epoch %llu", static_cast<unsigned long long>(staged.epoch));
@@ -598,30 +724,30 @@ void drawBundleScreen() {
   for (size_t i = 0; i < staged.leafCount; ++i) {
     const AgentPolicy &agent = staged.agents[i];
     if (remaining == 0) {
-      oled.drawStr(0, 10, agent.agentId);
-      oled.drawStr(0, 22, agentChange[i] == Change::New ? "New agent" :
-                          agentChange[i] == Change::Changed ? "Limits changed" : "Unchanged");
+      snprintf(line, sizeof(line), "%.14s %s", agent.agentId, agentChange[i] == Change::New ? "NEW" :
+               agentChange[i] == Change::Changed ? "CHANGED" : "same");
+      oled.drawStr(0, 10, line);
       const int previous = bundleActive ? findAgent(active, agent.agentId) : -1;
       const AgentPolicy *old = previous >= 0 ? &active.agents[previous] : nullptr;
-      formatCcd(agent.dailyCap, a, sizeof(a));
-      if (old && old->dailyCap != agent.dailyCap) {
-        formatCcd(old->dailyCap, b, sizeof(b));
-        snprintf(line, sizeof(line), "Day %s was %s", a, b);
-      } else snprintf(line, sizeof(line), "Day %s CCD", a);
-      oled.drawStr(0, 34, line);
-      formatCcd(agent.perPaymentCap, a, sizeof(a));
-      if (old && old->perPaymentCap != agent.perPaymentCap) {
-        formatCcd(old->perPaymentCap, b, sizeof(b));
-        snprintf(line, sizeof(line), "Each %s was %s", a, b);
-      } else snprintf(line, sizeof(line), "Each %s CCD", a);
-      oled.drawStr(0, 46, line);
+      auto limit = [&](int y, const char *name, uint64_t value, uint64_t before) {
+        formatCcd(value, a, sizeof(a));
+        if (old && before != value) {
+          formatCcd(before, b, sizeof(b));
+          snprintf(line, sizeof(line), "%s %s was %s", name, a, b);
+        } else snprintf(line, sizeof(line), "%s %s CCD", name, a);
+        oled.drawStr(0, y, line);
+      };
+      limit(22, "Day", agent.dailyCap, old ? old->dailyCap : 0);
+      limit(34, "Hold", agent.perPaymentCap, old ? old->perPaymentCap : 0);
+      limit(46, "Wait15s", agent.supervisedCap, old ? old->supervisedCap : 0);
       return;
     }
     if (remaining == 1) {
       snprintf(line, sizeof(line), "%.10s wallet%s", agent.agentId, walletIsNew[i] ? " NEW" : "");
       oled.drawStr(0, 10, line);
-      formatCcd(agent.walletCap, a, sizeof(a));
-      snprintf(line, sizeof(line), "Cap %s Badge %llu", a, static_cast<unsigned long long>(agent.badge));
+      formatCcd(agent.autoCap, a, sizeof(a));
+      formatCcd(agent.walletCap, b, sizeof(b));
+      snprintf(line, sizeof(line), "Own %s/%s #%llu", a, b, static_cast<unsigned long long>(agent.badge));
       oled.drawStr(0, 22, line);
       char address[51];
       accountToBase58(agent.wallet, address);
@@ -690,7 +816,7 @@ void drawScreen() {
   oled.drawStr(0, 34, "To: data-service");
   oled.drawStr(0, 46, "NO FUNDS WILL MOVE");
   char status[24];
-  if (pending) snprintf(status, sizeof(status), "Press: %.8s", challenge);
+  if (pending) snprintf(status, sizeof(status), holdTracking ? "Keep holding" : "Hold: %.8s", challenge);
   else snprintf(status, sizeof(status), "%s", signStatus);
   oled.drawStr(0, 61, status);
   oled.sendBuffer();
@@ -705,39 +831,80 @@ void finishRequest(const char *reason) {
   drawScreen();
 }
 
-void cancelRequest(const char *reason) {
+// End a pending payment without a signature, durably.
+void settleRequest(RecordState state, const char *reason) {
+  records[payment.record].state = state;
+  // The owner said no: the next payment needs a hold, or a tap while idle.
+  if (state == RecordState::Vetoed || state == RecordState::Declined) countdownsLeft = 0;
+  // If this write fails the stored record is still Pending, which a restart
+  // reads as aborted: never approved.
+  saveRecord(payment.record);
+  finishRequest(reason);
+  logPrintf("BOOP_PAY_DONE %s %s\n", payment.digestHex, stateName(state));
+}
+
+void cancelRequest(const char *reason, RecordState state = RecordState::Aborted) {
   // A cancel with nothing pending must not overwrite the last result.
   if (!pending) { logLine("BOOP_STATUS Idle"); return; }
-  finishRequest(reason);
+  if (requestKind == RequestKind::Payment) settleRequest(state, reason);
+  else finishRequest(reason);
+}
+
+bool buttonTouched() { return vetoEdge || rawPressed || stablePressed || digitalRead(BUTTON_PIN) == LOW; }
+
+// Everything is checked again here, right before signing.
+const char *paymentProblem() {
+  const AgentPolicy &agent = active.agents[payment.agent];
+  if (!recordsOk || !bundleActive || payment.agent >= active.leafCount || records[payment.record].epoch != active.epoch ||
+      records[payment.record].state != RecordState::Pending) return "Request invalid";
+  if (payment.funding ? memcmp(payment.recipient, agent.wallet, 32) != 0 : [&] {
+        for (size_t p = 0; p < agent.payeeCount; ++p)
+          if (!memcmp(agent.payees[p].address, payment.recipient, 32)) return false;
+        return true;
+      }()) return "Payee not allowed";
+  if (payment.amount > (payment.funding ? agent.walletCap : payment.countdown ? agent.supervisedCap : agent.perPaymentCap) ||
+      spend.agent[payment.agent] + payment.amount > agent.dailyCap ||
+      spend.total + payment.amount > active.totalBudget) return "Over budget";
+  if (payment.expiry > active.expiresAt) return "Lease expired";
+  // Link: the host answered recently. Chain time is host-reported; the chain
+  // itself enforces the expiry. This catches a payment that is already too late.
+  const uint32_t age = millis() - linkAt;
+  if (!linkSeen || age >= LINK_TIMEOUT_MS) return "Link lost";
+  if (linkChainTime + age / 1000 >= payment.expiry) return "Request expired";
+  return nullptr;
 }
 
 void approvePayment() {
   pending = false; // Consume before signing: holds cannot sign twice.
-  if (payment.nonce <= lastSignedNonce) { finishRequest("Nonce reused"); return; }
-  // Re-check the bundle limits at signing time.
-  const AgentPolicy &agent = active.agents[payment.agent];
-  if (!bundleActive || spend.epoch != active.epoch || payment.agent >= active.leafCount ||
-      payment.amount > (payment.funding ? agent.walletCap : agent.perPaymentCap) || payment.expiry > active.expiresAt ||
-      spend.agent[payment.agent] + payment.amount > agent.dailyCap ||
-      spend.total + payment.amount > active.totalBudget) { finishRequest("Over budget"); return; }
-  // Reserve the spend, then persist the nonce, both before signing, so a reset
-  // can neither re-sign the nonce nor forget the spend. Never released.
-  spend.agent[payment.agent] += payment.amount;
-  spend.total += payment.amount;
-  if (!saveSpend()) {
-    spend.agent[payment.agent] -= payment.amount;
-    spend.total -= payment.amount;
-    finishRequest("Spend store failed");
+  if (const char *problem = paymentProblem()) { settleRequest(RecordState::Aborted, problem); return; }
+  // Reserve durably before a signature exists: after this write the request
+  // can only ever produce this one signature.
+  Record &record = records[payment.record];
+  record.state = RecordState::Approved;
+  if (!saveRecord(payment.record)) {
+    record.state = RecordState::Aborted;
+    recordsOk = false; // Stored state unknown until the next boot reads it.
+    finishRequest("Record store failed");
     return;
   }
-  Preferences prefs;
-  bool stored = prefs.begin("boop-pay-state", false) &&
-                prefs.putULong64("nonce", payment.nonce) == 8;
-  prefs.end();
-  if (!stored) { finishRequest("Nonce store failed"); return; }
-  lastSignedNonce = payment.nonce;
   char encoded[129];
-  if (!signWithPaymentKey(payment.digest, 32, encoded)) { finishRequest("Payment key failed"); return; }
+  const bool ready = signWithPaymentKey(payment.digest, 32, encoded);
+  // A touch wins until the signature exists.
+  if (payment.countdown && buttonTouched()) {
+    memset(encoded, 0, sizeof(encoded));
+    if (!saveRecordState(payment.record, RecordState::Vetoed)) recordsOk = false;
+    settleRequest(RecordState::Vetoed, "VETOED");
+    return;
+  }
+  spend.agent[payment.agent] += payment.amount;
+  spend.total += payment.amount;
+  if (payment.nonce > lastSignedNonce) {
+    lastSignedNonce = payment.nonce;
+    saveNonce(); // Also rebuilt from the record above if this write is lost.
+  }
+  if (!ready) { finishRequest("Payment key failed"); return; } // Stays reserved.
+  if (!payment.countdown) countdownsLeft = COUNTDOWN_RUN;
+  else if (countdownsLeft) --countdownsLeft;
   logPrintf("BOOP_PAYSIG %s %s\n", payment.digestHex, encoded);
   paymentOutcome = PaymentOutcome::AwaitingResult;
   signStatus = "Approved. Sending";
@@ -757,11 +924,9 @@ void approveBundle() {
   active = staged;
   bundleActive = true;
   newest = {active.format, active.epoch, active.issuedAt};
-  // If this write fails the stored record has an older epoch, which loadBundle
-  // also reads as zero spend for this bundle.
+  // Records of earlier epochs no longer count; their slots become free.
   spend = {};
-  spend.epoch = active.epoch;
-  saveSpend();
+  saveNonce();
   char encoded[129];
   if (!signWithPaymentKey(bundleDigest, 32, encoded)) { finishRequest("Payment key failed"); return; }
   logPrintf("BOOP_BUNDLE_SIG %s %s\n", bundleHashHex, encoded);
@@ -778,10 +943,10 @@ void approveRequest() {
   if (!pending || !requestReleased || !keyReady || !displayReady) return;
   const uint32_t elapsed = millis() - requestedAt;
   if (elapsed < MIN_VIEW_MS) return;
-  // Every bundle page must have been on screen before a press counts.
+  // Every bundle page must have been on screen before a hold counts.
   if (requestKind == RequestKind::Bundle && elapsed < bundlePages * BUNDLE_PAGE_MS) return;
   if (elapsed >= requestTimeout()) {
-    cancelRequest("Expired");
+    cancelRequest("Expired", RecordState::Expired);
     return;
   }
   // Use U8g2's detected address, including panels at 0x3D.
@@ -813,7 +978,35 @@ void approveRequest() {
 }
 
 void handleCommand(const char *line) {
-  if (strcmp(line, "key") == 0) {
+  if (strncmp(line, "link ", 5) == 0) {
+    // link <digest> <chain time>: the host is alive, reaches the chain and
+    // still wants this exact payment.
+    const char *fields[2];
+    size_t lengths[2];
+    uint64_t chainTime = 0;
+    if (splitFields(line + 5, fields, lengths, 2) != 2 || lengths[0] != 64 || !parseU64(fields[1], lengths[1], chainTime)) {
+      logLine("BOOP_ERROR invalid_link"); return;
+    }
+    if (!pending || requestKind != RequestKind::Payment || strncmp(fields[0], payment.digestHex, 64) != 0) {
+      logLine("BOOP_ERROR link_mismatch"); return;
+    }
+    if (chainTime < active.issuedAt || chainTime > 0xffffffffULL || (linkSeen && chainTime < linkChainTime)) {
+      logLine("BOOP_ERROR link_time"); return;
+    }
+    linkSeen = true;
+    linkAt = millis();
+    linkChainTime = chainTime;
+  } else if (strcmp(line, "state") == 0) {
+    unsigned used = 0;
+    for (const Record &record : records) used += record.state != RecordState::Free && record.epoch == active.epoch;
+    logPrintf("BOOP_STATE epoch=%llu spent=%llu budget=%llu nonce=%llu pending=%d countdowns=%u records=%u/%u display=%d ok=%d\n",
+              static_cast<unsigned long long>(active.epoch), static_cast<unsigned long long>(spend.total),
+              static_cast<unsigned long long>(active.totalBudget), static_cast<unsigned long long>(lastSignedNonce),
+              pending, countdownsLeft, used, static_cast<unsigned>(MAX_RECORDS), displayReady, recordsOk);
+    for (size_t i = 0; bundleActive && i < active.leafCount; ++i)
+      logPrintf("BOOP_AGENT %s spent=%llu day=%llu\n", active.agents[i].agentId,
+                static_cast<unsigned long long>(spend.agent[i]), static_cast<unsigned long long>(active.agents[i].dailyCap));
+  } else if (strcmp(line, "key") == 0) {
     if (!keyReady) { logLine("BOOP_ERROR key_unavailable"); return; }
     char encoded[65];
     hexEncode(publicKey, sizeof(publicKey), encoded);
@@ -893,51 +1086,73 @@ void handleCommand(const char *line) {
     requestKind = RequestKind::Bundle;
     pending = true;
     requestReleased = false;
+    holdTracking = false;
     requestedAt = millis();
     shownPage = SIZE_MAX;
     drawScreen();
     logPrintf("BOOP_BUNDLE_PENDING %s pages=%u\n", bundleHashHex, static_cast<unsigned>(bundlePages));
   } else if (strncmp(line, "pay ", 4) == 0 || strncmp(line, "fund ", 5) == 0) {
-    // pay <agentId> <sender> <sponsor> <recipient> <microCCD> <nonce> <expiry>
-    // fund <agentId> <sender> <sponsor> <microCCD> <nonce> <expiry>
-    // fund has no recipient field: the device pays only the wallet it reviewed
-    // in the active bundle.
-    if (pending) { logLine("BOOP_ERROR busy"); return; }
+    // pay <requestId> <epoch> <agentId> <sender> <sponsor> <recipient> <microCCD> <nonce> <expiry>
+    // fund <requestId> <epoch> <agentId> <sender> <sponsor> <microCCD> <nonce> <expiry>
+    // The request id becomes the transaction's memo. fund has no recipient
+    // field: the device pays only the wallet it reviewed in the active bundle.
     if (!paymentKeyReady || !displayReady) { logLine("BOOP_ERROR unavailable"); return; }
     const bool funding = line[0] == 'f';
-    const size_t expected = funding ? 6 : 7, at = funding ? 3 : 4; // First numeric field.
-    const char *fields[7] = {};
-    size_t lengths[7] = {};
-    const size_t count = splitFields(line + (funding ? 5 : 4), fields, lengths, 7);
+    const size_t expected = funding ? 8 : 9, at = funding ? 5 : 6; // First numeric field after the accounts.
+    const char *fields[9] = {};
+    size_t lengths[9] = {};
+    const size_t count = splitFields(line + (funding ? 5 : 4), fields, lengths, 9);
     PaymentRequest request = {};
     request.funding = funding;
     uint8_t sender[32];
+    uint64_t epoch = 0;
     char agentId[17] = {};
-    if (count != expected || lengths[0] < 1 || lengths[0] > 16 || lengths[1] != 64 || lengths[2] != 64 ||
-        !parseHex32(fields[1], sender) || !parseHex32(fields[2], request.sponsor) ||
-        (!funding && (lengths[3] != 64 || !parseHex32(fields[3], request.recipient))) ||
+    if (count != expected || lengths[0] != 64 || !parseHex32(fields[0], request.requestId) ||
+        !parseU64(fields[1], lengths[1], epoch) || lengths[2] < 1 || lengths[2] > 16 || lengths[3] != 64 || lengths[4] != 64 ||
+        !parseHex32(fields[3], sender) || !parseHex32(fields[4], request.sponsor) ||
+        (!funding && (lengths[5] != 64 || !parseHex32(fields[5], request.recipient))) ||
         !parseU64(fields[at], lengths[at], request.amount) ||
         !parseU64(fields[at + 1], lengths[at + 1], request.nonce) ||
         !parseU64(fields[at + 2], lengths[at + 2], request.expiry)) {
       logLine("BOOP_ERROR invalid_payment"); return;
     }
-    memcpy(agentId, fields[0], lengths[0]);
+    memcpy(agentId, fields[2], lengths[2]);
     if (memcmp(sender, ENROLLED_SENDER, 32) != 0) { logLine("BOOP_ERROR sender_not_enrolled"); return; }
-    if (request.amount == 0 || request.amount > MAX_PAYMENT_MICROCCD) { logLine("BOOP_ERROR amount_limit"); return; }
-    if (request.nonce <= lastSignedNonce) { logLine("BOOP_ERROR nonce_reused"); return; }
-    if (request.nonce > lastSignedNonce + NONCE_WINDOW) { logLine("BOOP_ERROR nonce_window"); return; }
-    if (request.expiry == 0 || request.expiry > 0xffffffffULL) { logLine("BOOP_ERROR invalid_expiry"); return; }
-    if (!memcmp(request.sponsor, ENROLLED_SENDER, 32) || !memcmp(request.recipient, ENROLLED_SENDER, 32)) {
-      logLine("BOOP_ERROR self_reference"); return;
-    }
-    // Bundle policy: agent, payee, per-payment cap, agent and total budgets.
     if (!bundleActive) { logLine("BOOP_ERROR no_bundle"); return; }
+    if (!recordsOk) { logLine("BOOP_ERROR records_unreadable"); return; }
+    if (epoch != active.epoch) { logLine("BOOP_ERROR epoch_mismatch"); return; }
     const int agentIndex = findAgent(active, agentId);
     if (agentIndex < 0) { logLine("BOOP_ERROR agent_not_allowed"); return; }
     const AgentPolicy &agent = active.agents[agentIndex];
     request.agent = static_cast<size_t>(agentIndex);
-    request.payeeLabel = funding ? "agent wallet" : nullptr;
     if (funding) memcpy(request.recipient, agent.wallet, 32);
+    paymentDigest(request);
+    // Redelivery comes before every limit: a request is judged once, and the
+    // digest covers every field that could have been changed.
+    const int known = findRecord(request.requestId);
+    if (known >= 0) {
+      const Record &record = records[known];
+      if (memcmp(record.digest, request.digest, 32) || record.agent != agentIndex || record.funding != funding) {
+        logLine("BOOP_ERROR request_conflict"); return;
+      }
+      logPrintf("BOOP_PAY_DONE %s %s\n", request.digestHex, stateName(record.state));
+      char encoded[129];
+      // Same bytes, same nonce: the repeated signature cannot pay twice.
+      if (record.state == RecordState::Approved && signWithPaymentKey(record.digest, 32, encoded))
+        logPrintf("BOOP_PAYSIG %s %s\n", request.digestHex, encoded);
+      return;
+    }
+    if (pending) { logLine("BOOP_ERROR busy"); return; }
+    if (request.amount == 0 || request.amount > MAX_PAYMENT_MICROCCD) { logLine("BOOP_ERROR amount_limit"); return; }
+    if (request.nonce == 0 || request.nonce + NONCE_WINDOW < lastSignedNonce ||
+        request.nonce > lastSignedNonce + NONCE_WINDOW) { logLine("BOOP_ERROR nonce_window"); return; }
+    request.replaces = request.nonce <= lastSignedNonce;
+    if (request.expiry == 0 || request.expiry > 0xffffffffULL) { logLine("BOOP_ERROR invalid_expiry"); return; }
+    if (!memcmp(request.sponsor, ENROLLED_SENDER, 32) || !memcmp(request.recipient, ENROLLED_SENDER, 32)) {
+      logLine("BOOP_ERROR self_reference"); return;
+    }
+    // Bundle policy: payee, per-payment cap, agent and total budgets.
+    request.payeeLabel = funding ? "agent wallet" : nullptr;
     for (size_t p = 0; !funding && p < agent.payeeCount; ++p)
       if (!memcmp(agent.payees[p].address, request.recipient, 32)) request.payeeLabel = agent.payees[p].label;
     if (!request.payeeLabel) { logLine("BOOP_ERROR payee_not_allowed"); return; }
@@ -947,17 +1162,37 @@ void handleCommand(const char *line) {
     if (request.expiry > active.expiresAt || request.expiry < active.issuedAt) { logLine("BOOP_ERROR lease_expired"); return; }
     if (spend.agent[agentIndex] + request.amount > agent.dailyCap) { logLine("BOOP_ERROR agent_budget"); return; }
     if (spend.total + request.amount > active.totalBudget) { logLine("BOOP_ERROR total_budget"); return; }
+    size_t slot = 0;
+    while (slot < MAX_RECORDS && records[slot].state != RecordState::Free && records[slot].epoch == active.epoch) ++slot;
+    if (slot == MAX_RECORDS) { logLine("BOOP_ERROR request_log_full"); return; }
+    Record record = {};
+    record.epoch = active.epoch; record.amount = request.amount;
+    record.nonce = request.nonce; record.expiry = request.expiry;
+    memcpy(record.requestId, request.requestId, 32);
+    memcpy(record.digest, request.digest, 32);
+    record.agent = static_cast<uint8_t>(agentIndex);
+    record.funding = funding;
+    record.state = RecordState::Pending;
+    records[slot] = record;
+    if (!saveRecord(slot)) { records[slot] = {}; recordsOk = false; logLine("BOOP_ERROR record_store"); return; }
+    request.record = slot;
+    // The device picks the approval; the host cannot ask for the easier one.
+    request.countdown = !funding && !request.replaces && countdownsLeft > 0 && request.amount <= agent.supervisedCap;
     accountToBase58(request.recipient, request.recipientText);
     accountToBase58(request.sponsor, request.sponsorText);
-    paymentDigest(request);
     payment = request;
     requestKind = RequestKind::Payment;
     paymentOutcome = PaymentOutcome::None;
     pending = true;
     requestReleased = false;
-    requestedAt = millis();
+    holdTracking = false;
+    linkSeen = false;
+    linkChainTime = 0;
+    requestedAt = linkAt = millis();
+    vetoEdge = false;
     drawScreen();
-    logPrintf("BOOP_PAY_PENDING %s %s %s\n", payment.digestHex, payment.recipientText, payment.sponsorText);
+    logPrintf("BOOP_PAY_PENDING %s %s %s %s\n", payment.digestHex, payment.recipientText, payment.sponsorText,
+              payment.countdown ? "countdown" : "hold");
   } else if (strncmp(line, "pay-result ", 11) == 0) {
     // pay-result <digest> paid <txhash> | pay-result <digest> failed
     const char *digest = line + 11;
@@ -996,6 +1231,7 @@ void handleCommand(const char *line) {
     requestKind = RequestKind::Demo;
     pending = true;
     requestReleased = false;
+    holdTracking = false;
     requestedAt = millis();
     drawScreen();
     logPrintf("BOOP_PENDING %s\n", challenge);
@@ -1073,6 +1309,10 @@ void diagnoseOledBus() {
 }
 
 void setup() {
+  // A payment command is longer than the default 256 bytes and may arrive
+  // while the screen is being drawn.
+  Serial0.setRxBufferSize(2048);
+  Serial.setRxBufferSize(2048);
   Serial0.begin(115200);
   Serial.begin(115200);
   // Never wait indefinitely for a serial monitor; the display works standalone.
@@ -1082,8 +1322,9 @@ void setup() {
   stablePressed = rawPressed;
   armed = !rawPressed; // A button held at boot must be released before counting.
   lastChange = millis();
+  attachInterrupt(digitalPinToInterrupt(BUTTON_PIN), onButtonEdge, FALLING);
 
-  logPrintf("Boop bundle v2; controller=%s; testnet payments (max 1 CCD each)\n", CONTROLLER);
+  logPrintf("Boop bundle v3; controller=%s; testnet payments (max 1 CCD each)\n", CONTROLLER);
   logPrintf("Flash=%lu bytes PSRAM_heap=%lu bytes\n",
                 static_cast<unsigned long>(ESP.getFlashChipSize()),
                 static_cast<unsigned long>(ESP.getPsramSize()));
@@ -1093,7 +1334,7 @@ void setup() {
 
   initializeKeys();
   logLine(keyReady ? "Test key ready (public export only)" : "Test key failed; signing disabled");
-  logLine(paymentKeyReady ? "Payment key ready; enrolled sender only; press to sign" : "Payment key unavailable");
+  logLine(paymentKeyReady ? "Payment key ready; enrolled sender only; hold to sign" : "Payment key unavailable");
   if (bundleActive) logPrintf("Bundle epoch=%llu spent=%llu/%llu\n", static_cast<unsigned long long>(active.epoch), static_cast<unsigned long long>(spend.total), static_cast<unsigned long long>(active.totalBudget));
   else logPrintf("No usable bundle (newest epoch=%llu); payments blocked until one is confirmed\n", static_cast<unsigned long long>(newest.epoch));
   logPrintf("Last signed payment nonce=%llu\n", static_cast<unsigned long long>(lastSignedNonce));
@@ -1138,6 +1379,7 @@ void loop() {
   readCommands(Serial0, uartCommand);
   readCommands(Serial, usbCommand);
   const uint32_t now = millis();
+  if (pending) { pressAnswers = true; pressAnswersAt = now; }
   const bool sampled = digitalRead(BUTTON_PIN) == LOW;
   if (sampled != rawPressed) {
     rawPressed = sampled;
@@ -1145,18 +1387,57 @@ void loop() {
   }
   if (rawPressed != stablePressed && static_cast<uint32_t>(now - lastChange) >= DEBOUNCE_MS) {
     stablePressed = rawPressed;
-    if (!stablePressed) armed = true;
-    else if (armed) {
+    if (!stablePressed) {
+      armed = true;
+      // Released before the hold completed: a tap. It says no to a payment and
+      // nothing to a bundle or demo request; it never approves.
+      if (holdTracking) {
+        holdTracking = false;
+        if (pending && requestKind == RequestKind::Payment) settleRequest(RecordState::Declined, "Declined");
+        else drawScreen();
+      }
+    } else if (armed) {
       armed = false;
       ++presses;
-      logPrintf("button_pressed count=%lu (test only)\n", static_cast<unsigned long>(presses));
-      approveRequest();
+      pressedAt = now;
+      // The button works and someone is here. A press that answers a request
+      // counts only once it has approved it; a veto or decline earns nothing.
+      if (!pending && !pressAnswers) countdownsLeft = COUNTDOWN_RUN;
+      logPrintf("button_pressed count=%lu\n", static_cast<unsigned long>(presses));
+      if (pending && requestReleased && !(requestKind == RequestKind::Payment && payment.countdown)) {
+        holdTracking = true;
+        drawScreen();
+      }
     }
   }
-  if (pending && !rawPressed && !stablePressed &&
-      static_cast<uint32_t>(now - lastChange) >= DEBOUNCE_MS &&
-      static_cast<uint32_t>(now - requestedAt) >= MIN_VIEW_MS) requestReleased = true;
-  if (pending && static_cast<uint32_t>(now - requestedAt) >= requestTimeout()) cancelRequest("Expired");
+  if (!pending && pressAnswers && !rawPressed && !stablePressed && digitalRead(BUTTON_PIN) == HIGH &&
+      static_cast<uint32_t>(now - lastChange) >= IDLE_MS && static_cast<uint32_t>(now - pressAnswersAt) >= IDLE_MS) pressAnswers = false;
+  if (pending && holdTracking && stablePressed && rawPressed && static_cast<uint32_t>(now - pressedAt) >= HOLD_MS) {
+    holdTracking = false;
+    approveRequest();
+  }
+  const bool countdown = pending && requestKind == RequestKind::Payment && payment.countdown;
+  const bool up = !rawPressed && !stablePressed && static_cast<uint32_t>(now - lastChange) >= DEBOUNCE_MS;
+  if (countdown) {
+    if (!requestReleased) {
+      // A button held from before must be released first; then any touch vetoes.
+      if (up && digitalRead(BUTTON_PIN) == HIGH) {
+        requestReleased = true;
+        vetoEdge = false;
+        countdownAt = now;
+        drawScreen();
+      }
+    } else if (buttonTouched()) {
+      settleRequest(RecordState::Vetoed, "VETOED");
+    } else if (static_cast<uint32_t>(now - countdownAt) >= COUNTDOWN_MS) {
+      Wire.beginTransmission(displayAddress);
+      if (Wire.endTransmission() != 0) settleRequest(RecordState::Aborted, "Display unavailable");
+      else approvePayment();
+    } else if ((now - countdownAt) / 1000 != shownSecond) drawScreen();
+  } else if (pending && up && static_cast<uint32_t>(now - requestedAt) >= MIN_VIEW_MS) requestReleased = true;
+  if (pending && requestKind == RequestKind::Payment && static_cast<uint32_t>(millis() - linkAt) >= LINK_TIMEOUT_MS)
+    settleRequest(RecordState::Aborted, "Link lost");
+  if (pending && static_cast<uint32_t>(now - requestedAt) >= requestTimeout()) cancelRequest("Expired", RecordState::Expired);
   // Advance the bundle review pages.
   if (pending && requestKind == RequestKind::Bundle && currentBundlePage() != shownPage) drawScreen();
   if (static_cast<uint32_t>(now - lastHeartbeat) >= 5000) {

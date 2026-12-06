@@ -1,0 +1,12 @@
+BOOP_STATE epoch=4 spent=500000 budget=800000 nonce=13 pending=0 countdowns=2 records=20/32 display=1 ok=1
+BOOP_AGENT researcher spent=500000 day=600000
+BOOP_AGENT sim-shopper spent=0 day=600000
+PASS researcher over its daily cap (0.5 spent of 0.6) -> BOOP_ERROR agent_budget
+PASS sim-shopper within its own caps, over the fleet budget (0.5 spent of 0.8) -> BOOP_ERROR total_budget
+PASS exactly the remaining daily cap is allowed to wait -> BOOP_PAY_PENDING 9095f85525131ca5f196549e13ab18b27bae1d3151c7431759fa9496c75936af 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj countdown
+PASS request pending at a reset is aborted, not resumed -> BOOP_PAY_DONE 9095f85525131ca5f196549e13ab18b27bae1d3151c7431759fa9496c75936af aborted
+BOOP_STATE epoch=4 spent=500000 budget=800000 nonce=13 pending=0 countdowns=0 records=21/32 display=1 ok=1
+BOOP_AGENT researcher spent=500000 day=600000
+BOOP_AGENT sim-shopper spent=0 day=600000
+PASS spend, budget and nonce survive the reset -> ['epoch=4', 'spent=500000', 'budget=800000', 'nonce=13']
+ALL PASS

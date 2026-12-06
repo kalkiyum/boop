@@ -13,11 +13,12 @@ import { liveAgent } from '../packages/concordium/src/agent-runtime.js';
 import { OWNER_ACCOUNT, presentFor, type BundleFile } from '../packages/concordium/src/bundle-file.js';
 import { connectTestnet } from '../packages/concordium/src/chain.js';
 import { agentConfig, loadConfig, readSignKey } from '../packages/concordium/src/config.js';
-import { buildAgentTransfer, toJsonSafe } from '../packages/concordium/src/x402-payment.js';
+import { buildRequestTransfer, toJsonSafe } from '../packages/concordium/src/x402-payment.js';
 
 const [bundlePath, agentId] = process.argv.slice(2);
 if (!bundlePath || !agentId) throw new Error('Usage: npx tsx scripts/agent-refusals.ts BUNDLE.json AGENT_ID');
 const config = loadConfig();
+const service = config.services['testnet-report']!.url;
 const own = agentConfig(config, agentId);
 const bundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as BundleFile;
 const node = await connectTestnet();
@@ -27,13 +28,13 @@ const account = async () => {
   return { nonce: info.accountNonce.value.toString(), balance: info.accountAvailableBalance.microCcdAmount.toString() };
 };
 const offer = async () => {
-  const header = (await fetch(config.service)).headers.get('payment-required');
+  const header = (await fetch(service)).headers.get('payment-required');
   if (!header) throw new Error('Start the seller first: npm run seller');
   return decodePaymentRequiredHeader(header) as PaymentRequired;
 };
 const before = await account();
 const results: Record<string, unknown>[] = [];
-const overCap = (BigInt(bundle.agents.find((a) => a.agentId === agentId)!.perPaymentCap) + 1n).toString();
+const overCap = (BigInt(bundle.agents.find((a) => a.agentId === agentId)!.autoCap) + 1n).toString();
 
 const { agent } = await liveAgent(agentId, bundlePath);
 for (const [name, change] of [['other payee', { payTo: OWNER_ACCOUNT }], ['price above cap', { amount: overCap }]] as const) {
@@ -69,11 +70,11 @@ for (const [name, change, shown] of cases) {
   const required = await offer();
   const requirements = required.accepts[0]!;
   const now = Math.floor(Date.now() / 1000);
-  const signable = buildAgentTransfer({
+  const signable = buildRequestTransfer({
     requirements: { ...requirements, ...change }, sender: own.wallet, nonce: BigInt(before.nonce), expiry: now + 120, requestId: String(requirements.extra.requestId),
   });
   const signed = await Transaction.sign(signable, buildBasicAccountSigner(readSignKey(own.keyFile)));
-  const response = await fetch(config.service, {
+  const response = await fetch(service, {
     headers: {
       'PAYMENT-SIGNATURE': encodePaymentSignatureHeader({
         x402Version: 2, resource: required.resource!, accepted: requirements,

@@ -12,7 +12,7 @@ import { blockItemHash } from './x402-payment.js';
 import { createSeller, emptySellerState, type SellerDeps, type SellerState } from './seller.js';
 
 /** The paid service on live testnet. Its only key is the fee sponsor's. */
-export async function liveSeller(config: Config, sponsorKey: string, deliver: SellerDeps['deliver'], onDecision: SellerDeps['onDecision']) {
+export async function liveSeller(config: Config, sponsorKey: string, service: Config['services'][string], deliver: SellerDeps['deliver'], onDecision: SellerDeps['onDecision']) {
   if (CONCORDIUM_TESTNET_CAIP2 !== `ccd:${TESTNET_GENESIS.slice(0, 32)}`) throw new Error('x402 testnet id mismatch');
   const node = await connectTestnet();
   const signer = toConcordiumFacilitatorSigner(config.sponsor, sponsorKey, {
@@ -22,9 +22,9 @@ export async function liveSeller(config: Config, sponsorKey: string, deliver: Se
   if (facilitator.getExtra(CONCORDIUM_TESTNET_CAIP2)?.feePayer !== config.sponsor) throw new Error('Facilitator fee payer not configured');
   const last = async () => (await node.getConsensusStatus()).lastFinalizedBlock;
   return createSeller({
-    path: new URL(config.service).pathname, description: 'Boop demo data report',
+    path: new URL(service.url).pathname, description: service.description,
     requirements: {
-      scheme: 'exact', network: CONCORDIUM_TESTNET_CAIP2, asset: 'CCD', amount: config.priceMicroCCD, payTo: config.payTo,
+      scheme: 'exact', network: CONCORDIUM_TESTNET_CAIP2, asset: 'CCD', amount: service.priceMicroCCD, payTo: config.payTo,
       maxTimeoutSeconds: 180, extra: { feePayer: config.sponsor },
     },
     secret: randomBytes(32), // Requests issued before a restart expire; recorded payments still redeliver.

@@ -1,25 +1,29 @@
 import { createHash } from 'node:crypto';
 
-// Daily permission bundle v2. Binary, fixed-order, big-endian; the firmware
+// Daily permission bundle v3. Binary, fixed-order, big-endian; the firmware
 // (firmware/src/main.cpp) reproduces these bytes exactly. One leaf per agent.
 //
-// leaf     = 0x02 | u8 len | agentId | 32 wallet account | u64 badge token id
+// leaf     = 0x03 | u8 len | agentId | 32 wallet account | u64 badge token id
 //            | u64 dailyCap | u64 perPaymentCap | u64 walletCap
+//            | u64 autoCap | u64 supervisedCap
 //            | u8 n | n x (32 payee address | u8 len | label)
-// v2 adds the agent's own unattended wallet, its CIS-8004 badge and the most
-// that one top-up may move. v1 bundles are not accepted.
-// leafHash = SHA256(0x00 | "boop:leaf:v2" | leaf)
+// v2 added the agent's own unattended wallet, its CIS-8004 badge and the most
+// that one top-up may move. v3 splits the per-payment limit by who approves:
+// the agent itself (autoCap), the owner by not vetoing a countdown
+// (supervisedCap, 0 = never) or the owner by holding the button
+// (perPaymentCap). Older bundles are not accepted.
+// leafHash = SHA256(0x00 | "boop:leaf:v3" | leaf)
 // node     = SHA256(0x01 | left | right); an odd last node is promoted as is
 //            (the leaf count is committed in the envelope)
-// envelope = "boop:bundle:v2" | 32 genesis | 32 owner account | 32 device key
+// envelope = "boop:bundle:v3" | 32 genesis | 32 owner account | 32 device key
 //            | u64 epoch | u64 issuedAt | u64 expiresAt | u64 totalBudget
 //            | u8 leafCount | 32 root
 // The device signs the envelope as a Concordium account message for the owner
 // account: SHA256(owner | 8 zero bytes | envelope), so it can never be a
 // transaction digest and sellers verify it against the owner's on-chain keys.
 
-export const BUNDLE_DOMAIN = 'boop:bundle:v2';
-export const LEAF_DOMAIN = 'boop:leaf:v2';
+export const BUNDLE_DOMAIN = 'boop:bundle:v3';
+export const LEAF_DOMAIN = 'boop:leaf:v3';
 export const MAX_LEAVES = 4;
 export const MAX_PAYEES = 3;
 export const MAX_LIFETIME_SECONDS = 86_400;
@@ -38,8 +42,10 @@ export interface AgentLeaf {
   wallet: string; // 32-byte hex account the agent itself controls
   badge: bigint; // CIS-8004 token id
   dailyCap: bigint; // microCCD the owner account may spend for this agent, top-ups included
-  perPaymentCap: bigint;
+  perPaymentCap: bigint; // owner payment, approved by a hold on the device
   walletCap: bigint; // unattended balance cap; also the most one top-up may move
+  autoCap: bigint; // one payment from the agent's own wallet
+  supervisedCap: bigint; // owner payment after an unvetoed countdown; 0 disables it
   payees: Payee[]; // sorted by address, unique
 }
 export interface Envelope {
@@ -74,7 +80,9 @@ export function validateLeaf(leaf: AgentLeaf, owner: string): void {
   if (!AGENT_ID.test(leaf.agentId)) throw new Error('Invalid agent id');
   if (leaf.perPaymentCap < 1n || leaf.perPaymentCap > MAX_PER_PAYMENT) throw new Error('Per-payment cap out of range');
   if (leaf.dailyCap < leaf.perPaymentCap || leaf.dailyCap > MAX_TOTAL_BUDGET) throw new Error('Daily cap out of range');
-  if (leaf.walletCap < leaf.perPaymentCap || leaf.walletCap > leaf.dailyCap || leaf.walletCap > MAX_PER_PAYMENT) throw new Error('Wallet cap out of range');
+  if (leaf.autoCap < 1n || leaf.autoCap > leaf.perPaymentCap) throw new Error('Unattended cap out of range');
+  if (leaf.supervisedCap < 0n || leaf.supervisedCap > leaf.perPaymentCap) throw new Error('Supervised cap out of range');
+  if (leaf.walletCap < leaf.autoCap || leaf.walletCap > leaf.dailyCap || leaf.walletCap > MAX_PER_PAYMENT) throw new Error('Wallet cap out of range');
   hex32(leaf.wallet, 'Agent wallet');
   if (leaf.wallet === owner) throw new Error('Owner account cannot be an agent wallet');
   if (leaf.badge < 0n || leaf.badge > U64_MAX) throw new Error('Badge token id out of range');
@@ -93,9 +101,10 @@ export function validateLeaf(leaf: AgentLeaf, owner: string): void {
 export function encodeLeaf(leaf: AgentLeaf, owner: string): Buffer {
   validateLeaf(leaf, owner);
   const parts: Buffer[] = [
-    Buffer.from([2, leaf.agentId.length]), Buffer.from(leaf.agentId, 'ascii'),
+    Buffer.from([3, leaf.agentId.length]), Buffer.from(leaf.agentId, 'ascii'),
     Buffer.from(leaf.wallet, 'hex'), u64(leaf.badge),
-    u64(leaf.dailyCap), u64(leaf.perPaymentCap), u64(leaf.walletCap), Buffer.from([leaf.payees.length]),
+    u64(leaf.dailyCap), u64(leaf.perPaymentCap), u64(leaf.walletCap),
+    u64(leaf.autoCap), u64(leaf.supervisedCap), Buffer.from([leaf.payees.length]),
   ];
   for (const payee of leaf.payees) {
     parts.push(Buffer.from(payee.address, 'hex'), Buffer.from([payee.label.length]), Buffer.from(payee.label, 'ascii'));
@@ -111,13 +120,15 @@ export function decodeLeaf(bytes: Buffer, owner: string): AgentLeaf {
     at += n;
     return out;
   };
-  if (take(1)[0] !== 2) throw new Error('Unknown leaf version');
+  if (take(1)[0] !== 3) throw new Error('Unknown leaf version');
   const agentId = take(take(1)[0]!).toString('ascii');
   const wallet = take(32).toString('hex');
   const badge = take(8).readBigUInt64BE();
   const dailyCap = take(8).readBigUInt64BE();
   const perPaymentCap = take(8).readBigUInt64BE();
   const walletCap = take(8).readBigUInt64BE();
+  const autoCap = take(8).readBigUInt64BE();
+  const supervisedCap = take(8).readBigUInt64BE();
   const count = take(1)[0]!;
   const payees: Payee[] = [];
   for (let i = 0; i < count; ++i) {
@@ -125,7 +136,7 @@ export function decodeLeaf(bytes: Buffer, owner: string): AgentLeaf {
     payees.push({ address, label: take(take(1)[0]!).toString('ascii') });
   }
   if (at !== bytes.length) throw new Error('Trailing leaf bytes');
-  const leaf = { agentId, wallet, badge, dailyCap, perPaymentCap, walletCap, payees };
+  const leaf = { agentId, wallet, badge, dailyCap, perPaymentCap, walletCap, autoCap, supervisedCap, payees };
   validateLeaf(leaf, owner);
   return leaf;
 }
@@ -229,7 +240,7 @@ export const ENVELOPE_SIZE = BUNDLE_DOMAIN.length + 32 * 3 + 8 * 4 + 1 + 32;
 
 export function decodeEnvelope(bytes: Buffer): Envelope {
   if (bytes.length !== ENVELOPE_SIZE || bytes.subarray(0, 14).toString('ascii') !== BUNDLE_DOMAIN) {
-    throw new Error('Not a v2 bundle envelope');
+    throw new Error('Not a v3 bundle envelope');
   }
   const h = (from: number) => bytes.subarray(from, from + 32).toString('hex');
   const n = (from: number) => bytes.readBigUInt64BE(from);

@@ -1,0 +1,79 @@
+{
+  "envelope": "626f6f703a62756e646c653a76334221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f7961b4b7e8d5951f04c5a6827d10447b7026d59713716b67047670a898ea3407fb1fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc4660000000000000004000000006b11c3b6000000006b13153600000000000c35000244b2a73bed90ca3ba9936fe872e931ea0e9ad093d9069f9600e62b5db1c25057",
+  "envelopeHash": "5a3745584b27a13f440791112bb5373f6ceb8c82c2b4bb47b128aa21d5e30688",
+  "signature": "1a76ad133c5909896de67bf7f25b61d5a7408d1384ac146f84ce07849e2a50683d473f680ba41b83be875bc3eb61b2a56a753986ff6f4441b8e1af2b19b3170d",
+  "epoch": "4",
+  "issuedAt": "1796326326",
+  "expiresAt": "1796412726",
+  "leaves": [
+    {
+      "agentId": "researcher",
+      "index": 0,
+      "leaf": "030a72657365617263686572ebb90e9503beb8ba82028128e1d982af0f76e759b28967c633cd8aeb20eb8786000000000000066000000000000927c000000000000493e000000000000186a0000000000000c35000000000000186a001c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be0d426f6f702064656d6f20415049",
+      "proof": [
+        "c3c5c29ebbfb6270eaca34fe503787e0d6c46bcce17d987bb9d5370698dbd430"
+      ]
+    },
+    {
+      "agentId": "sim-shopper",
+      "index": 1,
+      "leaf": "030b73696d2d73686f707065726cf50a1140c29f2d96314122fc5819ea1d7876e626aa13371742f0d043bf68f0000000000000000000000000000927c00000000000061a8000000000000186a0000000000000c350000000000000000001c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be0d426f6f702064656d6f20415049",
+      "proof": [
+        "e56cc2427b9062e6ff55e4d5856a9c12d748fc0d9ce40982daad6c24f2000fb5"
+      ]
+    }
+  ],
+  "commitment": {
+    "transactionHash": "d58d4c19f18ebf516cde537bb1834856c0b7e060e3e9e2ce3820fa8a1297e4fe",
+    "blockHash": "dc3cd34598f4874be81dcfb8e766ba68f46bb5a1a0db46d9ee44e775f55fe1b6",
+    "data": "424f4f503100000000000000045a3745584b27a13f440791112bb5373f6ceb8c82c2b4bb47b128aa21d5e30688"
+  },
+  "totalBudgetMicroCCD": "800000",
+  "root": "44b2a73bed90ca3ba9936fe872e931ea0e9ad093d9069f9600e62b5db1c25057",
+  "agents": [
+    {
+      "agentId": "researcher",
+      "wallet": "ebb90e9503beb8ba82028128e1d982af0f76e759b28967c633cd8aeb20eb8786",
+      "badge": "1632",
+      "dailyCap": "600000",
+      "perPaymentCap": "300000",
+      "walletCap": "100000",
+      "autoCap": "50000",
+      "supervisedCap": "100000",
+      "payees": [
+        {
+          "address": "c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be",
+          "label": "Boop demo API"
+        }
+      ]
+    },
+    {
+      "agentId": "sim-shopper",
+      "wallet": "6cf50a1140c29f2d96314122fc5819ea1d7876e626aa13371742f0d043bf68f0",
+      "badge": "0",
+      "dailyCap": "600000",
+      "perPaymentCap": "400000",
+      "walletCap": "100000",
+      "autoCap": "50000",
+      "supervisedCap": "0",
+      "payees": [
+        {
+          "address": "c88a1bb7aff1ddd20c8780c0d7fb0b74628f5ecca34284acca383fd09231c8be",
+          "label": "Boop demo API"
+        }
+      ]
+    }
+  ],
+  "binding": {
+    "owner": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+    "deviceKey": "fce2d0b9d839fa546826d8ed5ac01d4b31b6253e06948c02c66182d4715bc466",
+    "credentialIndex": 0,
+    "keyIndex": 1,
+    "accountThreshold": 1,
+    "finalizedBlock": "1e36c478cff86c9410a0ce09a6a84d2343f5ec42cb0bd9b2c506fcc0e4ae932a",
+    "finalizedHeight": "51633600"
+  },
+  "sellerVerified": true,
+  "ccdscan": "https://testnet.ccdscan.io/transactions?dcount=1&dentity=transaction&dhash=d58d4c19f18ebf516cde537bb1834856c0b7e060e3e9e2ce3820fa8a1297e4fe",
+  "activatedAt": "2026-12-03T19:32:45.786Z"
+}

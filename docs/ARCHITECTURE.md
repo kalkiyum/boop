@@ -14,7 +14,18 @@ The first transport is USB serial, followed by an outbound Wi-Fi connection. The
 
 Unattended cap is a cumulative budget, auto cap is a per-payment threshold, supervised cap is a per-payment threshold, and daily cap is a hard aggregate limit across all tiers. Explicit approval never bypasses daily cap or scope. Changing these requires a new device-confirmed policy.
 
-## Agent wallets, purchases and bundle v2 (host and firmware code December 2; firmware flashed, nothing run live)
+## Device-controlled spending and bundle v3 (December 4, live on testnet)
+
+Bundle v3 (`boop:bundle:v3`, `boop:leaf:v3`) adds two per-payment thresholds per agent. Payments up to the unattended cap come from the agent's own wallet; up to the countdown cap the owner pays unless the button is touched within 15 s; up to the per-payment cap the owner must hold the button 1.5 s. A tap never approves. Top-ups and replacement nonces always need a hold. Older bundles no longer decode.
+
+- **Countdowns are limited.** Allowed only after an idle press or a hold approval, three in a row at most, never after boot, and never after a veto or decline until the next idle press or hold. Payments in the countdown range then need a hold instead.
+- **One request, one signature.** The payment memo is the 32-byte request id. The device stores a record before showing the request and again before signing; spend is the sum of approved records, so a signed payment keeps its reservation. A repeat returns the stored result with the same signature; changed content is `request_conflict`; a veto, decline, timeout or reboot is final. A veto is checked again after signing and before the signature leaves the device.
+- **Supervisor.** Holds the serial port and no key. Agents authenticate with a wallet-signed message; only the chain decides settlement; a missing device means refused, never queued. A request whose agent never reports a hash stays `unknown` and stays counted.
+- **Link.** The host sends chain time every 2 s; 6 s of silence drops a waiting request. If the host dies within those 6 s a countdown can still complete; the signature is then stored, counted and returned on reconnect (observed live).
+
+Limits: chain time is host-reported (the chain enforces the real expiry); a button that fails after the last press is only bounded by the run of three; a malicious host can mint new request ids, bounded by the caps; 32 request records per epoch, also used by cancelled requests. The device signature is one of two keys on a 1-of-2 account, so this is not exclusive custody.
+
+## Agent wallets, purchases and bundle v2 (December 2, run live in M3)
 
 Bundle v2 (`boop:bundle:v2`, `boop:leaf:v2`) adds three values to each leaf: the agent's own wallet, its CIS-8004 badge id and a wallet balance cap. Order per-payment cap ≤ wallet cap ≤ daily cap, wallet cap ≤ 1 CCD; a wallet cannot be the owner, its own payee or shared. v1 bundles no longer decode, so the M2 evidence files verify only with the M2 code. The rest of the v1 description below still holds.
 
@@ -35,7 +46,7 @@ Payments name an agent; the device checks payee membership, per-payment cap, age
 
 ## Enforcement and state
 
-The current evaluator classifies trusted, verified inputs. It does not verify a badge, authenticate an agent, reserve funds, handle a countdown, or submit a transaction. Those are subsequent milestones.
+The `packages/protocol` evaluator classifies trusted, verified inputs only. Badge checks, reservations, countdowns and submission live in the firmware, seller and supervisor described above.
 
 Before evaluating, the caller must verify device-to-owner binding, active signed bundle, Merkle membership, request authentication and chain-derived payee status. The agent cannot choose `payeeVerified`, `deviceOnline`, timestamps or spending counters.
 

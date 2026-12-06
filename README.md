@@ -32,7 +32,9 @@ The demo only classifies payment scenarios. It does not connect to a device, mov
 
 ## Current status
 
-Milestone 1 is in progress. OLED/button operation, a host-verified device demo signature, untouched expiry and key persistence have physical evidence. The read-only testnet check connects over TLS and validates the pinned genesis hash. The funded account and live browser extension connection are verified. Matching-display and remaining hardware edge acceptance, device enrollment, settlement, registry registration, Merkle bundles, persistent reservations, coordinator and dashboard remain unfinished.
+Milestones 1 to 4 are complete on Concordium testnet, with evidence in `docs/evidence/` and `firmware/diagnostics/`: device key enrollment, signed permission bundles anchored on chain, an agent with a CIS-8004 badge buying a paid service (x402), and device-controlled owner payments with a countdown, physical veto, hold approval, durable request records and per-agent and fleet caps. Remaining: M5 dashboard and anchored audit log, M6 attack demo, M7 submission. See `docs/MILESTONES.md`.
+
+Owner payments go through the supervisor, which holds the serial port and no key. With a device and an activated bundle: `npm run seller`, `npm run supervisor -- PORT BUNDLE.json`, then `npm run agent:buy -- BUNDLE.json AGENT [SERVICE]`.
 
 The policy evaluator is a pure function, not a payment authorization system. Its caller must verify the signed lease and recipient identity, atomically reserve funds, prevent replay, and obtain the required device authorization before settlement. See the architecture document before wiring it to money.
 

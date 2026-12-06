@@ -3,7 +3,7 @@ import { AccountAddress, CcdAmount, DataBlob, SequenceNumber, TransactionExpiry 
 import { Transaction } from '@concordium/web-sdk/transactions';
 import type { PaymentRequirements } from '@x402/core/types';
 
-/** Memo that binds an agent-wallet payment to one seller-issued request. */
+/** Memo that binds a payment to one seller-issued request; also the device request id. */
 export function requestMemo(requestId: string): Buffer {
   return createHash('sha256').update(`boop:request:v1|${requestId}`).digest();
 }
@@ -32,7 +32,8 @@ export function toJsonSafe(value: unknown): unknown {
   return value;
 }
 
-export function buildAgentTransfer(p: { requirements: PaymentRequirements; sender: string; nonce: bigint; expiry: number; requestId: string }) {
+/** Sponsored transfer with the request memo, from the agent wallet or the owner account. */
+export function buildRequestTransfer(p: { requirements: PaymentRequirements; sender: string; nonce: bigint; expiry: number; requestId: string }) {
   const memo = requestMemo(p.requestId);
   const signable = Transaction.transfer(
     { toAddress: AccountAddress.fromBase58(p.requirements.payTo), amount: CcdAmount.fromMicroCcd(BigInt(p.requirements.amount)) },

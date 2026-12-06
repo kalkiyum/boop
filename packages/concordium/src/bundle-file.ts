@@ -25,6 +25,7 @@ export interface Policy {
   agents: {
     agentId: string; wallet: string; badge: string;
     dailyCapMicroCCD: string; perPaymentCapMicroCCD: string; walletCapMicroCCD: string;
+    autoCapMicroCCD: string; supervisedCapMicroCCD: string;
     payees: { account: string; label: string }[];
   }[];
 }
@@ -42,6 +43,8 @@ export function policyToBundle(policy: Policy, nowSeconds: number): Bundle {
     dailyCap: micro(agent.dailyCapMicroCCD, 'dailyCapMicroCCD'),
     perPaymentCap: micro(agent.perPaymentCapMicroCCD, 'perPaymentCapMicroCCD'),
     walletCap: micro(agent.walletCapMicroCCD, 'walletCapMicroCCD'),
+    autoCap: micro(agent.autoCapMicroCCD, 'autoCapMicroCCD'),
+    supervisedCap: micro(agent.supervisedCapMicroCCD, 'supervisedCapMicroCCD'),
     payees: agent.payees.map((p) => ({ address: accountHex(p.account), label: p.label }))
       .sort((a, b) => (a.address < b.address ? -1 : 1)),
   })).sort((a, b) => (a.agentId < b.agentId ? -1 : a.agentId > b.agentId ? 1 : 0));
@@ -63,7 +66,7 @@ export interface BundleFile {
   expiresAt: string;
   leaves: { agentId: string; index: number; leaf: string; proof: string[] }[];
   /** Decoded leaves for people and clients; sellers trust only the proof-checked leaf bytes. */
-  agents: { agentId: string; wallet: string; badge: string; dailyCap: string; perPaymentCap: string; walletCap: string; payees: { address: string; label: string }[] }[];
+  agents: { agentId: string; wallet: string; badge: string; dailyCap: string; perPaymentCap: string; walletCap: string; autoCap: string; supervisedCap: string; payees: { address: string; label: string }[] }[];
   commitment: { transactionHash: string; blockHash: string; data: string };
 }
 

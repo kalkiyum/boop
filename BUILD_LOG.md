@@ -543,3 +543,52 @@ Git branch and delivery status (verify with Git):
 - Expired-agent run after the real lease end: Claude Code refused (`expired`),
   hostile agent with the unchanged expired permission refused by the seller (403
   `expired`), wallet (0.1 CCD, nonce 4) unchanged. M3 exit met.
+
+## 2026-12-04 — M4 device-controlled spending: code, host tests, no-press device cases
+
+- Branch `m4-device-spending` from the M3 tip. PR #4 was not yet merged when the
+  branch was made; it merged at 19:20 UTC (main `e6e3e37`).
+- Bundle v3 (`boop:bundle:v3`): per-payment limits split into unattended
+  (agent wallet), countdown (owner, 15 s, vetoable) and hold (owner). v2 bundles
+  no longer decode; M2/M3 evidence verifies with its own commit.
+- Every device payment is now a transfer whose memo is the 32-byte request id.
+  The device stores one record per request before showing it; spend is the sum
+  of approved records, so reservation and request id are one write. A repeat
+  returns the stored result (same signature bytes), changed content is refused,
+  a veto, decline, timeout or restart is final. Nonce high-water rebuilt from
+  records at boot; a signed-but-unused nonce can be replaced, by hold only.
+- Button: a tap never approves. Hold 1.5 s approves; during a countdown any
+  touch (edge interrupt) vetoes, checked again after signing and before the
+  signature is released. Countdowns are offered only after a press since boot,
+  three in a row at most. Host heartbeat with chain time every 2 s; 6 s silence
+  drops the request.
+- Supervisor (`npm run supervisor`): holds the serial port and no key, agent
+  requests are signed by the agent wallet, offline device means refused (never
+  queued), only the chain decides settlement. Replaces `x402:pay`.
+- Checks: 63 host tests; device 70/70 no-press cases with epoch 3 stored
+  (`firmware/diagnostics/2026-12-04-bundle-v3-pre.txt`); golden vectors
+  recomputed with Python hashlib. Not yet live: no v3 bundle activated.
+
+## 2026-12-04 — M4 live proofs, complete
+
+- Epoch 4 activated by the user's hold (commitment `d58d4c19…`). First active run
+  was 97 passes and 3 failures: two `pay` commands were unknown (inferred: 256-byte
+  serial buffer while the display draws). Kept as `…-rx-overflow.txt`; with a
+  2048-byte buffer 100/100 in three runs, the last after the fix below.
+- Security review findings fixed: a seller payment buys only the service it was
+  made for (records are bound to path and amount, new test); countdowns are not
+  refilled by a press that answers a request, and a veto or decline clears them.
+- Live, user at the board (presses confirmed): first countdown vetoed by the user
+  (no signature, owner nonce 11 unchanged); next request was a hold (the new rule)
+  and a tap declined it; a countdown untouched settled 0.1 (`20b245e2…`); a 0.3
+  hold settled (`3d4217c3…`); supervisor killed mid-countdown, stored signature
+  returned on restart, retry paid once (`d628cc47…`).
+- Duplicates (3 concurrent per request, changed amount, seller repeat): owner
+  nonce 14 before and after. Device caps, reset recovery and an unplugged board:
+  `docs/evidence/2026-12-04-m4-device-spending.json`.
+- 64 host tests, both firmware profiles build.
+- Follow-up security finding fixed: a veto settles on the raw button edge, and the
+  debounced press that followed looked like an idle press and refilled the
+  countdowns. A press now counts as idle only after 300 ms of stable release with
+  no request waiting. Flashed; the physical check (veto, then `countdowns=0`) is
+  still to do.

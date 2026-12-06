@@ -62,12 +62,14 @@ Exit: a real agent buys a service on testnet; an expired agent is refused. No si
 
 ## M4 Device controlled spending — Day 4
 
-- [ ] Device validates and signs the actual main-wallet payment bytes.
-- [ ] Implement supervised countdown, physical veto and explicit approval.
-- [ ] Persist request IDs, spending reservations and account transaction nonce handling.
-- [ ] Enforce both per-agent and fleet-wide caps on the device.
-- [ ] Recheck expiry, payee, limits and connectivity before signing.
-- [ ] Decline large payments while offline; no offline pool.
+- [x] Device validates and signs the actual main-wallet payment bytes. Rebuilds the sponsored transferWithMemo itself (memo = request id); three live payments finalized with the device signature and matching memo: `20b245e2…` 0.1, `3d4217c3…` 0.3, `d628cc47…` 0.1 CCD. `docs/evidence/2026-12-04-m4-device-spending.json`.
+- [x] Implement supervised countdown, physical veto and explicit approval. Live with the user at the board: an untouched countdown settled, a tap vetoed another and nothing moved (owner nonce 11, balance unchanged), a tap declined a hold request, and a 1.5 s hold settled 0.3 CCD.
+- [x] Persist request IDs, spending reservations and account transaction nonce handling. Supervisor killed mid-countdown: the restart got the stored state and same signature back and the agent retry paid once. Reset of a pending request gives `aborted`, spend and nonce survive (`firmware/diagnostics/2026-12-04-caps-and-reboot.txt`).
+- [x] Enforce both per-agent and fleet-wide caps on the device. With 0.5 of 0.6 CCD spent, 0.100001 more is `agent_budget`; a second agent (`sim-shopper`, **simulated**, unused wallet, no badge) inside its own caps is `total_budget` against 0.8 CCD.
+- [x] Recheck expiry, payee, limits and connectivity before signing. `paymentProblem()` runs after the approval and before the signature; `Link lost` live in the device cases (no heartbeat for 6 s). Chain time is host-reported; the chain enforces the expiry. The other recheck branches share the code of the checks proved at request time.
+- [x] Decline large payments while offline; no offline pool. Board unplugged: `device_offline`, nothing queued, nothing appeared after replug (button presses 0, owner nonce 14).
+
+Progress (December 4, branch `m4-device-spending`): complete. PR #4 (M3) is merged. Device active cases 100/100, no-press 70/70, host tests 64. Duplicate deliveries (3 concurrent per request at the supervisor, a changed-amount request, a repeat at the seller) left the owner nonce at 14.
 
 Exit: supervised payment settles, veto does not, duplicate delivery cannot cause a second spend. A generic approval signature without settlement enforcement is insufficient.
 
@@ -114,6 +116,6 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. Start M4 (device-controlled spending) after the M3 PR is merged.
+1. Review and merge the M4 PR, then M5 (dashboard, hash-chained audit log anchored on testnet).
 2. Add a dedicated sponsor/publisher account so the main account is not both fee payer and payee.
 3. Consider scanning commitments instead of trusting the latest epoch the seller happened to see.

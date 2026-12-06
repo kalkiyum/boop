@@ -6,24 +6,39 @@ import { liveSeller } from '../packages/concordium/src/live-seller.js';
 
 const config = loadConfig();
 const node = await connectTestnet();
-// The product sold: a live, finalized view of the testnet.
-async function report(agentId: string, transaction: string) {
-  const status = await node.getConsensusStatus();
-  const params = await node.getBlockChainParameters(status.lastFinalizedBlock);
-  return {
-    report: 'Concordium testnet status', preparedFor: agentId, paidBy: transaction,
-    finalizedHeight: status.lastFinalizedBlockHeight.toString(), finalizedBlock: status.lastFinalizedBlock.toString(),
-    microCCDPerEuro: `${params.microGTUPerEuro.numerator}/${params.microGTUPerEuro.denominator}`,
-    generatedAt: new Date().toISOString(),
-  };
+// The products sold: live, finalized views of the testnet.
+const products: Record<string, () => Promise<Record<string, unknown>>> = {
+  'testnet-report': async () => {
+    const status = await node.getConsensusStatus();
+    const params = await node.getBlockChainParameters(status.lastFinalizedBlock);
+    return {
+      report: 'Concordium testnet status',
+      finalizedHeight: status.lastFinalizedBlockHeight.toString(), finalizedBlock: status.lastFinalizedBlock.toString(),
+      microCCDPerEuro: `${params.microGTUPerEuro.numerator}/${params.microGTUPerEuro.denominator}`,
+    };
+  },
+  'chain-parameters': async () => ({ report: 'Chain parameters', parameters: await node.getBlockChainParameters((await node.getConsensusStatus()).lastFinalizedBlock) }),
+  'validator-list': async () => {
+    const block = (await node.getConsensusStatus()).lastFinalizedBlock;
+    const election = await node.getElectionInfo(block);
+    return { report: 'Validators', validators: election.bakerElectionInfo.slice(0, 50).map((b) => ({ id: b.baker, account: b.account, lotteryPower: b.lotteryPower })) };
+  },
+};
+const handlers = new Map<string, Awaited<ReturnType<typeof liveSeller>>>();
+for (const [id, service] of Object.entries(config.services)) {
+  const product = products[id];
+  if (!product) throw new Error(`No product for service ${id}`);
+  handlers.set(new URL(service.url).pathname, await liveSeller(config, readSignKey(config.sponsorKeyFile), service,
+    async (agentId, transaction) => JSON.parse(JSON.stringify({ ...(await product()), preparedFor: agentId, paidBy: transaction, generatedAt: new Date().toISOString() },
+      (_key, value: unknown) => (typeof value === 'bigint' ? value.toString() : value))) as unknown,
+    (entry) => { console.log(JSON.stringify({ at: new Date().toISOString(), service: id, ...entry })); }));
 }
-const handle = await liveSeller(config, readSignKey(config.sponsorKeyFile), report, (entry) => {
-  console.log(JSON.stringify({ at: new Date().toISOString(), ...entry }));
-});
-const url = new URL(config.service);
+const url = new URL(Object.values(config.services)[0]!.url);
 createServer((req, res) => {
+  const handle = handlers.get(req.url ?? '');
+  if (!handle) { res.writeHead(404, { 'Content-Type': 'application/json' }).end('{"error":"not_found"}'); return; }
   handle(req, res).catch((error: unknown) => {
     console.error(error instanceof Error ? error.message : error); // Detail stays on the seller.
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' }).end('{"error":"internal"}');
   });
-}).listen(Number(url.port), url.hostname, () => console.log(`Boop paid service on ${url.href}`));
+}).listen(Number(url.port), url.hostname, () => console.log(`Boop paid services on ${url.origin}: ${[...handlers.keys()].join(' ')}`));

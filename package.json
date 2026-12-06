@@ -13,7 +13,7 @@
     "hardware:demo": "tsx scripts/hardware-demo.ts",
     "testnet:check": "tsx scripts/testnet-check.ts",
     "enroll:device": "tsx scripts/enroll-device-key.ts",
-    "x402:pay": "tsx scripts/x402-paid-request.ts",
+    "supervisor": "tsx scripts/supervisor.ts",
     "testnet:tx": "tsx scripts/testnet-tx-check.ts",
     "wallet:check": "tsx scripts/wallet-check.ts",
     "bundle:activate": "tsx scripts/bundle-activate.ts",
@@ -32,6 +32,7 @@
     "@concordium/web-sdk": "12.0.3",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@x402/concordium": "2.32.0",
-    "@x402/core": "2.32.0"
+    "@x402/core": "2.32.0",
+    "zod": "4.6.7"
   }
 }

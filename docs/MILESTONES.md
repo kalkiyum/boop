@@ -77,7 +77,7 @@ Exit: supervised payment settles, veto does not, duplicate delivery cannot cause
 
 - [x] Build minimal fleet, request details and audit views. Read-only page served by the supervisor; checked in Chrome against the board (device counters, agents, requests, audit log; simulated agent labelled). `docs/evidence/2026-12-04-m5-dashboard-state.json`.
 - [x] Separate submitted, confirmed, failed and unknown settlement states. "Failed" means proven never executed (expired unused); a transaction the chain rejected shows as unknown and stays counted, because the host cannot prove it is that payment. Only confirmed, refused, vetoed and declined were seen live; the rest are unit-tested. (Device OLED already shows a host-reported paid/failed result per signed payment since December 2; the device cannot verify it independently.)
-- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable. Speaker cut. Wi-Fi built December 5 at the user's request: the board joins the owner's Wi-Fi and connects out to the laptop, mutual proof of a pairing key, every line tagged and numbered; USB unchanged and preferred. Host tests against a simulated board, and the firmware's HMAC calls built natively match the host byte for byte (`firmware/test-native/check.sh`). Flashed; USB path re-verified live. **Not yet seen working over a real Wi-Fi network**: needs the user to pair (`npm run wifi:pair`).
+- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable. Speaker cut. Wi-Fi built December 5 at the user's request: the board joins the owner's Wi-Fi and connects out to the laptop, mutual proof of a pairing key, every line tagged and numbered; USB unchanged and preferred. Host tests against a simulated board, and the firmware's HMAC calls built natively match the host byte for byte (`firmware/test-native/check.sh`). Flashed; USB path re-verified live. Seen working over the owner's Wi-Fi network on December 5 (board 192.168.1.48 linked to the supervisor, Wi-Fi only; `docs/evidence/2026-12-05-board-chain-watch.txt`). Open only because the speaker is cut.
 - [x] Add reconnect reconciliation and grouped routine notifications. Reconciliation live in M4 (kill and restart, replug). Repeated quiet outcomes collapse to one line (page code; not yet seen live with a repeat).
 - [x] Persist decisions and anchor individual records or batch commitments on-chain. Hash-chained log, head anchored by RegisterData `33d5b3b9…` (entry 8). `npm run audit:anchor`.
 - [x] Provide retained audit records and proofs if batching; show unanchored state honestly. `docs/evidence/2026-12-04-audit-log.json`; `npm run audit:verify -- FILE` checks it without keys or the supervisor, and refused a changed and a shortened copy.
@@ -112,6 +112,20 @@ Exit: another builder can reproduce the demonstrated flow; submission package is
 
 Live demo (December 5): `npm run demo:live` starts seller and supervisor and opens an interactive dashboard: setup checklist read from board and chain, numbered demo steps as buttons, a panel showing what the board is asking, and each step's output and result. Steps borrow the board through the supervisor (USB or Wi-Fi) instead of needing it stopped. Checked live over USB: setup checks all read correctly; the hacked-laptop attack run from the page, 13 of 13 blocked, owner nonce 14 before and after. Paid steps from the page are not yet run (the permission had ~45 minutes left and researcher's cap is used up): do them with epoch 5.
 
+## M8 Standalone device, as in the PRD — December 5 (branch `m8-standalone-device`)
+
+The PRD has the device on Wi-Fi reading its agents' wallets itself and beeping/displaying what happened, with the laptop needed only for the daily signing. Added at the user's request after M7 prep.
+
+- [x] Board reads the chain itself over Wi-Fi. Background task, wallet-proxy over HTTPS with Amazon roots pinned; agent wallet transactions and the owner account nonce every 12 s; read positions kept in flash. Live: a 0.05 CCD wallet purchase (`54b42c0c…`) appeared on the board within one poll, labelled with the payee from the reviewed permission.
+- [ ] Flag what the owner never allowed: an owner transaction the board did not sign, an agent paying outside its list or above its own cap; "While you were away" summary. Built; not yet triggered live.
+- [x] Permission countdown and renew reminder on the idle screen (clock from the explorer, display only). Seen in the status page data; the OLED itself not yet photographed.
+- [x] Wi-Fi setup from a phone: hotspot with the password on the OLED, network saved only after a hold. The user set up their network this way. Security review fixes since (per-proposal code on page and OLED, full name, 60-bit password, 10-minute limit, Host check) are flashed but the code comparison has not been used live yet.
+- [x] Read-only status page served by the board at http://boop.local. Live from the laptop; a foreign Host header is refused.
+- [x] Laptop pairing without a Wi-Fi password (`npm run wifi:pair -- PORT --key-only`) and a fixed supervisor address (`--host NAME PORT`) for a supervisor off the board's network. Both live against this laptop; a DNS name as host is not tested, and no remote server has been set up.
+- [ ] Renewing the daily permission without the laptop. Not built: the commitment is published by the laptop (account M's key); the board would need to submit transactions itself.
+
+Exit: with only power and Wi-Fi, the board shows its agents' payments and flags unapproved spending; payment requests can come from a supervisor that is not on the same network.
+
 ## Scope decisions
 
 No voice approval, offline pool, wearable, mainnet, vault, full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.
@@ -122,6 +136,7 @@ User requested pausing on November 24. Resume with OLED/button wiring, USB conne
 
 ## Immediate next tasks
 
-1. Review and merge the M4 PR, then M5 (dashboard, hash-chained audit log anchored on testnet).
-2. Add a dedicated sponsor/publisher account so the main account is not both fee payer and payee.
-3. Consider scanning commitments instead of trusting the latest epoch the seller happened to see.
+1. Review and merge PR #5 (M4), then #6 (M5–M7), then the M8 PR.
+2. Epoch 5 session with the user: activate, paid steps (0.3 hold first), trigger a red alert on the board for the video.
+3. Add a dedicated sponsor/publisher account so the main account is not both fee payer and payee.
+4. Consider scanning commitments instead of trusting the latest epoch the seller happened to see.

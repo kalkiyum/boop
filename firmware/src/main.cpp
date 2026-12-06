@@ -8,6 +8,10 @@
 #include <esp_system.h>
 #include <bootloader_random.h>
 #include "wifi_link.h"
+#include "chain_watch.h"
+#include "web_page.h"
+#include <ArduinoJson.h>
+#include <WiFi.h>
 
 // Keep diagnostics accessible through either board USB connector.
 void logPrintf(const char *format, ...) {
@@ -163,7 +167,61 @@ size_t removedAgents = 0;
 size_t bundlePages = 0;
 size_t shownPage = SIZE_MAX;
 
-enum class RequestKind { Idle, Demo, Payment, Bundle };
+// --- Renewal built and published by the board itself ---------------------------
+// From the status page, while the board is wired to a computer, the owner can
+// renew today's bundle (same limits or edited numbers). The board builds the
+// new bundle from its own stored one, shows it like any bundle and, after a
+// hold, signs it and publishes its commitment ("BOOP1" | epoch | bundle id) as
+// a RegisterData from the owner account (the owner pays the fee). It then
+// serves the bundle file at /bundle.json. Agents, wallets and payees cannot be
+// changed from the page: only the numbers.
+constexpr uint64_t COMMIT_ENERGY = 508; // 1 signature x 100 + (60 + 48) bytes + 300
+constexpr uint32_t COMMIT_PAYLOAD = 48; // tag, u16 length, 45 data bytes
+constexpr size_t COMMIT_DATA = 45;
+constexpr uint64_t RENEW_LIFETIME = 86400;
+// The issue time comes from wallet-proxy's clock: refuse one that jumps far
+// past the newest bundle (it would block later renewals until then).
+constexpr uint64_t CLOCK_JUMP_MAX = 180ULL * 86400;
+constexpr uint8_t PUBLISH_TRIES = 3;
+enum class PubState : uint8_t { None, HostPublishes, WaitNonce, Sending, OnChain, Failed };
+struct Published {
+  uint64_t epoch, nonce;
+  uint64_t nonces[PUBLISH_TRIES]; // owner nonces this board used for it
+  uint8_t signature[64];          // the bundle's envelope signature
+  char tx[65], block[65], error[64];
+  PubState state;
+  uint8_t tries;
+} pub = {};
+bool renewOnBoard = false; // the pending bundle was built here, from the status page
+bool encodingOk = false;   // this board's leaf encoding reproduces the active bundle's root
+uint64_t ownerNextNonce = 0;
+uint32_t ownerNonceAt = 0, publishPokeAt = 0;
+const char *renewProblem();
+bool publishedNonce(uint64_t nonce);
+// A computer on the ESP32's own USB port (not the COM/UART port): USB frames
+// arrive. A charger or power bank sends none.
+// The SOF check flickers on a healthy link, so it is smoothed: wired as soon
+// as frames arrive, unplugged after 2 s without any.
+bool usbWired() {
+  static uint32_t lastPluggedAt = 0;
+  static bool seen = false;
+  if (HWCDC::isPlugged()) { lastPluggedAt = millis(); seen = true; }
+  return seen && millis() - lastPluggedAt < 2000;
+}
+
+// What the screen says about Wi-Fi: "waiting" means joined and waiting for
+// the laptop, which read as "no Wi-Fi".
+const char *wifiLabel() {
+  const char *state = wifiState();
+  if (!strcmp(state, "online") || !strcmp(state, "waiting")) return "ok";
+  if (!strcmp(state, "linked")) return "+laptop";
+  return state;
+}
+
+enum class RequestKind { Idle, Demo, Payment, Bundle, Settings };
+char proposedSsid[33] = {}; // Settings: a network proposed on the setup hotspot
+char proposalCode[5] = {};
+bool proposedScanned = false;
 RequestKind requestKind = RequestKind::Idle;
 struct PaymentRequest {
   uint8_t sponsor[32], recipient[32], digest[32];
@@ -279,6 +337,7 @@ void sha256(const uint8_t *data, size_t size, uint8_t *out) {
 }
 
 // Concordium account address text: Base58Check of version 1 and 32 bytes.
+void loadOwnerChecked();
 void accountToBase58(const uint8_t *account, char *out) {
   uint8_t data[37];
   data[0] = 1;
@@ -419,6 +478,65 @@ void leafHash(const uint8_t *data, size_t size, uint8_t *out) {
   hash.finalize(out, 32);
 }
 
+// The exact inverse of parseLeaf (bundle.ts encodeLeaf).
+size_t encodeLeaf(const AgentPolicy &agent, uint8_t *out) {
+  size_t at = 0;
+  out[at++] = 3;
+  const size_t idLength = strlen(agent.agentId);
+  out[at++] = idLength;
+  memcpy(out + at, agent.agentId, idLength); at += idLength;
+  memcpy(out + at, agent.wallet, 32); at += 32;
+  for (uint64_t value : {agent.badge, agent.dailyCap, agent.perPaymentCap, agent.walletCap, agent.autoCap, agent.supervisedCap}) {
+    putU64(out + at, value); at += 8;
+  }
+  out[at++] = agent.payeeCount;
+  for (size_t p = 0; p < agent.payeeCount; ++p) {
+    memcpy(out + at, agent.payees[p].address, 32); at += 32;
+    const size_t length = strlen(agent.payees[p].label);
+    out[at++] = length;
+    memcpy(out + at, agent.payees[p].label, length); at += length;
+  }
+  return at;
+}
+
+void merkleRoot(const uint8_t hashes[][32], size_t count, uint8_t *out);
+
+void leafHashes(const Bundle &bundle, uint8_t hashes[][32]) {
+  uint8_t bytes[MAX_LEAF_BYTES];
+  for (size_t i = 0; i < bundle.leafCount; ++i) leafHash(bytes, encodeLeaf(bundle.agents[i], bytes), hashes[i]);
+}
+
+bool rootMatches(const Bundle &bundle) {
+  uint8_t hashes[MAX_LEAVES][32], root[32];
+  leafHashes(bundle, hashes);
+  merkleRoot(hashes, bundle.leafCount, root);
+  return memcmp(root, bundle.root, 32) == 0;
+}
+
+// Sibling hashes from the leaf up, as bundle.ts merkleProof.
+size_t merkleProof(const uint8_t hashes[][32], size_t count, size_t index, uint8_t proof[][32]) {
+  uint8_t level[MAX_LEAVES][32];
+  memcpy(level, hashes, count * 32);
+  size_t used = 0;
+  while (count > 1) {
+    if ((index ^ 1) < count) memcpy(proof[used++], level[index ^ 1], 32);
+    size_t next = 0;
+    for (size_t i = 0; i < count; i += 2, ++next) {
+      if (i + 1 < count) {
+        SHA256 hash;
+        const uint8_t tag = 1;
+        hash.update(&tag, 1);
+        hash.update(level[i], 32);
+        hash.update(level[i + 1], 32);
+        hash.finalize(level[next], 32);
+      } else memmove(level[next], level[i], 32);
+    }
+    count = next;
+    index >>= 1;
+  }
+  return used;
+}
+
 void merkleRoot(const uint8_t hashes[][32], size_t count, uint8_t *out) {
   uint8_t level[MAX_LEAVES][32];
   memcpy(level, hashes, count * 32);
@@ -441,8 +559,8 @@ void merkleRoot(const uint8_t hashes[][32], size_t count, uint8_t *out) {
 
 // Envelope bytes, its hash (the bundle id) and the account-message digest
 // SHA256(owner | 8 zero bytes | envelope) that the device key signs.
-void buildEnvelope(Bundle &bundle) {
-  uint8_t *p = envelope;
+void envelopeOf(const Bundle &bundle, uint8_t *out) {
+  uint8_t *p = out;
   memcpy(p, "boop:bundle:v3", 14); p += 14;
   memcpy(p, TESTNET_GENESIS, 32); p += 32;
   memcpy(p, ENROLLED_SENDER, 32); p += 32;
@@ -451,6 +569,10 @@ void buildEnvelope(Bundle &bundle) {
   putU64(p + 16, bundle.expiresAt); putU64(p + 24, bundle.totalBudget); p += 32;
   *p++ = bundle.leafCount;
   memcpy(p, bundle.root, 32);
+}
+
+void buildEnvelope(Bundle &bundle) {
+  envelopeOf(bundle, envelope);
   sha256(envelope, sizeof(envelope), bundle.envelopeHash);
   hexEncode(bundle.envelopeHash, 32, bundleHashHex);
   SHA256 hash;
@@ -542,6 +664,27 @@ void loadBundle() {
                  active.format == BUNDLE_FORMAT && active.leafCount >= 1 && active.leafCount <= MAX_LEAVES;
   prefs.end();
   if (!bundleActive) active = {};
+  encodingOk = bundleActive && rootMatches(active);
+  if (bundleActive && !encodingOk) logLine("BOOP_ERROR renew_encoding_mismatch");
+}
+
+void savePublished() {
+  Preferences prefs;
+  if (prefs.begin("boop-pub", false)) { prefs.putBytes("p", &pub, sizeof(pub)); prefs.end(); }
+}
+
+void loadPublished() {
+  Preferences prefs;
+  if (prefs.begin("boop-pub", true)) {
+    if (prefs.getBytesLength("p") != sizeof(pub) || prefs.getBytes("p", &pub, sizeof(pub)) != sizeof(pub)) pub = {};
+    prefs.end();
+  }
+  if (pub.state == PubState::WaitNonce || pub.state == PubState::Sending) {
+    // It may or may not have reached the chain: the page offers to publish again.
+    pub.state = PubState::Failed;
+    snprintf(pub.error, sizeof(pub.error), "Restarted while publishing");
+    savePublished();
+  }
 }
 
 void formatCcd(uint64_t micro, char *out, size_t size) {
@@ -639,6 +782,8 @@ void initializeKeys() {
   }
   loadBundle();
   loadRecords();
+  loadOwnerChecked();
+  loadPublished();
 }
 
 void drawPaymentScreen() {
@@ -707,7 +852,7 @@ void drawBundleScreen() {
   else snprintf(line, sizeof(line), holdTracking ? "Keep holding" : "Hold: %.8s", bundleHashHex);
   oled.drawStr(0, 61, line);
   if (page == 0) {
-    snprintf(line, sizeof(line), "NEW BUNDLE epoch %llu", static_cast<unsigned long long>(staged.epoch));
+    snprintf(line, sizeof(line), renewOnBoard ? "RENEW epoch %llu" : "NEW BUNDLE epoch %llu", static_cast<unsigned long long>(staged.epoch));
     oled.drawStr(0, 10, line);
     formatCcd(staged.totalBudget, a, sizeof(a));
     if (bundleActive && active.totalBudget != staged.totalBudget) {
@@ -785,6 +930,272 @@ void drawBundleScreen() {
   }
 }
 
+// --- The board's own view of the chain (chain_watch.cpp) ----------------------
+// It reads, over Wi-Fi, what the owner account and each agent wallet did, and
+// shows it. It flags two things the owner never allowed: an owner-account
+// transaction this board did not sign (the account's other key was used) and
+// an agent paying someone outside its reviewed list or above its own cap.
+// Nothing here changes what the board will sign.
+struct Notice {
+  char title[22], line1[22], line2[22];
+  bool alert;
+  uint64_t time; // block time, Unix seconds (0: summary)
+};
+constexpr size_t NOTICE_KEEP = 8;
+constexpr uint32_t NOTICE_MS = 6000;
+Notice notices[NOTICE_KEEP] = {};
+size_t noticeCount = 0; // total since boot; the ring holds the last NOTICE_KEEP
+size_t lastAlert = SIZE_MAX;
+bool noticeShowing = false, alertOpen = false;
+uint32_t noticeShownAt = 0;
+unsigned chainSeen = 0, chainFlagged = 0, awaySeen = 0, awayFlagged = 0;
+uint64_t ownerChecked = 0; // owner nonces below this are accounted for
+const char *shownChainState = nullptr;
+
+void drawScreen();
+
+void updateChainWatch() {
+  char owner[CHAIN_ADDRESS], wallets[CHAIN_WALLETS][CHAIN_ADDRESS];
+  accountToBase58(ENROLLED_SENDER, owner);
+  size_t count = 0;
+  for (size_t i = 0; bundleActive && i < active.leafCount && count < CHAIN_WALLETS; ++i)
+    accountToBase58(active.agents[i].wallet, wallets[count++]);
+  chainWatchSet(owner, wallets, count);
+}
+
+void loadOwnerChecked() {
+  Preferences prefs;
+  if (prefs.begin("boop-owner", true)) { ownerChecked = prefs.getULong64("next", 0); prefs.end(); }
+}
+
+void saveOwnerChecked() {
+  Preferences prefs;
+  if (prefs.begin("boop-owner", false)) { prefs.putULong64("next", ownerChecked); prefs.end(); }
+}
+
+void addNotice(bool alert, bool show, uint64_t time, const char *title, const char *line1, const char *line2) {
+  const size_t index = noticeCount++ % NOTICE_KEEP;
+  Notice &notice = notices[index];
+  snprintf(notice.title, sizeof(notice.title), "%s", title);
+  snprintf(notice.line1, sizeof(notice.line1), "%s", line1);
+  snprintf(notice.line2, sizeof(notice.line2), "%s", line2);
+  notice.alert = alert;
+  notice.time = time;
+  logPrintf("BOOP_CHAIN %s %llu %s | %s | %s\n", alert ? "alert" : "seen", static_cast<unsigned long long>(time),
+            notice.title, notice.line1, notice.line2);
+  if (alert) { alertOpen = true; lastAlert = index; }
+  if (show || alert) { noticeShowing = true; noticeShownAt = millis(); drawScreen(); }
+}
+
+void shortAddress(const char *address, char *out, size_t size) {
+  const size_t n = strlen(address);
+  if (n < 10) snprintf(out, size, "%s", address);
+  else snprintf(out, size, "%.6s..%s", address, address + n - 4);
+}
+
+void chainTx(const ChainEvent &event) {
+  int slot = -1;
+  char text[51];
+  for (size_t i = 0; bundleActive && i < active.leafCount; ++i) {
+    accountToBase58(active.agents[i].wallet, text);
+    if (!strcmp(text, event.account)) slot = static_cast<int>(i);
+  }
+  if (slot < 0) return; // the bundle changed since the read
+  const AgentPolicy &agent = active.agents[slot];
+  char amount[16], title[32], line1[32], line2[32], who[20];
+  formatCcd(event.amount, amount, sizeof(amount));
+  const bool outgoing = !strcmp(event.from, event.account);
+  const bool transfer = !strncmp(event.type, "transfer", 8);
+  bool alert = false;
+  if (!transfer) {
+    snprintf(title, sizeof(title), "%.10s tx", agent.agentId);
+    snprintf(line1, sizeof(line1), "%.21s", event.type);
+    snprintf(line2, sizeof(line2), "%s", event.success ? "On chain" : "Failed on chain");
+  } else if (outgoing) {
+    const char *label = nullptr;
+    for (size_t p = 0; p < agent.payeeCount; ++p) {
+      accountToBase58(agent.payees[p].address, text);
+      if (!strcmp(text, event.to)) label = agent.payees[p].label;
+    }
+    shortAddress(event.to, who, sizeof(who));
+    snprintf(title, sizeof(title), "%.10s paid %s", agent.agentId, amount);
+    snprintf(line1, sizeof(line1), "To: %.17s", label ? label : who);
+    if (!event.success) snprintf(line2, sizeof(line2), "Failed on chain");
+    else if (!label) { alert = true; snprintf(line2, sizeof(line2), "NOT ON ITS LIST"); }
+    else if (event.amount > agent.autoCap) { alert = true; snprintf(line2, sizeof(line2), "OVER ITS OWN CAP"); }
+    else snprintf(line2, sizeof(line2), "Own wallet, on chain");
+  } else {
+    char owner[51];
+    accountToBase58(ENROLLED_SENDER, owner);
+    shortAddress(event.from, who, sizeof(who));
+    snprintf(title, sizeof(title), "%.10s got %s", agent.agentId, amount);
+    snprintf(line1, sizeof(line1), "From: %.15s", !strcmp(event.from, owner) ? "owner" : who);
+    snprintf(line2, sizeof(line2), "%s", event.success ? "On chain" : "Failed on chain");
+  }
+  ++chainSeen;
+  if (alert) ++chainFlagged;
+  if (event.catchUp) { ++awaySeen; if (alert) ++awayFlagged; }
+  addNotice(alert, !event.catchUp, event.time, title, line1, line2);
+}
+
+void chainOwner(const ChainEvent &event) {
+  if (!ownerChecked) { ownerChecked = event.nonce; saveOwnerChecked(); return; } // first look: baseline
+  if (event.nonce <= ownerChecked) return;
+  const uint64_t last = event.nonce - ownerChecked > 32 ? ownerChecked + 32 : event.nonce;
+  for (uint64_t n = ownerChecked; n < last; ++n) {
+    const Record *mine = nullptr;
+    for (const Record &record : records)
+      if (record.state == RecordState::Approved && record.nonce == n) mine = &record;
+    char title[32], line1[32], line2[32], amount[16];
+    const bool renewal = !mine && publishedNonce(n);
+    if (renewal) {
+      snprintf(title, sizeof(title), "Renewal on chain");
+      snprintf(line1, sizeof(line1), "Epoch %llu published", static_cast<unsigned long long>(pub.epoch));
+      snprintf(line2, sizeof(line2), "Boop signed n%llu", static_cast<unsigned long long>(n));
+    } else if (mine) {
+      formatCcd(mine->amount, amount, sizeof(amount));
+      snprintf(title, sizeof(title), "%s %s CCD", mine->funding ? "Funded" : "Owner paid", amount);
+      snprintf(line1, sizeof(line1), "%s %.13s", mine->funding ? "Agent" : "For", mine->agent < active.leafCount ? active.agents[mine->agent].agentId : "?");
+      snprintf(line2, sizeof(line2), "Boop signed n%llu", static_cast<unsigned long long>(n));
+    } else {
+      snprintf(title, sizeof(title), "OWNER SPENT!");
+      snprintf(line1, sizeof(line1), "Nonce %llu not signed", static_cast<unsigned long long>(n));
+      snprintf(line2, sizeof(line2), "by Boop. Check keys");
+    }
+    const bool ours = mine || renewal;
+    ++chainSeen;
+    if (!ours) ++chainFlagged;
+    if (event.catchUp) { ++awaySeen; if (!ours) ++awayFlagged; }
+    addNotice(!ours, !event.catchUp, 0, title, line1, line2);
+  }
+  ownerChecked = event.nonce;
+  saveOwnerChecked();
+}
+
+void handleChainEvent(const ChainEvent &event) {
+  if (event.kind == ChainEvent::Tx) chainTx(event);
+  else if (event.kind == ChainEvent::OwnerNonce) {
+    ownerNextNonce = event.nonce;
+    ownerNonceAt = millis();
+    chainOwner(event);
+  }
+  else if (event.kind == ChainEvent::RoundDone && awaySeen) {
+    char line1[32], line2[32];
+    snprintf(line1, sizeof(line1), "%u payment%s", awaySeen, awaySeen == 1 ? "" : "s");
+    snprintf(line2, sizeof(line2), "%u flagged", awayFlagged);
+    addNotice(false, true, 0, "While you were away", line1, line2);
+  }
+}
+
+const char *requestName() {
+  if (!pending) return "idle";
+  switch (requestKind) {
+    case RequestKind::Payment: return "payment";
+    case RequestKind::Bundle: return "bundle";
+    case RequestKind::Demo: return "demo";
+    case RequestKind::Settings: return "wifi change";
+    default: return "idle";
+  }
+}
+
+// The board's status page data (web_page.cpp). Public facts only.
+void webStatusJson(String &out) {
+  JsonDocument doc;
+  char text[51];
+  doc["key"] = paymentKeyReady;
+  doc["display"] = displayReady;
+  doc["wifi"] = wifiState();
+  doc["ssid"] = wifiSsid();
+  doc["chain"] = chainWatchState();
+  doc["clock"] = chainWatchClock();
+  doc["request"] = requestName();
+  doc["seen"] = chainSeen;
+  doc["flagged"] = chainFlagged;
+  doc["lastSignedNonce"] = lastSignedNonce;
+  doc["wired"] = usbWired();
+  const char *problem = renewProblem();
+  doc["canRenew"] = problem == nullptr;
+  doc["renewNote"] = problem ? problem : "";
+  if (pending && requestKind == RequestKind::Bundle) {
+    char code[9];
+    snprintf(code, sizeof(code), "%.8s", bundleHashHex);
+    doc["pendingCode"] = code;
+    doc["pendingRenewal"] = renewOnBoard;
+  }
+  {
+    static const char *names[] = {"none", "laptop", "reading nonce", "sending", "on chain", "failed"};
+    JsonObject p = doc["publish"].to<JsonObject>();
+    p["state"] = names[static_cast<uint8_t>(pub.state) % 6];
+    p["epoch"] = pub.epoch;
+    p["nonce"] = pub.nonce;
+    p["tries"] = pub.tries;
+    char text[65];
+    snprintf(text, sizeof(text), "%s", pub.tx); p["tx"] = text;
+    snprintf(text, sizeof(text), "%s", pub.block); p["block"] = text;
+    snprintf(text, sizeof(text), "%s", pub.error); p["error"] = text;
+    p["retry"] = pub.state == PubState::Failed && bundleActive && pub.epoch == active.epoch && pub.tries < PUBLISH_TRIES;
+  }
+  doc["bundleFile"] = bundleActive && pub.state == PubState::OnChain && pub.epoch == active.epoch;
+  accountToBase58(ENROLLED_SENDER, text);
+  doc["owner"] = text;
+  if (bundleActive) {
+    JsonObject bundle = doc["bundle"].to<JsonObject>();
+    bundle["epoch"] = active.epoch;
+    bundle["issuedAt"] = active.issuedAt;
+    bundle["expiresAt"] = active.expiresAt;
+    bundle["budget"] = active.totalBudget;
+    bundle["spent"] = spend.total;
+  } else doc["bundle"] = nullptr;
+  JsonArray agents = doc["agents"].to<JsonArray>();
+  for (size_t i = 0; bundleActive && i < active.leafCount; ++i) {
+    const AgentPolicy &agent = active.agents[i];
+    JsonObject a = agents.add<JsonObject>();
+    a["id"] = agent.agentId;
+    accountToBase58(agent.wallet, text);
+    a["wallet"] = text;
+    a["badge"] = agent.badge;
+    a["day"] = agent.dailyCap;
+    a["spent"] = spend.agent[i];
+    a["auto"] = agent.autoCap;
+    a["countdown"] = agent.supervisedCap;
+    a["hold"] = agent.perPaymentCap;
+    a["topup"] = agent.walletCap;
+    JsonArray payees = a["payees"].to<JsonArray>();
+    for (size_t p = 0; p < agent.payeeCount; ++p) payees.add(agent.payees[p].label);
+  }
+  JsonArray list = doc["notices"].to<JsonArray>();
+  for (size_t i = noticeCount > NOTICE_KEEP ? noticeCount - NOTICE_KEEP : 0; i < noticeCount; ++i) {
+    const Notice &notice = notices[i % NOTICE_KEEP];
+    JsonObject n = list.add<JsonObject>();
+    n["alert"] = notice.alert;
+    n["time"] = notice.time;
+    n["title"] = notice.title;
+    n["line1"] = notice.line1;
+    n["line2"] = notice.line2;
+  }
+  JsonArray decisions = doc["records"].to<JsonArray>();
+  for (const Record &record : records) {
+    if (record.state == RecordState::Free || !bundleActive || record.epoch != active.epoch) continue;
+    JsonObject r = decisions.add<JsonObject>();
+    r["state"] = stateName(record.state);
+    r["amount"] = record.amount;
+    r["nonce"] = record.nonce;
+    r["funding"] = record.funding != 0;
+    r["agent"] = record.agent < active.leafCount ? active.agents[record.agent].agentId : "?";
+  }
+  serializeJson(doc, out);
+}
+
+void drawNotice(const Notice &notice, bool alert) {
+  if (alert) { oled.drawBox(0, 0, 128, 64); oled.setDrawColor(0); }
+  oled.drawStr(0, 10, alert ? "! CHAIN ALERT" : "ON CHAIN");
+  oled.drawStr(0, 24, notice.title);
+  oled.drawStr(0, 36, notice.line1);
+  oled.drawStr(0, 48, notice.line2);
+  oled.drawStr(0, 62, alert ? "Press to dismiss" : "Seen by this board");
+  oled.setDrawColor(1);
+}
+
 void drawScreen() {
   if (!displayReady) return;
   oled.clearBuffer();
@@ -799,17 +1210,68 @@ void drawScreen() {
     oled.sendBuffer();
     return;
   }
+  if (requestKind == RequestKind::Settings) {
+    char line[40];
+    snprintf(line, sizeof(line), "CHANGE WIFI? code %s", proposalCode);
+    oled.drawStr(0, 10, line);
+    // The whole name, in the small font: 25 characters a line.
+    oled.setFont(u8g2_font_5x7_tf);
+    snprintf(line, sizeof(line), "%.25s", proposedSsid);
+    oled.drawStr(0, 22, line);
+    if (strlen(proposedSsid) > 25) { snprintf(line, sizeof(line), "%.7s", proposedSsid + 25); oled.drawStr(0, 31, line); }
+    oled.drawStr(0, 42, proposedScanned ? "Network seen nearby" : "NOT SEEN IN SCAN");
+    oled.drawStr(0, 51, "Same code on the phone?");
+    oled.setFont(u8g2_font_6x10_tf);
+    oled.drawStr(0, 61, holdTracking ? "Keep holding" : "Hold=YES   Tap=NO");
+    oled.sendBuffer();
+    return;
+  }
+  if (requestKind == RequestKind::Idle && webSetupMode()) {
+    char line[32];
+    oled.drawStr(0, 10, "WIFI SETUP");
+    oled.drawStr(0, 22, "Phone: join Wi-Fi");
+    oled.drawStr(0, 34, webSetupSsid());
+    snprintf(line, sizeof(line), "Pass %s", webSetupPassword());
+    oled.drawStr(0, 46, line);
+    oled.drawStr(0, 61, "Open 192.168.4.1");
+    oled.sendBuffer();
+    return;
+  }
   if (requestKind == RequestKind::Idle) {
+    if (alertOpen && lastAlert < NOTICE_KEEP) { drawNotice(notices[lastAlert], true); oled.sendBuffer(); return; }
+    if (noticeShowing && noticeCount) { drawNotice(notices[(noticeCount - 1) % NOTICE_KEEP], false); oled.sendBuffer(); return; }
     char line[32], left[16], total[16];
-    oled.drawStr(0, 10, "BOOP / TESTNET");
-    snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiState());
+    const char *chain = chainWatchState();
+    shownChainState = chain;
+    if (strcmp(chain, "off") == 0) oled.drawStr(0, 10, "BOOP / TESTNET");
+    else {
+      snprintf(line, sizeof(line), chainSeen ? "BOOP chain %s +%u" : "BOOP chain %s", chain, chainSeen);
+      oled.drawStr(0, 10, line);
+    }
+    if (usbWired()) {
+      // Wired to a computer: the status page offers renewals and settings.
+      oled.setFont(u8g2_font_5x7_tf);
+      oled.drawStr(113, 7, "USB");
+      oled.setFont(u8g2_font_6x10_tf);
+    }
+    snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiLabel());
     oled.drawStr(0, 22, line);
     if (bundleActive) {
-      snprintf(line, sizeof(line), "Bundle epoch %llu", static_cast<unsigned long long>(active.epoch));
+      // The 24-hour reminder. The clock is the explorer's, for display only.
+      const uint64_t now = chainWatchClock();
+      const bool expired = now && now >= active.expiresAt;
+      if (!now) snprintf(line, sizeof(line), "Bundle epoch %llu", static_cast<unsigned long long>(active.epoch));
+      else if (expired) snprintf(line, sizeof(line), "Epoch %llu EXPIRED", static_cast<unsigned long long>(active.epoch));
+      else {
+        const uint64_t left = active.expiresAt - now;
+        snprintf(line, sizeof(line), "Epoch %llu ends %lluh%02llum", static_cast<unsigned long long>(active.epoch),
+                 static_cast<unsigned long long>(left / 3600), static_cast<unsigned long long>(left % 3600 / 60));
+      }
       oled.drawStr(0, 34, line);
       formatCcd(active.totalBudget - spend.total, left, sizeof(left));
       formatCcd(active.totalBudget, total, sizeof(total));
-      snprintf(line, sizeof(line), "Left %s/%s CCD", left, total);
+      if (expired) snprintf(line, sizeof(line), "Renew: sign today");
+      else snprintf(line, sizeof(line), "Left %s/%s CCD", left, total);
       oled.drawStr(0, 46, line);
     } else {
       oled.drawStr(0, 34, "No bundle loaded");
@@ -854,6 +1316,13 @@ void settleRequest(RecordState state, const char *reason) {
 void cancelRequest(const char *reason, RecordState state = RecordState::Aborted) {
   // A cancel with nothing pending must not overwrite the last result.
   if (!pending) { logLine("BOOP_STATUS Idle"); return; }
+  if (requestKind == RequestKind::Settings) {
+    webProposalResult(false);
+    requestKind = RequestKind::Idle;
+    finishRequest(reason);
+    return;
+  }
+  renewOnBoard = false;
   if (requestKind == RequestKind::Payment) settleRequest(state, reason);
   else finishRequest(reason);
 }
@@ -919,6 +1388,8 @@ void approvePayment() {
   drawScreen();
 }
 
+void startPublish();
+
 // Store the reviewed bundle, start its epoch's spend at zero, then sign it.
 void approveBundle() {
   setPending(false);
@@ -931,16 +1402,280 @@ void approveBundle() {
   if (!stored) { finishRequest("Bundle store failed"); return; }
   active = staged;
   bundleActive = true;
+  updateChainWatch();
   newest = {active.format, active.epoch, active.issuedAt};
   // Records of earlier epochs no longer count; their slots become free.
   spend = {};
   saveNonce();
+  encodingOk = rootMatches(active);
+  const bool mine = renewOnBoard;
+  renewOnBoard = false;
   char encoded[129];
   if (!signWithPaymentKey(bundleDigest, 32, encoded)) { finishRequest("Payment key failed"); return; }
-  logPrintf("BOOP_BUNDLE_SIG %s %s\n", bundleHashHex, encoded);
+  // Kept for /bundle.json; the laptop path publishes its own copy.
+  pub = {};
+  pub.epoch = active.epoch;
+  parseHex(encoded, 128, pub.signature, sizeof(pub.signature));
+  pub.state = mine ? PubState::WaitNonce : PubState::HostPublishes;
+  savePublished();
+  logPrintf("%s %s %s\n", mine ? "BOOP_RENEW_SIG" : "BOOP_BUNDLE_SIG", bundleHashHex, encoded);
   requestKind = RequestKind::Idle;
   signStatus = "Bundle active";
+  if (mine) startPublish();
   drawScreen();
+}
+
+// --- Board renewals: building, publishing, serving ----------------------------
+// "BOOP1" | epoch | bundle id, as bundle.ts commitmentData.
+void commitmentData(const Bundle &bundle, uint8_t *out) {
+  memcpy(out, "BOOP1", 5);
+  putU64(out + 5, bundle.epoch);
+  memcpy(out + 13, bundle.envelopeHash, 32);
+}
+
+bool publishedNonce(uint64_t nonce) {
+  for (uint64_t used : pub.nonces) if (used && used == nonce) return true;
+  return false;
+}
+
+const char *renewProblem() {
+  if (!usbWired()) return "Read-only: plug the board into a computer (its USB port, not COM) to change anything";
+  if (!bundleActive) return "No bundle on the board yet: activate the first one from the laptop";
+  if (!encodingOk) return "This board cannot rebuild the stored bundle";
+  if (!paymentKeyReady || !displayReady) return "The board is not ready (key or display)";
+  if (pending || staging) return "The board is busy with another request";
+  if (webSetupMode()) return "Wi-Fi setup is open";
+  if (pub.state == PubState::WaitNonce || pub.state == PubState::Sending) return "A renewal is being published";
+  if (strcmp(chainWatchState(), "ok") != 0) return "The board cannot read the chain yet";
+  const uint64_t now = chainWatchClock();
+  if (!now) return "The board's clock is not set yet";
+  if (now < newest.issuedAt) return "The board's clock is behind the last bundle";
+  if (newest.issuedAt && now > newest.issuedAt + CLOCK_JUMP_MAX) return "The board's clock looks wrong";
+  return nullptr;
+}
+
+void publishFailed(const char *why) {
+  pub.state = PubState::Failed;
+  snprintf(pub.error, sizeof(pub.error), "%s", why);
+  savePublished();
+  signStatus = "Publish failed";
+  logPrintf("BOOP_PUBLISH failed %s\n", why);
+  drawScreen();
+}
+
+// The hold already approved this bundle and its publication; what remains is
+// the owner nonce, read fresh from the chain first.
+void startPublish() {
+  ++pub.tries;
+  pub.state = PubState::WaitNonce;
+  pub.error[0] = 0;
+  savePublished();
+  publishPokeAt = millis();
+  chainWatchPoke();
+  signStatus = "Publishing renewal";
+  logPrintf("BOOP_PUBLISH start epoch=%llu try=%u\n", static_cast<unsigned long long>(pub.epoch), pub.tries);
+  drawScreen();
+}
+
+// RegisterData from the owner account: header (sender, nonce, energy, payload
+// size, expiry) and payload, signed as SHA256(header | payload) by key 1.
+void sendCommitment() {
+  const uint64_t now = chainWatchClock();
+  if (!now) { publishFailed("Board clock not set"); return; }
+  const uint64_t nonce = ownerNextNonce;
+  uint8_t tx[60 + COMMIT_PAYLOAD];
+  memcpy(tx, ENROLLED_SENDER, 32);
+  putU64(tx + 32, nonce);
+  putU64(tx + 40, COMMIT_ENERGY);
+  tx[48] = 0; tx[49] = 0; tx[50] = 0; tx[51] = COMMIT_PAYLOAD;
+  putU64(tx + 52, now + 600);
+  tx[60] = 21; tx[61] = 0; tx[62] = COMMIT_DATA;
+  commitmentData(active, tx + 63);
+  uint8_t digest[32];
+  sha256(tx, sizeof(tx), digest);
+  // Record the nonce before the signature exists: the chain watch then knows it as ours.
+  pub.nonce = nonce;
+  if (pub.tries >= 1 && pub.tries <= PUBLISH_TRIES) pub.nonces[pub.tries - 1] = nonce;
+  pub.state = PubState::Sending;
+  pub.tx[0] = pub.block[0] = 0;
+  savePublished();
+  if (nonce > lastSignedNonce) { lastSignedNonce = nonce; saveNonce(); }
+  char signature[129], hex[2 * sizeof(tx) + 1];
+  if (!signWithPaymentKey(digest, 32, signature)) { publishFailed("Payment key failed"); return; }
+  hexEncode(tx, sizeof(tx), hex);
+  if (!chainPublish(hex, signature)) { publishFailed("Publisher busy"); return; }
+  logPrintf("BOOP_PUBLISH sending epoch=%llu nonce=%llu\n", static_cast<unsigned long long>(pub.epoch),
+            static_cast<unsigned long long>(nonce));
+}
+
+void publishStep() {
+  if (pub.state == PubState::WaitNonce) {
+    if (ownerNonceAt && static_cast<int32_t>(ownerNonceAt - publishPokeAt) >= 0 && ownerNextNonce) sendCommitment();
+    else if (millis() - publishPokeAt > 45000) publishFailed("Owner nonce not read");
+    return;
+  }
+  if (pub.state != PubState::Sending) return;
+  const ChainPublishStatus status = chainPublishStatus();
+  if (status.hash[0] && strcmp(status.hash, pub.tx) != 0) {
+    snprintf(pub.tx, sizeof(pub.tx), "%s", status.hash);
+    savePublished();
+    logPrintf("BOOP_PUBLISH accepted %s\n", pub.tx);
+  }
+  if (status.state == ChainPublishStatus::Done) {
+    pub.state = PubState::OnChain;
+    snprintf(pub.block, sizeof(pub.block), "%s", status.block);
+    savePublished();
+    signStatus = "Renewed on chain";
+    logPrintf("BOOP_PUBLISH done %s %s\n", pub.tx, pub.block);
+    drawScreen();
+  } else if (status.state == ChainPublishStatus::Failed) publishFailed(status.error);
+}
+
+const char *limitsText(const char *error) {
+  if (!strcmp(error, "bundle_limits"))
+    return "limits must keep: own <= hold <= 1 CCD, countdown <= hold, hold <= day <= budget, own <= top-up <= day and 1 CCD";
+  return error;
+}
+
+// POST /renew {"budget":micro,"agents":{"id":{"day","hold","countdown","auto","topup"}}}; absent
+// values stay as they are. Same thread as the loop (webLoop), so no locking.
+bool webRenew(const String &body, String &reply) {
+  JsonDocument out;
+  auto fail = [&](const char *error) { out["error"] = error; serializeJson(out, reply); return false; };
+  if (const char *problem = renewProblem()) return fail(problem);
+  JsonDocument in;
+  if (body.length() > 2048 || deserializeJson(in, body) || !in.is<JsonObject>()) return fail("Bad request");
+  Bundle next = active;
+  next.epoch = (active.epoch > newest.epoch ? active.epoch : newest.epoch) + 1;
+  next.issuedAt = chainWatchClock();
+  next.expiresAt = next.issuedAt + RENEW_LIFETIME;
+  auto number = [](JsonVariantConst value, uint64_t &target) {
+    if (value.isNull()) return true;
+    if (!value.is<uint64_t>()) return false;
+    target = value.as<uint64_t>();
+    return true;
+  };
+  if (!number(in["budget"], next.totalBudget) || next.totalBudget < 1 || next.totalBudget > MAX_TOTAL_BUDGET)
+    return fail("Total budget must be more than 0 and at most 10 CCD");
+  JsonObjectConst edits = in["agents"];
+  for (JsonPairConst edit : edits) if (findAgent(next, edit.key().c_str()) < 0) return fail("Unknown agent");
+  uint8_t bytes[MAX_LEAF_BYTES];
+  static char message[160];
+  for (size_t i = 0; i < next.leafCount; ++i) {
+    AgentPolicy &agent = next.agents[i];
+    JsonObjectConst edit = edits[agent.agentId];
+    if (!edit.isNull() && !(number(edit["day"], agent.dailyCap) && number(edit["hold"], agent.perPaymentCap) &&
+                            number(edit["countdown"], agent.supervisedCap) && number(edit["auto"], agent.autoCap) &&
+                            number(edit["topup"], agent.walletCap)))
+      return fail("Limits must be whole numbers of micro-CCD");
+    const size_t size = encodeLeaf(agent, bytes);
+    AgentPolicy check;
+    if (const char *error = parseLeaf(bytes, size, next.totalBudget, check)) {
+      snprintf(message, sizeof(message), "%s: %s", agent.agentId, limitsText(error));
+      return fail(message);
+    }
+    leafHash(bytes, size, stagedLeafHashes[i]);
+  }
+  merkleRoot(stagedLeafHashes, next.leafCount, next.root);
+  staged = next;
+  stagedLeaves = next.leafCount;
+  staging = false;
+  buildEnvelope(staged);
+  computeChanges();
+  renewOnBoard = true;
+  requestKind = RequestKind::Bundle;
+  setPending(true);
+  requestReleased = false;
+  holdTracking = false;
+  requestedAt = millis();
+  shownPage = SIZE_MAX;
+  drawScreen();
+  logPrintf("BOOP_RENEW_PENDING %s epoch=%llu pages=%u\n", bundleHashHex, static_cast<unsigned long long>(staged.epoch),
+            static_cast<unsigned>(bundlePages));
+  char code[9];
+  snprintf(code, sizeof(code), "%.8s", bundleHashHex);
+  out["ok"] = true;
+  out["code"] = code;
+  out["epoch"] = staged.epoch;
+  out["seconds"] = bundlePages * BUNDLE_PAGE_MS / 1000;
+  serializeJson(out, reply);
+  return true;
+}
+
+bool webRetryPublish(String &reply) {
+  const char *problem = !usbWired() ? "Read-only: the board is not wired to a computer" :
+                        !bundleActive || pub.epoch != active.epoch || pub.state != PubState::Failed ? "Nothing to publish again" :
+                        pub.tries >= PUBLISH_TRIES ? "Tried 3 times: renew again instead" :
+                        pending ? "The board is busy with another request" :
+                        strcmp(chainWatchState(), "ok") != 0 ? "The board cannot read the chain yet" : nullptr;
+  JsonDocument out;
+  if (problem) out["error"] = problem;
+  else { startPublish(); out["ok"] = true; }
+  serializeJson(out, reply);
+  return !problem;
+}
+
+// The public bundle file (BundleFile in bundle-file.ts) for a renewal this
+// board published. Agents and sellers check it themselves.
+bool webBundleJson(String &out, bool draft = false) {
+  if (!bundleActive || (!draft && (pub.state != PubState::OnChain || pub.epoch != active.epoch))) return false;
+  JsonDocument doc;
+  char text[2 * MAX_LEAF_BYTES + 1];
+  uint8_t bytes[sizeof(envelope)];
+  envelopeOf(active, bytes);
+  hexEncode(bytes, sizeof(bytes), text); doc["envelope"] = text;
+  hexEncode(active.envelopeHash, 32, text); doc["envelopeHash"] = text;
+  hexEncode(pub.signature, 64, text); doc["signature"] = text;
+  snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(active.epoch)); doc["epoch"] = text;
+  snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(active.issuedAt)); doc["issuedAt"] = text;
+  snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(active.expiresAt)); doc["expiresAt"] = text;
+  uint8_t hashes[MAX_LEAVES][32], proof[MAX_LEAVES][32], leaf[MAX_LEAF_BYTES];
+  leafHashes(active, hashes);
+  JsonArray leaves = doc["leaves"].to<JsonArray>();
+  JsonArray agents = doc["agents"].to<JsonArray>();
+  for (size_t i = 0; i < active.leafCount; ++i) {
+    const AgentPolicy &agent = active.agents[i];
+    JsonObject entry = leaves.add<JsonObject>();
+    snprintf(text, sizeof(text), "%s", agent.agentId); entry["agentId"] = text;
+    entry["index"] = i;
+    hexEncode(leaf, encodeLeaf(agent, leaf), text); entry["leaf"] = text;
+    JsonArray steps = entry["proof"].to<JsonArray>();
+    const size_t used = merkleProof(hashes, active.leafCount, i, proof);
+    for (size_t k = 0; k < used; ++k) { hexEncode(proof[k], 32, text); steps.add(text); }
+    JsonObject a = agents.add<JsonObject>();
+    snprintf(text, sizeof(text), "%s", agent.agentId); a["agentId"] = text;
+    hexEncode(agent.wallet, 32, text); a["wallet"] = text;
+    const struct { const char *name; uint64_t value; } numbers[] = {
+      {"badge", agent.badge}, {"dailyCap", agent.dailyCap}, {"perPaymentCap", agent.perPaymentCap},
+      {"walletCap", agent.walletCap}, {"autoCap", agent.autoCap}, {"supervisedCap", agent.supervisedCap}};
+    for (const auto &number : numbers) {
+      snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(number.value));
+      a[number.name] = text;
+    }
+    JsonArray payees = a["payees"].to<JsonArray>();
+    for (size_t p = 0; p < agent.payeeCount; ++p) {
+      JsonObject payee = payees.add<JsonObject>();
+      hexEncode(agent.payees[p].address, 32, text); payee["address"] = text;
+      snprintf(text, sizeof(text), "%s", agent.payees[p].label); payee["label"] = text;
+    }
+  }
+  JsonObject commitment = doc["commitment"].to<JsonObject>();
+  snprintf(text, sizeof(text), "%s", pub.tx); commitment["transactionHash"] = text;
+  snprintf(text, sizeof(text), "%s", pub.block); commitment["blockHash"] = text;
+  uint8_t data[COMMIT_DATA];
+  commitmentData(active, data);
+  hexEncode(data, sizeof(data), text); commitment["data"] = text;
+  hexEncode(active.root, 32, text); doc["root"] = text;
+  snprintf(text, sizeof(text), "%llu", static_cast<unsigned long long>(active.totalBudget)); doc["totalBudgetMicroCCD"] = text;
+  JsonObject binding = doc["binding"].to<JsonObject>();
+  accountToBase58(ENROLLED_SENDER, text); binding["owner"] = text;
+  hexEncode(paymentPublicKey, 32, text); binding["deviceKey"] = text;
+  binding["credentialIndex"] = 0;
+  binding["keyIndex"] = 1;
+  doc["publishedBy"] = "board";
+  doc["commitmentNonce"] = pub.nonce;
+  serializeJson(doc, out);
+  return true;
 }
 
 uint32_t requestTimeout() {
@@ -969,6 +1704,15 @@ void approveRequest() {
   }
   if (requestKind == RequestKind::Bundle) {
     approveBundle();
+    return;
+  }
+  if (requestKind == RequestKind::Settings) {
+    setPending(false);
+    webProposalResult(true);
+    requestKind = RequestKind::Idle;
+    signStatus = "Wi-Fi saved";
+    logLine("BOOP_STATUS Wi-Fi saved");
+    drawScreen();
     return;
   }
   // Reconstruct the entire fixed demo message, never sign an opaque digest.
@@ -1007,14 +1751,61 @@ void handleCommand(const char *line) {
   } else if (strcmp(line, "state") == 0) {
     unsigned used = 0;
     for (const Record &record : records) used += record.state != RecordState::Free && record.epoch == active.epoch;
-    logPrintf("BOOP_STATE epoch=%llu spent=%llu budget=%llu nonce=%llu pending=%d countdowns=%u records=%u/%u display=%d ok=%d newest=%llu wifi=%s\n",
+    logPrintf("BOOP_STATE epoch=%llu spent=%llu budget=%llu nonce=%llu pending=%d countdowns=%u records=%u/%u display=%d ok=%d newest=%llu wifi=%s chain=%s seen=%u flagged=%u\n",
               static_cast<unsigned long long>(active.epoch), static_cast<unsigned long long>(spend.total),
               static_cast<unsigned long long>(active.totalBudget), static_cast<unsigned long long>(lastSignedNonce),
               pending, countdownsLeft, used, static_cast<unsigned>(MAX_RECORDS), displayReady, recordsOk,
-              static_cast<unsigned long long>(newest.epoch), wifiState());
+              static_cast<unsigned long long>(newest.epoch), wifiState(), chainWatchState(), chainSeen, chainFlagged);
     for (size_t i = 0; bundleActive && i < active.leafCount; ++i)
       logPrintf("BOOP_AGENT %s spent=%llu day=%llu\n", active.agents[i].agentId,
                 static_cast<unsigned long long>(spend.agent[i]), static_cast<unsigned long long>(active.agents[i].dailyCap));
+  } else if (strcmp(line, "renew-state") == 0) {
+    const char *problem = renewProblem();
+    logPrintf("BOOP_RENEW wired=%d encoding=%d can=%d note=%s publish=%u epoch=%llu nonce=%llu tries=%u tx=%s error=%s\n",
+              usbWired(), encodingOk, problem == nullptr, problem ? problem : "-", static_cast<unsigned>(pub.state),
+              static_cast<unsigned long long>(pub.epoch), static_cast<unsigned long long>(pub.nonce), pub.tries,
+              pub.tx[0] ? pub.tx : "-", pub.error[0] ? pub.error : "-");
+  } else if (strcmp(line, "bundle-file") == 0) {
+    // The active bundle as /bundle.json would serve it (draft: signature and
+    // commitment only if this board published it). For checks against bundle.ts.
+    String out;
+    if (!webBundleJson(out, true)) { logLine("BOOP_BUNDLE none"); return; }
+    for (size_t at = 0; at < out.length(); at += 200) logPrintf("BOOP_BUNDLE_FILE %s\n", out.substring(at, at + 200).c_str());
+    logLine("BOOP_BUNDLE_FILE_END");
+  } else if (strncmp(line, "commit-preview ", 15) == 0) {
+    // commit-preview <nonce> <expiry>: the unsigned commitment transaction for
+    // the active bundle and the digest the board would sign. Signs nothing.
+    const char *fields[2];
+    size_t lengths[2];
+    uint64_t nonce = 0, expiry = 0;
+    if (!bundleActive || splitFields(line + 15, fields, lengths, 2) != 2 || !parseU64(fields[0], lengths[0], nonce) ||
+        !parseU64(fields[1], lengths[1], expiry)) { logLine("BOOP_ERROR invalid_preview"); return; }
+    uint8_t tx[60 + COMMIT_PAYLOAD];
+    memcpy(tx, ENROLLED_SENDER, 32);
+    putU64(tx + 32, nonce);
+    putU64(tx + 40, COMMIT_ENERGY);
+    tx[48] = 0; tx[49] = 0; tx[50] = 0; tx[51] = COMMIT_PAYLOAD;
+    putU64(tx + 52, expiry);
+    tx[60] = 21; tx[61] = 0; tx[62] = COMMIT_DATA;
+    commitmentData(active, tx + 63);
+    uint8_t digest[32];
+    sha256(tx, sizeof(tx), digest);
+    char hex[2 * sizeof(tx) + 1], digestHex[65];
+    hexEncode(tx, sizeof(tx), hex);
+    hexEncode(digest, 32, digestHex);
+    logPrintf("BOOP_COMMIT_PREVIEW %s\n", digestHex);
+    logPrintf("BOOP_COMMIT_TX %.120s\n", hex);
+    logPrintf("BOOP_COMMIT_TX2 %s\n", hex + 120);
+  } else if (strcmp(line, "chain") == 0) {
+    // What this board saw on chain, oldest first.
+    const size_t first = noticeCount > NOTICE_KEEP ? noticeCount - NOTICE_KEEP : 0;
+    for (size_t i = first; i < noticeCount; ++i) {
+      const Notice &notice = notices[i % NOTICE_KEEP];
+      logPrintf("BOOP_CHAIN_LOG %s %llu %s | %s | %s\n", notice.alert ? "alert" : "seen",
+                static_cast<unsigned long long>(notice.time), notice.title, notice.line1, notice.line2);
+    }
+    logPrintf("BOOP_CHAIN_STATE %s seen=%u flagged=%u clock=%llu owner_checked=%llu\n", chainWatchState(), chainSeen,
+              chainFlagged, static_cast<unsigned long long>(chainWatchClock()), static_cast<unsigned long long>(ownerChecked));
   } else if (strcmp(line, "key") == 0) {
     if (!keyReady) { logLine("BOOP_ERROR key_unavailable"); return; }
     char encoded[65];
@@ -1037,6 +1828,7 @@ void handleCommand(const char *line) {
     staging = false;
     if (pending) { logLine("BOOP_ERROR busy"); return; }
     if (!paymentKeyReady || !displayReady) { logLine("BOOP_ERROR unavailable"); return; }
+    renewOnBoard = false;
     const char *fields[5];
     size_t lengths[5];
     Bundle next = {};
@@ -1259,7 +2051,8 @@ void readCommands(Stream &port, CommandBuffer &buffer) { // USB only: Wi-Fi has 
     if (c == '\n') {
       if (!buffer.overflow) {
         buffer.data[buffer.length] = 0;
-        if (!wifiUsbCommand(buffer.data)) handleCommand(buffer.data);
+        if (strcmp(buffer.data, "wifi-setup") == 0) webStartSetup();
+        else if (!wifiUsbCommand(buffer.data)) handleCommand(buffer.data);
       } else logLine("BOOP_ERROR line_too_long");
       buffer.length = 0;
       buffer.overflow = false;
@@ -1324,6 +2117,9 @@ void setup() {
   Serial.setRxBufferSize(2048);
   Serial0.begin(115200);
   Serial.begin(115200);
+  // A computer on the USB port that never opens it does not read: without
+  // this, every log line would wait 100 ms for room and the board would crawl.
+  Serial.setTxTimeoutMs(0);
   // Never wait indefinitely for a serial monitor; the display works standalone.
   delay(1200);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
@@ -1384,13 +2180,52 @@ void setup() {
   }
   // After the keys exist: their entropy was gathered before any radio started.
   wifiBegin();
+  chainWatchBegin();
+  updateChainWatch();
+  // Wi-Fi setup hotspot: when no network is saved, or the button is held 3 s now.
+  bool holdSetup = false;
+  if (digitalRead(BUTTON_PIN) == LOW) {
+    if (displayReady) {
+      oled.clearBuffer();
+      oled.drawStr(0, 22, "Keep holding 3 s");
+      oled.drawStr(0, 34, "for Wi-Fi setup");
+      oled.sendBuffer();
+    }
+    const uint32_t start = millis();
+    while (digitalRead(BUTTON_PIN) == LOW && millis() - start < 3000) delay(10);
+    holdSetup = millis() - start >= 3000;
+  }
+  webBegin(holdSetup || !wifiHasNetwork());
+  drawScreen();
 }
 
 void loop() {
   readCommands(Serial0, uartCommand);
   readCommands(Serial, usbCommand);
   wifiLoop(!pending);
+  webLoop();
+  if (!pending && webTakeProposal(proposedSsid, proposalCode, proposedScanned)) {
+    requestKind = RequestKind::Settings;
+    setPending(true);
+    requestReleased = false;
+    holdTracking = false;
+    requestedAt = millis();
+    logPrintf("BOOP_PENDING wifi %s\n", proposedSsid);
+    drawScreen();
+  }
+  ChainEvent chainEvent;
+  for (int i = 0; i < 4 && chainWatchNext(chainEvent); ++i) handleChainEvent(chainEvent);
+  publishStep();
   const uint32_t now = millis();
+  static bool shownWired = false;
+  const bool wired = usbWired();
+  const bool wiredChanged = wired != shownWired;
+  if (wiredChanged) { shownWired = wired; logPrintf("BOOP_USB %s\n", wired ? "wired" : "unplugged"); }
+  if (!pending && requestKind == RequestKind::Idle) {
+    static uint32_t idleDrawnAt = 0;
+    if (noticeShowing && !alertOpen && now - noticeShownAt >= NOTICE_MS) { noticeShowing = false; drawScreen(); }
+    else if (wiredChanged || chainWatchState() != shownChainState || now - idleDrawnAt >= 30000) { idleDrawnAt = now; drawScreen(); }
+  }
   if (pending) { pressAnswers = true; pressAnswersAt = now; }
   const bool sampled = digitalRead(BUTTON_PIN) == LOW;
   if (sampled != rawPressed) {
@@ -1406,6 +2241,7 @@ void loop() {
       if (holdTracking) {
         holdTracking = false;
         if (pending && requestKind == RequestKind::Payment) settleRequest(RecordState::Declined, "Declined");
+        else if (pending && requestKind == RequestKind::Settings) cancelRequest("Wi-Fi not changed");
         else drawScreen();
       }
     } else if (armed) {
@@ -1415,6 +2251,7 @@ void loop() {
       // The button works and someone is here. A press that answers a request
       // counts only once it has approved it; a veto or decline earns nothing.
       if (!pending && !pressAnswers) countdownsLeft = COUNTDOWN_RUN;
+      if (!pending && (alertOpen || noticeShowing)) { alertOpen = false; noticeShowing = false; drawScreen(); }
       logPrintf("button_pressed count=%lu\n", static_cast<unsigned long>(presses));
       if (pending && requestReleased && !(requestKind == RequestKind::Payment && payment.countdown)) {
         holdTracking = true;

@@ -1,0 +1,46 @@
+Board chain watch, setup hotspot, status page and Wi-Fi link: live, 2026-12-05 (UTC 2026-12-04 ~19:20)
+Firmware: branch m8-standalone-device (37d72a1 .. 4a8541f), SH1106 board on /dev/cu.usbmodem5D011208551.
+
+1. Setup hotspot, first boot with no Wi-Fi saved (serial):
+   BOOP_WIFI off (set over USB, or from the board's setup hotspot)
+   BOOP_WEB setup hotspot Boop-Setup-0F18 at http://192.168.4.1 (password on the board's screen)
+   Seen from the laptop by a CoreWLAN scan: Boop-Setup-0F18 RSSI -35, channel 1.
+   The user joined it from a phone, sent their network and held the button (the user's
+   password never passed through this laptop). After a restart (serial):
+   BOOP_WIFI joining <owner's network>
+   BOOP_WEB status page at http://boop.local and http://192.168.1.48
+   BOOP_STATE ... wifi=online chain=ok seen=0 flagged=0
+
+2. Status page from the laptop:
+   GET http://boop.local/            -> 200
+   GET http://192.168.1.48/status.json -> 200: key true, wifi online, chain ok,
+       clock 1796412168, bundle epoch 4 expiresAt 1796412726, spent 600000/800000,
+       agents researcher (wallet 4jZQFt..K4wC, badge 1632) and sim-shopper, notices [], records.
+   Same URL with "Host: evil.example" -> 400 (DNS rebinding refused).
+
+3. Board saw an agent payment by itself (no laptop involved in the read):
+   npm run agent:buy -- docs/evidence/2026-12-04-bundle-epoch-4.json researcher
+     -> transaction 54b42c0cdc2b0b4a8b672a5975b7da956e5c31317dae22ddfd908082429c4b32, 50000 microCCD,
+        researcher wallet -> seller (wallet tier, no button).
+   Board, within one 12 s poll (serial "chain"):
+   BOOP_CHAIN_LOG seen 1796412224 researche paid 0.05 | To: Boop demo API | Own wallet, on chain
+   BOOP_CHAIN_STATE ok seen=1 flagged=0 clock=1796412240 owner_checked=14
+   (agent names are cut at 10 characters since a13c7df; at the time 9.)
+   owner_checked=14 is the owner account's next nonce on chain: the baseline.
+
+4. Wi-Fi link over the real network (supervisor in Wi-Fi-only mode, USB left free):
+   npm run wifi:pair -- auto --key-only     -> Pairing key saved on the board.
+   npm run supervisor -- wifi               -> device: connected over wifi (192.168.1.48)
+   Board: BOOP_WIFI state=linked ssid=<owner's network> host=192.168.1.46 fixed=-:0
+   Supervisor /state: link via wifi; setup checks board ok, wifi ok, chain ok
+     ("Reading testnet itself: 0 seen, 0 flagged since it started").
+
+5. Fixed supervisor address (no beacon):
+   npm run wifi:pair -- auto --host 192.168.1.46 4022
+   Board: BOOP_WIFI state=linked ... host=192.168.1.46 fixed=192.168.1.46:4022
+   Supervisor: device: disconnected (wifi: wifi lost) / device: connected over wifi (192.168.1.48)
+   Then --host - : relinked by beacon.
+
+Not yet seen live: a red alert (owner transaction not signed by the board, agent paying an
+unlisted payee or above its cap), the "While you were away" summary, the hotspot's code
+comparison and the full-name screen (added after the user's setup run), a DNS name as fixed host.

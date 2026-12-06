@@ -676,3 +676,55 @@ User asked for Wi-Fi as well as USB, a smooth demo and a full onboarding UI
   steer the board to the wrong host (denial of service); beacons now carry an
   HMAC with the pairing key over port and sender IP, and the IP must match.
   Native check extended to the beacon tag; 75 tests pass; USB re-verified.
+
+## 2026-12-05 — M8: the board stands on its own (PRD chain scan, setup page)
+
+User asked how the PRD's "device on Wi-Fi scanning the chain and showing what
+happened, settings from a page" compares with what exists, then asked to build
+it all and raise a PR. PRD source: the original .docx (handover, Documents).
+
+- `chain_watch.cpp`: FreeRTOS task on core 0 reads wallet-proxy over HTTPS
+  (Amazon roots copied from the macOS root store into `chain_roots.h`;
+  ArduinoJson 7.4.1 added): owner nonce and each agent wallet's transactions
+  every 12 s, positions in NVS. `main.cpp` labels events from the bundle and
+  alerts on an owner nonce the board did not approve, an unlisted payee or an
+  amount above `autoCap`; catch-up summary; permission countdown on the idle
+  screen (clock from the HTTP Date header, display only).
+- `web_page.cpp`: setup hotspot (proposal confirmed by a hold) and read-only
+  status page at http://boop.local. First flash crashed (`tcpip_send_msg_wait_sem
+  Invalid mbox`): the server opened its socket before the network stack; now the
+  hotspot or STA mode starts first.
+- `wifi_link.cpp`: a network without a pairing key ("online"); `wifi-key`,
+  `wifi-host` (fixed supervisor address), `wifiSaveNetwork` for the hotspot.
+  `wifi:pair` gains `--key-only` and `--host`.
+- Supervisor/dashboard: "Seen on chain by the board" panel, chain setup check,
+  asks a newly linked board for its notices.
+- Found and fixed: `DeviceLink.waitConnected` looped on a Set (always truthy) and
+  returned at once; `wifi:pair` then refused ("not linked over USB"). Activate,
+  top-up and the attack demo had the same race. Test added; 76 pass.
+- Security review findings (fixed, flashed): hotspot proposal not bound to the
+  confirmer (now a 4-digit code on page and OLED, full name, seen-nearby flag),
+  no Host check (DNS rebinding; now refused), 8-digit hotspot password (now 12
+  characters, 60 bits, hotspot closes after 10 minutes), substring match for
+  "seen nearby" (now exact).
+- Live (evidence `docs/evidence/2026-12-05-board-chain-watch.txt`): hotspot seen
+  from the laptop; the user set their Wi-Fi from a phone; status page served
+  (foreign Host 400); a 0.05 CCD wallet purchase `54b42c0c…` appeared on the
+  board within one poll; laptop paired with `--key-only`; supervisor linked over
+  real Wi-Fi (board .48, laptop .46); fixed-address mode linked, then back to
+  beacon.
+- Not seen live: a red alert, the away summary, the hotspot code comparison, a
+  DNS name as fixed host. Renewal without the laptop not built.
+- Epoch 4 actually ends 2026-12-04 19:32 UTC = December 5 01:02 IST (the
+  handover's UTC date was right; local dates here are IST).
+
+## 2026-12-05 — Board renews and publishes by itself (firmware, flashed)
+- Status page (boop.local) is editable only while the board is wired to a computer on its native USB port (`HWCDC::isPlugged`); read-only otherwise. POSTs need a JSON body and a same Origin.
+- Renew (same or edited numbers) is built on the board from its stored bundle, reviewed on the OLED, signed after a hold, then its commitment is published as a RegisterData from the owner account via wallet-proxy `/v0/submitTransfer`, followed with `/v0/submissionStatus`. `/bundle.json` serves the result.
+- Verified without spending: the board's rebuilt epoch-4 bundle file equals the laptop's (envelope, leaves, proofs, root); the board's commitment digest equals the SDK's `getAccountTransactionSignDigest`; wallet-proxy parsed a transaction from the board with an invalid signature and rejected it (owner nonce unchanged). Read-only and refused-POST paths checked over Wi-Fi.
+- Not yet verified: a live renewal (needs the cable on the USB port and the owner's hold). Not built yet: the supervisor pulling `/bundle.json`.
+
+## 2026-12-06 — First board-published renewal; USB stall fix
+- Epoch 5 was renewed from boop.local and published by the board itself: RegisterData `1ebe2308326d18d9422a31cfda98ae8065af3bb69680ca31bbb936ebec9883ba` from the owner account, finalized and successful (2nd try; the first try's error was not kept). `/bundle.json` served it after a reboot. It was issued 2026-12-04 19:58 UTC and expired 24 h later, so the seller check today correctly says `expired`.
+- Reported: the board "stopped" once plugged into its USB port. Likely cause: HWCDC waits up to 100 ms per write when the host does not read the port, which slows every log line. Fix: `Serial.setTxTimeoutMs(0)`; the wired signal is smoothed (2 s); the OLED and page say "WiFi ok" instead of "waiting" (which meant: on Wi-Fi, waiting for the laptop). Flashed; Wi-Fi and chain watch come back on their own. Not yet retested on the USB port.
+- `boop.local` takes about 5 s to resolve on macOS (an IPv6 lookup times out; the board answers IPv4 only). `curl -4` is instant.

@@ -1,10 +1,11 @@
 # Boop handover
 
-Updated December 5, 2026 (Wi-Fi link and live dashboard). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first. Sections below the line "History" are kept as written at the time and may be out of date.
+Updated December 5, 2026 (M8: board watches the chain, setup hotspot, status page). For Codex, Claude Code, or the next developer. Read `AGENTS.md` first. Sections below the line "History" are kept as written at the time and may be out of date.
 
 ## Current position
 
-- December 5: `npm run demo:live` is the demo entry point (seller + supervisor + interactive dashboard, see `docs/DEMO.md`). The board has Wi-Fi as a second link (firmware flashed; never yet tested on a real network: the user must run `npm run wifi:pair -- supervisor "SSID"` themselves, the password is theirs). Scripts that touch the board take `supervisor` to borrow it. Next: pair Wi-Fi, activate epoch 5 from the dashboard, run every step over USB and Wi-Fi, then the video.
+- December 5, M8 (branch `m8-standalone-device`, stacked on `m5-dashboard`): the board, on Wi-Fi, reads its agents' wallets and the owner nonce itself (wallet-proxy, HTTPS) and shows payments / red alerts on the OLED; setup hotspot `Boop-Setup-XXXX` (password on the OLED, hold to confirm); read-only page http://boop.local. The board is on the user's Wi-Fi and this laptop is paired (`~/boop-secrets/wifi-pair.key`); Wi-Fi link verified live. Board is in beacon mode (`wifi-host -`). Next: epoch 5 session (activate, paid steps, trigger a red alert for the video, e.g. a wallet payment to an unlisted payee), then video. See `docs/MILESTONES.md` M8.
+- December 5: `npm run demo:live` is the demo entry point (seller + supervisor + interactive dashboard, see `docs/DEMO.md`). The board has Wi-Fi as a second link (now verified on the user's network). Scripts that touch the board take `supervisor` to borrow it. Next: pair Wi-Fi, activate epoch 5 from the dashboard, run every step over USB and Wi-Fi, then the video.
 
 - M1 to M4 done. PR #4 (M3) merged to main (`e6e3e37`). M4 is on branch `m4-device-spending`; PR #5. M5 and M6 are on `m5-dashboard` (PR #6, stacked on #5). Next, M7: clean install passed and DEMO/VIDEO/SUBMISSION docs are drafted; video, publishing and feature freeze need the user. Attack demo: `npm run attack -- host PORT BUNDLE` (supervisor stopped) and `npm run attack -- agent BUNDLE` (seller and supervisor running).
 - Bundle epoch 4 (v3) is active until 2026-12-04 19:32 UTC; next activation is epoch 5 or higher. Owner next nonce 14, device last signed **14** (an unsubmitted, expired test signature; next payment is hold-only), agent wallet 0.1 CCD (nonce 4). Device: 24/32 records, spend 0.6 of 0.8 CCD, researcher's cap used up. With epoch 5: rerun `scripts/hardware-veto-gate.py` (half-second presses), the active device cases, and one live paid request followed by `audit:anchor`.
@@ -530,3 +531,6 @@ Update: M3 complete (superseded by the section at the top); evidence `docs/evide
 has expired; the next activation is epoch >= 4. Owner next nonce 11, agent wallet
 0.1 CCD (nonce 4). OLED wiring is marginal: check it before any press. Next: user
 reviews and merges the M3 PR, then M4.
+
+## Update 2026-12-05 (late)
+Firmware with board-side renewal is flashed (see BUILD_LOG). Next: (1) user moves the cable to the board's **USB** port (not COM), opens http://boop.local, presses Renew, holds → first live epoch 5 publish from the board; (2) add `packages/concordium/src/board-bundle.ts` + supervisor poll of `http://boop.local/bundle.json`, verified with `verifyPresentedPermission` + `checkCommitment`, saved as `docs/evidence/<date>-bundle-epoch-N.json`; (3) docs (DEMO, TRUST: board signs one RegisterData per renewal, owner pays fee; clock from wallet-proxy Date, bounded to +180 days).

@@ -56,6 +56,7 @@ th{text-align:left;font-weight:500;color:var(--ink2);font-size:13px}th,td{paddin
 .good b{color:var(--good)}.warn b{color:var(--warn)}.serious b{color:#ff9a5c}.crit b{color:var(--crit)}.off b{color:var(--ink2)}
 .tag{font-size:12px;border:1px solid var(--line);border-radius:4px;padding:0 6px;margin-left:8px;color:var(--ink2)}
 section h2+.panel,section .gap{margin-top:0}section .block{margin-bottom:26px}
+.chainfeed .item{padding:6px 0;border-top:1px solid var(--line,#232a31)}.chainfeed .item:first-of-type{border-top:0}.chainfeed .head{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:6px;flex-wrap:wrap}
 </style></head><body><main>
 <div class="top">
   <div class="brand"><h1><span class="dot"></span> Boop</h1><span class="tagline">A hardware brake for AI agents that spend money</span></div>
@@ -81,6 +82,7 @@ section h2+.panel,section .gap{margin-top:0}section .block{margin-bottom:26px}
         <div class="board"><div class="oled" id="oled"></div><div class="boardtxt"><div class="big" id="boardbig"></div><div class="muted" id="boardsub"></div><div class="btn-hw" id="hw"><b></b><span id="hwtxt"></span></div></div></div>
       </div>
       <div class="meters" id="meters"></div>
+      <div class="panel chainfeed" id="chainfeed"></div>
       <div class="panel job" id="job"></div>
     </div>
   </div>
@@ -90,8 +92,9 @@ section h2+.panel,section .gap{margin-top:0}section .block{margin-bottom:26px}
   <div class="block"><h2>Getting started</h2><div class="checks" id="checks"></div></div>
   <div class="block panel" style="max-width:900px">
     <h2>How the board connects</h2>
-    <p class="muted" style="margin:0 0 8px">The board never uses the internet. It talks only to this laptop, over a USB cable or over your Wi-Fi, and checks every payment itself before it signs. This laptop reads Concordium testnet and submits what the board signed.</p>
-    <p class="muted" style="margin:0"><b>USB:</b> plug it in. &nbsp; <b>Wi-Fi:</b> once, with the board on USB, run <code>npm run wifi:pair -- supervisor "Wi-Fi name"</code> in a terminal and type the password. After that, any power source will do: the board finds this laptop on the same network and connects by itself. USB is used whenever both are up.</p>
+    <p class="muted" style="margin:0 0 8px">Payment requests reach the board from this laptop, over a USB cable or over your Wi-Fi, and the board checks every one itself before it signs. This laptop submits what the board signed. On Wi-Fi the board also reads the chain itself: it shows every payment by its agents and flags anything the owner never allowed, even with this laptop off.</p>
+    <p class="muted" style="margin:0 0 8px"><b>USB:</b> plug it in. &nbsp; <b>Wi-Fi, from your phone:</b> with no Wi-Fi saved (or the button held for 3 s at power-on) the board opens a hotspot <code>Boop-Setup-…</code>. Its password is on the OLED. Join it, the setup page opens (or go to <code>192.168.4.1</code>), pick your network, then hold the button on the board to confirm. &nbsp; <b>Pair this laptop:</b> with the board on USB, <code>npm run wifi:pair -- supervisor --key-only</code>. After that any power source will do; USB is used whenever both are up.</p>
+    <p class="muted" style="margin:0"><b>The board's own page:</b> <a href="http://boop.local" target="_blank" rel="noreferrer">http://boop.local</a>, read-only: the permission and when it ends, budgets, what it saw on chain, its decisions.</p>
   </div>
 </section>
 
@@ -184,11 +187,22 @@ function board(s){
     big='Review the permission';sub='Press to page through each agent\'s limits and payees on the screen, then hold to sign.';hw='Press: next page · hold: sign'}
   else if(fundAsk){lines=['FUND agent wallet','Of: researcher','HOLD = approve','TAP = decline',''];ask=true;big='Hold to fund the wallet';sub='The board shows the amount and the wallet; hold to approve.';hw='Hold 1.5 s · tap declines'}
   else{const left=v.budget?ccd(BigInt(v.budget)-BigInt(v.spent||0)).replace(' CCD',''):'?';
-    lines=['BOOP / TESTNET','Key ok. WiFi '+(v.wifi||'?'),v.epoch&&v.epoch!=='0'?'Bundle epoch '+v.epoch:'No bundle loaded',v.budget?'Left '+left+'/'+ccd(v.budget).replace(' CCD','')+' CCD':'Payments blocked',''];
+    const head=v.chain&&v.chain!=='off'?'BOOP chain '+v.chain+(Number(v.seen||0)?' +'+v.seen:''):'BOOP / TESTNET';
+    lines=[head,'Key ok. WiFi '+(v.wifi||'?'),v.epoch&&v.epoch!=='0'?'Bundle epoch '+v.epoch:'No bundle loaded',v.budget?'Left '+left+'/'+ccd(v.budget).replace(' CCD','')+' CCD':'Payments blocked',''];
     big=d.lent?'Lent to a demo step':'Connected · idle';sub='Linked over '+via+(d.link&&d.link.detail?' ('+d.link.detail+')':'')+'. Every payment is checked on the board against the signed daily permission.'}
   const o=$('oled');o.className='oled'+(ask?' ask':'');o.replaceChildren(lines.join('\n'));
   if(bar!==undefined){const b=el('div','bar'),i=el('i');i.style.width=(100*bar)+'%';b.append(i);o.append(b)}
   $('boardbig').textContent=big;$('boardsub').textContent=sub;$('hw').className='btn-hw'+(ask?' live':'');$('hwtxt').textContent=hw;
+}
+
+// --- what the board itself saw on chain ---
+function chainfeed(s){
+  const d=s.device,v=d.values||{},feed=(d.chain||[]).slice().reverse(),box=$('chainfeed');
+  const page=el('a','',"board's page ↗");page.href='http://boop.local';page.target='_blank';page.rel='noreferrer';
+  const state=!d.connected?'board offline':!v.chain||v.chain==='off'?'off (board not on Wi-Fi)':v.chain;
+  const head=el('div','head',el('div','title','Seen on chain by the board'),el('span','muted','watch '+state+(v.seen?' · '+v.seen+' seen':'')+(Number(v.flagged||0)?' · '+v.flagged+' flagged':'')+' · ',page));
+  const when=t=>t?new Date(t*1000).toLocaleTimeString():'';
+  box.replaceChildren(head,...(feed.length?feed.map(n=>el('div','item'+(n.alert?' no':''),el('b','',(n.alert?'⚠ ':'')+n.title),' ',el('span','muted',n.line1+' · '+n.line2+(n.time?' · '+when(n.time):'')))):[el('div','muted',v.chain&&v.chain!=='off'?'Nothing new yet. Pay from the agent wallet (step 4) and it shows up here and on the OLED within about 15 s.':'Give the board Wi-Fi (Setup tab): it then reads its agents\' wallets and the owner account itself.')]));
 }
 
 // --- job panel ---
@@ -224,7 +238,7 @@ function draw(s){
   if(v.ok==='0')problems.push('The board cannot read its own records.');
   if(s.audit.broken)problems.push('Audit log broken at entry '+s.audit.broken+'.');if(s.audit.problem)problems.push(s.audit.problem);
   $('alert').hidden=!problems.length;$('alert').textContent=problems.join(' ');
-  actions(s);board(s);job(s);
+  actions(s);board(s);chainfeed(s);job(s);
   const r=s.bundle.agents.find(a=>a.agentId==='researcher'),rs=(d.agents||[]).find(x=>x.agentId==='researcher');
   $('meters').replaceChildren(
     el('div','panel',el('div','muted','Fleet budget today (board count)'),el('div','num',v.spent?ccd(v.spent)+' / '+ccd(v.budget):'—'),v.spent?meter(v.spent,v.budget):''),

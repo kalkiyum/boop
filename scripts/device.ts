@@ -85,7 +85,7 @@ export class DeviceLink implements SupervisorDevice {
   }
   async waitConnected(ms = 15_000): Promise<void> {
     const end = Date.now() + ms;
-    while (!this.ready) {
+    while (!this.active) {
       if (Date.now() > end) throw new Error(`Device not connected${this.problem ? `: ${this.problem}` : this.relayRefusal() ? `: ${this.relayRefusal()}` : ''}`);
       await new Promise((resolve) => setTimeout(resolve, 100));
     }

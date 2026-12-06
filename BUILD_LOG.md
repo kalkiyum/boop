@@ -793,3 +793,4 @@ it all and raise a PR. PRD source: the original .docx (handover, Documents).
 - "WiFi +laptop" (Wi-Fi linked to the supervisor) now reads "WiFi ok".
 - Wording: user-facing "board" → "device" in OLED texts, device page, setup page, problem messages, and the laptop dashboard/supervisor labels (identifiers and the bundle's `publishedBy: "board"` unchanged).
 - Checks: both profiles build; tsc clean; 85 tests; page and dashboard scripts parse. Flashed; device back online (Wi-Fi linked, chain ok, vault epoch 9 kept, no re-activation). The eyes on the OLED: user to look.
+- Follow-up: last "board" messages from the wallet store, chain watch and Wi-Fi ("on the device", "Device not online"); the served page has no "board" left. Flashed.

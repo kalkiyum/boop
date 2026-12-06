@@ -54,7 +54,7 @@ int walletFind(const uint8_t address[32]) {
 
 const char *walletImport(const char *name, const uint8_t address[32], const uint8_t seed[32], const uint8_t *verifyKey) {
   if (!nameOk(name)) return "Name: 1 to 16 letters, digits, spaces, dots or dashes";
-  if (walletFind(address) >= 0) return "This wallet is already on the board";
+  if (walletFind(address) >= 0) return "This wallet is already on the device";
   WalletInfo info = {};
   info.used = true;
   snprintf(info.name, sizeof(info.name), "%s", name);
@@ -63,7 +63,7 @@ const char *walletImport(const char *name, const uint8_t address[32], const uint
   if (verifyKey && memcmp(verifyKey, info.verifyKey, 32) != 0) return "The key does not match the file's public key";
   size_t slot = WALLET_SLOTS;
   for (size_t i = 0; i < WALLET_SLOTS && slot == WALLET_SLOTS; ++i) if (!slots[i].used) slot = i;
-  if (slot == WALLET_SLOTS) return "The board holds 6 wallets at most: delete one first";
+  if (slot == WALLET_SLOTS) return "The device holds 6 wallets at most: delete one first";
   Preferences prefs;
   char m[3], s[3];
   key(m, 'm', slot);

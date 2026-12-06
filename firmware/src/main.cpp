@@ -267,7 +267,7 @@ bool usbWired() {
 const char *wifiLabel() {
   const char *state = wifiState();
   if (!strcmp(state, "online") || !strcmp(state, "waiting")) return "ok";
-  if (!strcmp(state, "linked")) return "+laptop";
+  if (!strcmp(state, "linked")) return "ok"; // also linked to the laptop; the screen just says Wi-Fi
   return state;
 }
 
@@ -340,8 +340,24 @@ uint8_t countdownsLeft = 0;
 constexpr uint32_t IDLE_MS = 300;
 bool pressAnswers = true;
 uint32_t pressAnswersAt = 0;
+// Idle face: after FACE_AFTER_MS with nothing to show, the status screen gives
+// way to Boop's eyes. A press brings the status screen back; anything that asks
+// or tells (request, notice, alert, setup) is drawn as before.
+constexpr uint32_t FACE_AFTER_MS = 20000;
+constexpr uint32_t FACE_FRAME_MS = 80;
+uint32_t lastActivityAt = 0;
+bool faceShowing = false;
+void noteActivity() { lastActivityAt = millis(); }
+// A finished payment's result (PAID, DECLINED, VETOED) stays on screen for
+// RESULT_MS, then the device is idle again: status, pause hold, idle face.
+// An approved payment waits up to RESULT_WAIT_MS for the settlement result.
+constexpr uint32_t RESULT_MS = 8000;
+constexpr uint32_t RESULT_WAIT_MS = 30000;
+uint32_t resultShownAt = 0;
+
 void setPending(bool value) {
   pending = value;
+  noteActivity();
   pressAnswers = true; // Also when a request starts and ends between two loops.
   pressAnswersAt = millis();
 }
@@ -1362,8 +1378,57 @@ void drawNotice(const Notice &notice, bool alert) {
   oled.drawStr(0, 24, notice.title);
   oled.drawStr(0, 36, notice.line1);
   oled.drawStr(0, 48, notice.line2);
-  oled.drawStr(0, 62, alert ? "Press to dismiss" : "Seen by this board");
+  oled.drawStr(0, 62, alert ? "Press to dismiss" : "Seen by this device");
   oled.setDrawColor(1);
+}
+
+// Two rounded robot eyes that look around and blink. Paused: eyes shut.
+// faceAdvance moves them; the screen is redrawn only when they changed (the
+// display bus is slow, about 0.1 s a frame).
+int16_t faceX = 0, faceY = 0, faceGoalX = 0, faceGoalY = 0, faceHeight = 30;
+uint32_t faceNextLook = 0, faceNextBlink = 0, faceBlinkAt = 0;
+bool faceAdvance() {
+  const uint32_t now = millis();
+  if (static_cast<int32_t>(now - faceNextLook) >= 0) {
+    const uint32_t r = esp_random();
+    faceGoalX = static_cast<int16_t>(r % 21) - 10;        // -10..10
+    faceGoalY = static_cast<int16_t>((r >> 8) % 9) - 4;    // -4..4
+    if ((r >> 16) % 3 == 0) { faceGoalX = 0; faceGoalY = 0; } // often back to centre
+    faceNextLook = now + 1200 + (r >> 20) % 2600;
+  }
+  if (static_cast<int32_t>(now - faceNextBlink) >= 0) { faceBlinkAt = now; faceNextBlink = now + 2500 + esp_random() % 3500; }
+  const int16_t x = faceX + (faceGoalX - faceX) / 2 + (faceGoalX > faceX) - (faceGoalX < faceX);
+  const int16_t y = faceY + (faceGoalY - faceY) / 2 + (faceGoalY > faceY) - (faceGoalY < faceY);
+  const uint32_t since = now - faceBlinkAt;
+  const int16_t full = 30;
+  const int16_t h = since >= 240 ? full : since < 120 ? full - static_cast<int16_t>(since * (full - 4) / 120)
+                                                     : 4 + static_cast<int16_t>((since - 120) * (full - 4) / 120);
+  const bool changed = x != faceX || y != faceY || h != faceHeight;
+  faceX = x; faceY = y; faceHeight = h;
+  return changed;
+}
+
+void drawFace() {
+  const int16_t width = 30, centreY = 26 + faceY;
+  for (int16_t side = 0; side < 2; ++side) {
+    const int16_t cx = (side ? 88 : 40) + faceX;
+    if (vault.paused) oled.drawBox(cx - width / 2, centreY + 2, width, 4); // shut
+    else {
+      const int16_t h = faceHeight < 4 ? 4 : faceHeight;
+      oled.drawRBox(cx - width / 2, centreY - h / 2, width, h, h >= 14 ? 7 : h / 2);
+    }
+  }
+  oled.setFont(u8g2_font_5x7_tf);
+  const uint64_t clock = chainWatchClock();
+  const char *caption = vault.paused ? "agents paused" : !bundleActive ? "no permission" :
+                        (clock && clock >= active.expiresAt) ? "renew today" : "boop";
+  oled.drawStr((128 - static_cast<int16_t>(strlen(caption)) * 5) / 2, 62, caption);
+  oled.setFont(u8g2_font_6x10_tf);
+}
+
+bool faceDue() {
+  return displayReady && !pending && requestKind == RequestKind::Idle && !alertOpen && !noticeShowing && !webSetupMode() &&
+         static_cast<uint32_t>(millis() - lastActivityAt) >= FACE_AFTER_MS;
 }
 
 void drawScreen() {
@@ -1420,7 +1485,7 @@ void drawScreen() {
     oled.setFont(u8g2_font_5x7_tf);
     snprintf(line, sizeof(line), "Vault %llu on testnet", static_cast<unsigned long long>(VAULT_INDEX));
     oled.drawStr(0, 21, line);
-    if (vaultAsk == VaultAction::Pause) { oled.drawStr(0, 31, "Agents stop paying from"); oled.drawStr(0, 40, "the vault, and the board"); oled.drawStr(0, 49, "refuses owner payments."); }
+    if (vaultAsk == VaultAction::Pause) { oled.drawStr(0, 31, "Agents stop paying from"); oled.drawStr(0, 40, "the vault, and the device"); oled.drawStr(0, 49, "refuses owner payments."); }
     else if (vaultAsk == VaultAction::Resume) { oled.drawStr(0, 31, "Agents may pay again"); oled.drawStr(0, 40, "within today's limits."); }
     else { oled.drawStr(0, 31, "All vault CCD goes back"); oled.drawStr(0, 40, "to the owner account."); oled.drawStr(0, 49, "Agents stay paused."); }
     oled.setFont(u8g2_font_6x10_tf);
@@ -1442,6 +1507,8 @@ void drawScreen() {
   if (requestKind == RequestKind::Idle) {
     if (alertOpen && lastAlert < NOTICE_KEEP) { drawNotice(notices[lastAlert], true); oled.sendBuffer(); return; }
     if (noticeShowing && noticeCount) { drawNotice(notices[(noticeCount - 1) % NOTICE_KEEP], false); oled.sendBuffer(); return; }
+    faceShowing = faceDue();
+    if (faceShowing) { drawFace(); oled.sendBuffer(); return; }
     char line[32], left[16], total[16];
     const char *chain = chainWatchState();
     shownChainState = chain;
@@ -1497,8 +1564,9 @@ void drawScreen() {
 
 // End the current request with a visible reason.
 void finishRequest(const char *reason) {
-  setPending(false);
+  setPending(false); // also restarts the idle timer: the result stays readable
   requestReleased = false;
+  resultShownAt = millis();
   signStatus = reason;
   logPrintf("BOOP_STATUS %s\n", reason);
   drawScreen();
@@ -1667,19 +1735,19 @@ bool publishedNonce(uint64_t nonce) {
 }
 
 const char *renewProblem() {
-  if (!usbWired()) return "Read-only: plug the board into a computer (its USB port, not COM) to change anything";
-  if (!bundleActive) return "No bundle on the board yet: activate the first one from the laptop";
-  if (!encodingOk) return "This board cannot rebuild the stored bundle";
-  if (!paymentKeyReady || !displayReady) return "The board is not ready (key or display)";
-  if (pending || staging) return "The board is busy with another request";
+  if (!usbWired()) return "Read-only: plug the device into a computer (its USB port, not COM) to change anything";
+  if (!bundleActive) return "No bundle on the device yet: activate the first one from the laptop";
+  if (!encodingOk) return "This device cannot rebuild the stored bundle";
+  if (!paymentKeyReady || !displayReady) return "The device is not ready (key or display)";
+  if (pending || staging) return "The device is busy with another request";
   if (webSetupMode()) return "Wi-Fi setup is open";
   if (pub.state == PubState::WaitNonce || pub.state == PubState::Sending) return "A renewal is being published";
   if (vaultBusy()) return "A vault message is being sent";
-  if (strcmp(chainWatchState(), "ok") != 0) return "The board cannot read the chain yet";
+  if (strcmp(chainWatchState(), "ok") != 0) return "The device cannot read the chain yet";
   const uint64_t now = chainWatchClock();
-  if (!now) return "The board's clock is not set yet";
-  if (now < newest.issuedAt) return "The board's clock is behind the last bundle";
-  if (newest.issuedAt && now > newest.issuedAt + CLOCK_JUMP_MAX) return "The board's clock looks wrong";
+  if (!now) return "The device's clock is not set yet";
+  if (now < newest.issuedAt) return "The device's clock is behind the last bundle";
+  if (newest.issuedAt && now > newest.issuedAt + CLOCK_JUMP_MAX) return "The device's clock looks wrong";
   return nullptr;
 }
 
@@ -1710,7 +1778,7 @@ void startPublish() {
 // size, expiry) and payload, signed as SHA256(header | payload) by key 1.
 void sendCommitment() {
   const uint64_t now = chainWatchClock();
-  if (!now) { publishFailed("Board clock not set"); return; }
+  if (!now) { publishFailed("Device clock not set"); return; }
   const uint64_t nonce = ownerNextNonce;
   uint8_t tx[60 + COMMIT_PAYLOAD];
   memcpy(tx, ENROLLED_SENDER, 32);
@@ -1781,14 +1849,14 @@ void saveVaultActivated() {
 
 // Why the board cannot activate its published permission in the vault now (nullptr: it can).
 const char *vaultActivateProblem() {
-  if (!bundleActive || pub.state != PubState::OnChain || pub.epoch != active.epoch) return "No board-published permission to activate";
+  if (!bundleActive || pub.state != PubState::OnChain || pub.epoch != active.epoch) return "No device-published permission to activate";
   if (active.epoch <= vaultActivatedEpoch) return "The vault already has this permission";
-  if (!paymentKeyReady) return "The board is not ready";
-  if (pending || staging) return "The board is busy with another request";
+  if (!paymentKeyReady) return "The device is not ready";
+  if (pending || staging) return "The device is busy with another request";
   if (vaultBusy()) return "A vault message is being sent";
-  if (strcmp(chainWatchState(), "ok") != 0) return "The board cannot read the chain yet";
+  if (strcmp(chainWatchState(), "ok") != 0) return "The device cannot read the chain yet";
   const uint64_t now = chainWatchClock();
-  if (!now) return "The board's clock is not set yet";
+  if (!now) return "The device's clock is not set yet";
   if (now >= active.expiresAt) return "The permission has expired";
   return nullptr;
 }
@@ -1818,14 +1886,14 @@ const char *vaultProblem(VaultAction action, bool onBoard) {
   // Pausing is a safety action: allowed from the page over Wi-Fi too. The hold
   // on the board is what approves it. From the page, resume and recall need
   // the wired page; asked on the board itself (long hold), resume does not.
-  if (action != VaultAction::Pause && !onBoard && !usbWired()) return "Read-only: plug the board into a computer (its USB port, not COM) to resume or recall";
-  if (!paymentKeyReady || !displayReady) return "The board is not ready (key or display)";
-  if (pending || staging) return "The board is busy with another request";
+  if (action != VaultAction::Pause && !onBoard && !usbWired()) return "Read-only: plug the device into a computer (its USB port, not COM) to resume or recall";
+  if (!paymentKeyReady || !displayReady) return "The device is not ready (key or display)";
+  if (pending || staging) return "The device is busy with another request";
   if (webSetupMode()) return "Wi-Fi setup is open";
   if (vaultBusy()) return "A vault message is being sent";
   if (pub.state == PubState::WaitNonce || pub.state == PubState::Sending) return "A renewal is being published";
-  if (strcmp(chainWatchState(), "ok") != 0) return "The board cannot read the chain yet";
-  if (!chainWatchClock()) return "The board's clock is not set yet";
+  if (strcmp(chainWatchState(), "ok") != 0) return "The device cannot read the chain yet";
+  if (!chainWatchClock()) return "The device's clock is not set yet";
   if (action == VaultAction::Resume && !vault.paused) return "The vault is not paused";
   return nullptr;
 }
@@ -1868,7 +1936,7 @@ void approveVault() {
   const VaultAction action = vaultAsk;
   vaultAsk = VaultAction::None;
   const uint64_t now = chainWatchClock();
-  if (!now) { vaultFailed("Board clock not set"); return; }
+  if (!now) { vaultFailed("Device clock not set"); return; }
   // Nonces only go up: the clock, or one more than the last, whichever is higher.
   vaultMessageNonce = now > vault.adminNonce ? now : vault.adminNonce + 1;
   vaultMessageExpiry = now + VAULT_MESSAGE_LIFETIME;
@@ -1908,7 +1976,7 @@ void putU64le(uint8_t *out, uint64_t value) {
 // UpdateContract from the owner account to vault.admin, signed by key 1.
 void sendVaultMessage() {
   const uint64_t now = chainWatchClock();
-  if (!now) { vaultFailed("Board clock not set"); return; }
+  if (!now) { vaultFailed("Device clock not set"); return; }
   const uint64_t nonce = ownerNextNonce;
   const bool activate = vaultRunning == VaultAction::Activate;
   if (activate && (!bundleActive || active.epoch != vaultActivatingEpoch || pub.epoch != active.epoch)) { vaultFailed("Permission changed"); return; }
@@ -1966,7 +2034,7 @@ void vaultStep() {
   if (vaultActivateWanted && !vaultBusy()) {
     const char *problem = vaultActivateProblem();
     if (!problem) startVaultActivate();
-    else if (strcmp(problem, "The vault already has this permission") == 0 || strcmp(problem, "No board-published permission to activate") == 0 ||
+    else if (strcmp(problem, "The vault already has this permission") == 0 || strcmp(problem, "No device-published permission to activate") == 0 ||
              strcmp(problem, "The permission has expired") == 0) vaultActivateWanted = false;
     // Otherwise (busy, chain not read yet): try again on a later loop.
   }
@@ -2016,7 +2084,7 @@ bool webVaultRequest(const String &body, String &reply) {
   const char *word = in["action"] | "";
   if (!strcmp(word, "activate")) {
     // Retry after a failed automatic activation: the permission was approved by the renewal's hold.
-    if (!usbWired()) return fail("Read-only: plug the board into a computer (its USB port, not COM)");
+    if (!usbWired()) return fail("Read-only: plug the device into a computer (its USB port, not COM)");
     if (const char *problem = vaultActivateProblem()) return fail(problem);
     startVaultActivate();
     out["ok"] = true;
@@ -2157,9 +2225,9 @@ bool webRenew(const String &body, String &reply) {
 
 // --- Agent wallet keys from the wired status page (wallets.h) -----------------
 const char *keyProblem() {
-  if (!usbWired()) return "Read-only: plug the board into a computer (its USB port, not COM) to change anything";
-  if (!displayReady) return "The board's display is not ready";
-  if (pending || staging) return "The board is busy with another request";
+  if (!usbWired()) return "Read-only: plug the device into a computer (its USB port, not COM) to change anything";
+  if (!displayReady) return "The device's display is not ready";
+  if (pending || staging) return "The device is busy with another request";
   if (webSetupMode()) return "Wi-Fi setup is open";
   return nullptr;
 }
@@ -2200,11 +2268,11 @@ bool webKeyImport(const String &body, String &reply) {
   uint8_t address[32];
   const char *addressText = in["address"] | "";
   if (!base58ToAccount(addressText, address)) return fail("The address is not a Concordium address");
-  if (!memcmp(address, ENROLLED_SENDER, 32)) return fail("That is the owner account: its key never goes on the board");
-  if (walletFind(address) >= 0) return fail("This wallet is already on the board");
+  if (!memcmp(address, ENROLLED_SENDER, 32)) return fail("That is the owner account: its key never goes on the device");
+  if (walletFind(address) >= 0) return fail("This wallet is already on the device");
   size_t used = 0;
   for (size_t i = 0; i < WALLET_SLOTS; ++i) used += walletAt(i).used ? 1 : 0;
-  if (used >= WALLET_SLOTS) return fail("The board holds 6 wallets at most: delete one first");
+  if (used >= WALLET_SLOTS) return fail("The device holds 6 wallets at most: delete one first");
   const char *name = in["name"] | "";
   const size_t nameLength = strlen(name);
   if (nameLength < 1 || nameLength > 16) return fail("Name: 1 to 16 letters, digits, spaces, dots or dashes");
@@ -2232,7 +2300,7 @@ bool webKeyRequest(const String &body, String &reply) {
   if (!parseKeyBody(body, in)) return fail("Bad request");
   uint8_t address[32];
   const int slot = base58ToAccount(in["address"] | "", address) ? walletFind(address) : -1;
-  if (slot < 0) return fail("That wallet's key is not on the board");
+  if (slot < 0) return fail("That wallet's key is not on the device");
   const char *action = in["action"] | "";
   if (strcmp(action, "show") && strcmp(action, "delete")) return fail("Bad request");
   keyRequest = {};
@@ -2275,11 +2343,11 @@ bool webKeyTake(const String &body, String &reply) {
 }
 
 bool webRetryPublish(String &reply) {
-  const char *problem = !usbWired() ? "Read-only: the board is not wired to a computer" :
+  const char *problem = !usbWired() ? "Read-only: the device is not wired to a computer" :
                         !bundleActive || pub.epoch != active.epoch || pub.state != PubState::Failed ? "Nothing to publish again" :
                         pub.tries >= PUBLISH_TRIES ? "Tried 3 times: renew again instead" :
-                        pending ? "The board is busy with another request" :
-                        strcmp(chainWatchState(), "ok") != 0 ? "The board cannot read the chain yet" : nullptr;
+                        pending ? "The device is busy with another request" :
+                        strcmp(chainWatchState(), "ok") != 0 ? "The device cannot read the chain yet" : nullptr;
   JsonDocument out;
   if (problem) out["error"] = problem;
   else { startPublish(); out["ok"] = true; }
@@ -2734,7 +2802,8 @@ void handleCommand(const char *line) {
     if ((!paid && !failed) || !parseHex32(digest, parsed) || (paid && !parseHex32(digest + 70, parsed))) {
       logLine("BOOP_ERROR invalid_result"); return;
     }
-    if (pending || requestKind != RequestKind::Payment || paymentOutcome != PaymentOutcome::AwaitingResult) {
+    // Also after the result screen gave way to the idle screen.
+    if (pending || paymentOutcome != PaymentOutcome::AwaitingResult) {
       logLine("BOOP_ERROR no_result_expected"); return;
     }
     if (strncmp(digest, payment.digestHex, 64) != 0) { logLine("BOOP_ERROR result_mismatch"); return; }
@@ -2742,11 +2811,15 @@ void handleCommand(const char *line) {
       memcpy(settledTx, digest + 70, 8);
       settledTx[8] = '\0';
       paymentOutcome = PaymentOutcome::Paid;
+      signStatus = "Paid";
       logPrintf("BOOP_STATUS Paid %s\n", settledTx);
     } else {
       paymentOutcome = PaymentOutcome::Failed;
+      signStatus = "Not paid";
       logLine("BOOP_STATUS Settlement failed");
     }
+    resultShownAt = millis();
+    noteActivity();
     drawScreen();
   } else if (strcmp(line, "cancel") == 0) {
     cancelRequest("Cancelled");
@@ -2952,10 +3025,19 @@ void loop() {
   const bool wired = usbWired();
   const bool wiredChanged = wired != shownWired;
   if (wiredChanged) { shownWired = wired; logPrintf("BOOP_USB %s\n", wired ? "wired" : "unplugged"); }
+  if (!pending && requestKind == RequestKind::Payment &&
+      static_cast<uint32_t>(now - resultShownAt) >= (paymentOutcome == PaymentOutcome::AwaitingResult ? RESULT_WAIT_MS : RESULT_MS)) {
+    requestKind = RequestKind::Idle;
+    noteActivity();
+    drawScreen();
+  }
   if (!pending && requestKind == RequestKind::Idle) {
     static uint32_t idleDrawnAt = 0;
+    static uint32_t faceDrawnAt = 0;
     if (noticeShowing && !alertOpen && now - noticeShownAt >= NOTICE_MS) { noticeShowing = false; drawScreen(); }
-    else if (wiredChanged || chainWatchState() != shownChainState || now - idleDrawnAt >= 30000) { idleDrawnAt = now; drawScreen(); }
+    else if (faceDue() ? (!faceShowing || (now - faceDrawnAt >= FACE_FRAME_MS && (faceDrawnAt = now, faceAdvance())) ||
+                          now - idleDrawnAt >= 30000) : faceShowing) { idleDrawnAt = now; drawScreen(); }
+    else if (!faceShowing && (wiredChanged || chainWatchState() != shownChainState || now - idleDrawnAt >= 30000)) { idleDrawnAt = now; drawScreen(); }
   }
   if (pending) { pressAnswers = true; pressAnswersAt = now; }
   const bool sampled = digitalRead(BUTTON_PIN) == LOW;
@@ -2981,6 +3063,11 @@ void loop() {
       armed = false;
       ++presses;
       pressedAt = now;
+      // Someone is here: the eyes give way to the status screen.
+      const bool waking = faceShowing || (!pending && requestKind == RequestKind::Payment);
+      if (!pending) requestKind = RequestKind::Idle; // a press dismisses a finished payment's result
+      noteActivity();
+      if (waking) drawScreen();
       // The button works and someone is here. A press that answers a request
       // counts only once it has approved it; a veto or decline earns nothing.
       if (!pending && !pressAnswers) countdownsLeft = COUNTDOWN_RUN;

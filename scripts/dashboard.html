@@ -78,7 +78,7 @@ section h2+.panel,section .gap{margin-top:0}section .block{margin-bottom:26px}
     </div>
     <div class="right">
       <div>
-        <h2>The board</h2>
+        <h2>The device</h2>
         <div class="board"><div class="oled" id="oled"></div><div class="boardtxt"><div class="big" id="boardbig"></div><div class="muted" id="boardsub"></div><div class="btn-hw" id="hw"><b></b><span id="hwtxt"></span></div></div></div>
       </div>
       <div class="meters" id="meters"></div>
@@ -91,17 +91,17 @@ section h2+.panel,section .gap{margin-top:0}section .block{margin-bottom:26px}
 <section id="tab-setup" hidden>
   <div class="block"><h2>Getting started</h2><div class="checks" id="checks"></div></div>
   <div class="block panel" style="max-width:900px">
-    <h2>How the board connects</h2>
-    <p class="muted" style="margin:0 0 8px">Payment requests reach the board from this laptop, over a USB cable or over your Wi-Fi, and the board checks every one itself before it signs. This laptop submits what the board signed. On Wi-Fi the board also reads the chain itself: it shows every payment by its agents and flags anything the owner never allowed, even with this laptop off.</p>
-    <p class="muted" style="margin:0 0 8px"><b>USB:</b> plug it in. &nbsp; <b>Wi-Fi, from your phone:</b> with no Wi-Fi saved (or the button held for 3 s at power-on) the board opens a hotspot <code>Boop-Setup-…</code>. Its password is on the OLED. Join it, the setup page opens (or go to <code>192.168.4.1</code>), pick your network, then hold the button on the board to confirm. &nbsp; <b>Pair this laptop:</b> with the board on USB, <code>npm run wifi:pair -- supervisor --key-only</code>. After that any power source will do; USB is used whenever both are up.</p>
-    <p class="muted" style="margin:0"><b>The board's own page:</b> <a href="http://boop.local" target="_blank" rel="noreferrer">http://boop.local</a>, read-only: the permission and when it ends, budgets, what it saw on chain, its decisions.</p>
+    <h2>How the device connects</h2>
+    <p class="muted" style="margin:0 0 8px">Payment requests reach the device from this laptop, over a USB cable or over your Wi-Fi, and the device checks every one itself before it signs. This laptop submits what the device signed. On Wi-Fi the device also reads the chain itself: it shows every payment by its agents and flags anything the owner never allowed, even with this laptop off.</p>
+    <p class="muted" style="margin:0 0 8px"><b>USB:</b> plug it in. &nbsp; <b>Wi-Fi, from your phone:</b> with no Wi-Fi saved (or the button held for 3 s at power-on) the device opens a hotspot <code>Boop-Setup-…</code>. Its password is on the OLED. Join it, the setup page opens (or go to <code>192.168.4.1</code>), pick your network, then hold the button on the device to confirm. &nbsp; <b>Pair this laptop:</b> with the device on USB, <code>npm run wifi:pair -- supervisor --key-only</code>. After that any power source will do; USB is used whenever both are up.</p>
+    <p class="muted" style="margin:0"><b>The device's own page:</b> <a href="http://boop.local" target="_blank" rel="noreferrer">http://boop.local</a>, read-only: the permission and when it ends, budgets, what it saw on chain, its decisions.</p>
   </div>
 </section>
 
 <section id="tab-payments" hidden>
   <div class="block"><h2>Agents</h2><div class="grid" id="agents"></div></div>
-  <div class="block"><h2>Owner payments, decided by the board</h2><div class="panel scroll"><table><thead><tr><th>Time</th><th>Agent</th><th>Amount</th><th>Approval</th><th>State</th><th>Request</th><th>Transaction</th></tr></thead><tbody id="records"></tbody></table></div></div>
-  <div class="block"><h2>Agent wallet payments <span class="muted" style="text-transform:none;letter-spacing:0">reported by the agent, not seen by the board</span></h2><div class="panel scroll"><table><thead><tr><th>Agent</th><th>Epoch</th><th>Amount</th><th>State</th><th>Transaction</th></tr></thead><tbody id="wallet"></tbody></table></div></div>
+  <div class="block"><h2>Owner payments, decided by the device</h2><div class="panel scroll"><table><thead><tr><th>Time</th><th>Agent</th><th>Amount</th><th>Approval</th><th>State</th><th>Request</th><th>Transaction</th></tr></thead><tbody id="records"></tbody></table></div></div>
+  <div class="block"><h2>Agent wallet payments <span class="muted" style="text-transform:none;letter-spacing:0">reported by the agent, not seen by the device</span></h2><div class="panel scroll"><table><thead><tr><th>Agent</th><th>Epoch</th><th>Amount</th><th>State</th><th>Transaction</th></tr></thead><tbody id="wallet"></tbody></table></div></div>
 </section>
 
 <section id="tab-audit" hidden>
@@ -134,7 +134,7 @@ showTab(['demo','setup','payments','audit'].includes(tab)?tab:'demo');
 // --- actions ---
 let last;
 function toast(text){const t=$('toast');t.textContent=text;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,6000)}
-const REASONS={another_action_running:'Another step is still running.',approval_in_progress:'The board is asking the owner right now.',not_this_dashboard:'Refused: only this dashboard can start steps.',unknown_service:'Unknown service.'};
+const REASONS={another_action_running:'Another step is still running.',approval_in_progress:'The device is asking the owner right now.',not_this_dashboard:'Refused: only this dashboard can start steps.',unknown_service:'Unknown service.'};
 async function act(action,extra){
   try{const r=await fetch('/action'+(action==='stop'?'/stop':''),{method:'POST',headers:{'Content-Type':'application/json','X-Boop':'1'},body:JSON.stringify({action,...extra})});
     const body=await r.json().catch(()=>({}));if(!r.ok)toast(REASONS[body.refused]||('Refused: '+(body.refused||body.error||r.status)));else if(action!=='stop')showTab('demo');
@@ -143,19 +143,19 @@ async function act(action,extra){
 }
 function tier(s,price){const a=s.bundle.agents.find(x=>x.agentId==='researcher');if(!a)return 'over';const p=BigInt(price);
   return p<=BigInt(a.autoCap)?'wallet':p<=BigInt(a.supervisedCap)?'countdown':p<=BigInt(a.perPaymentCap)?'hold':'over'}
-const TIER={wallet:['Agent wallet','Paid from the agent\'s own capped wallet. The board is not asked.'],countdown:['Countdown','The board counts down 15 s. Leave it and it pays; one tap vetoes.'],
-  hold:['Hold','Hold the button 1.5 s to approve. A tap declines.'],over:['Over limit','Above the agent\'s limit: refused before the board would ask.']};
+const TIER={wallet:['Agent wallet','Paid from the agent\'s own capped wallet. The device is not asked.'],countdown:['Countdown','The device counts down 15 s. Leave it and it pays; one tap vetoes.'],
+  hold:['Hold','Hold the button 1.5 s to approve. A tap declines.'],over:['Over limit','Above the agent\'s limit: refused before the device would ask.']};
 function actions(s){
   const ra=s.bundle.agents.find(a=>a.agentId==='researcher'),rs=(s.device.agents||[]).find(a=>a.agentId==='researcher');
   const capLeft=ra&&rs?BigInt(ra.dailyCap)-BigInt(rs.spent):undefined;
   const d=s.device,running=s.job&&s.job.running,expired=s.now>Number(s.bundle.expiresAt),seller=(s.setup.find(c=>c.id==='seller')||{}).status==='ok';
   const items=[
-    {n:1,action:'activate',title:'Sign today\'s permission',chip:['hold','Hold'],d:'The OLED pages through every agent\'s limits and payees. Hold to sign; a commitment goes on chain.',need:d.connected?'':'Board offline'},
-    {n:2,action:'topup',title:'Fund the agent wallet',chip:['hold','Hold'],d:'Tops the researcher\'s wallet up to its cap from the owner account.',need:!d.connected?'Board offline':expired?'Permission ended':''},
-    ...s.services.map((sv,i)=>{const t=tier(s,sv.price);return {n:3+i,action:'buy',service:sv.id,title:sv.description+' · '+ccd(sv.price),chip:[t,TIER[t][0]],d:'The agent buys it. '+TIER[t][1]+(t!=='wallet'&&capLeft!==undefined&&capLeft<BigInt(sv.price)?' Today\'s cap has '+ccd(capLeft)+' left: the board will refuse it.':''),
-      need:!seller?'Seller not running':expired?'Permission ended':(t==='countdown'||t==='hold')&&!d.connected?'Board offline: refused, never queued':''}}),
+    {n:1,action:'activate',title:'Sign today\'s permission',chip:['hold','Hold'],d:'The OLED pages through every agent\'s limits and payees. Hold to sign; a commitment goes on chain.',need:d.connected?'':'Device offline'},
+    {n:2,action:'topup',title:'Fund the agent wallet',chip:['hold','Hold'],d:'Tops the researcher\'s wallet up to its cap from the owner account.',need:!d.connected?'Device offline':expired?'Permission ended':''},
+    ...s.services.map((sv,i)=>{const t=tier(s,sv.price);return {n:3+i,action:'buy',service:sv.id,title:sv.description+' · '+ccd(sv.price),chip:[t,TIER[t][0]],d:'The agent buys it. '+TIER[t][1]+(t!=='wallet'&&capLeft!==undefined&&capLeft<BigInt(sv.price)?' Today\'s cap has '+ccd(capLeft)+' left: the device will refuse it.':''),
+      need:!seller?'Seller not running':expired?'Permission ended':(t==='countdown'||t==='hold')&&!d.connected?'Device offline: refused, never queued':''}}),
     {n:3+s.services.length,action:'attack-agent',title:'Attack: malicious agent',chip:['atk','10 attacks'],d:'Real wallet key, forged everything else: other payees, mainnet, tokens, replays, bursts.',need:seller?'':'Seller not running'},
-    {n:4+s.services.length,action:'attack-host',title:'Attack: hacked laptop',chip:['atk','13 attacks'],d:'Talks straight to the board, as malware on this laptop would. Nothing ever reaches the owner\'s screen.',need:d.connected?'':'Board offline'},
+    {n:4+s.services.length,action:'attack-host',title:'Attack: hacked laptop',chip:['atk','13 attacks'],d:'Talks straight to the device, as malware on this laptop would. Nothing ever reaches the owner\'s screen.',need:d.connected?'':'Device offline'},
     {n:5+s.services.length,action:'anchor',title:'Anchor the audit log on chain',chip:['chain','Testnet'],d:'Publishes the hash of the latest log entry, so the record cannot be quietly rewritten.',need:s.audit.entries.length>s.audit.through?'':'Already anchored'},
   ];
   $('actions').replaceChildren(...items.map(it=>{
@@ -166,7 +166,7 @@ function actions(s){
   }));
 }
 
-// --- the board panel ---
+// --- the device panel ---
 function payeeLabel(s,payTo){for(const a of s.bundle.agents)for(const p of a.payees)if(p.account===payTo)return p.label;return payTo?payTo.slice(0,8)+'…':''}
 function board(s){
   const d=s.device,v=d.values||{},said=d.said||[],job=s.job;
@@ -177,7 +177,7 @@ function board(s){
   const fundAsk=job&&job.running&&job.action==='topup'&&lastOf('BOOP_PAY_PENDING')&&!lastOf('BOOP_PAYSIG')&&!lastOf('BOOP_PAY_DONE');
   let lines,big,sub,ask=false,hw='Button idle',bar;
   const via=d.link&&d.link.up?d.link.up.map(k=>k==='usb'?'USB':'Wi-Fi').join(' + '):'';
-  if(!d.connected){lines=['','  BOARD OFFLINE','',' plug in USB or',' power it on Wi-Fi'];big='Board offline';sub='Owner payments are refused, not queued. Small agent-wallet payments still work.'}
+  if(!d.connected){lines=['','  DEVICE OFFLINE','',' plug in USB or',' power it on Wi-Fi'];big='Device offline';sub='Owner payments are refused, not queued. Small agent-wallet payments still work.'}
   else if(pending&&pending.approval==='countdown'){const left=Math.max(0,15-(s.now-pending.updatedAt));
     lines=['PAY '+ccd(pending.amount),'To: '+payeeLabel(s,pending.payTo).slice(0,17),'Agent: '+pending.agentId,'Pays in '+left+' s','TAP = VETO'];bar=left/15;ask=true;
     big='Countdown: '+left+' s';sub='It pays when the countdown ends. Any touch of the button vetoes it.';hw='Tap to veto'}
@@ -185,30 +185,30 @@ function board(s){
     big='Hold to approve';sub='Hold the button for 1.5 seconds to sign. A tap declines. Nothing is signed by waiting.';hw='Hold 1.5 s · tap declines'}
   else if(bundleAsk){lines=['DAILY PERMISSION','Epoch '+(Number(s.bundle.epoch)+1),'Page through every','agent limit, then','HOLD to sign'];ask=true;
     big='Review the permission';sub='Press to page through each agent\'s limits and payees on the screen, then hold to sign.';hw='Press: next page · hold: sign'}
-  else if(fundAsk){lines=['FUND agent wallet','Of: researcher','HOLD = approve','TAP = decline',''];ask=true;big='Hold to fund the wallet';sub='The board shows the amount and the wallet; hold to approve.';hw='Hold 1.5 s · tap declines'}
+  else if(fundAsk){lines=['FUND agent wallet','Of: researcher','HOLD = approve','TAP = decline',''];ask=true;big='Hold to fund the wallet';sub='The device shows the amount and the wallet; hold to approve.';hw='Hold 1.5 s · tap declines'}
   else{const left=v.budget?ccd(BigInt(v.budget)-BigInt(v.spent||0)).replace(' CCD',''):'?';
     const head=v.chain&&v.chain!=='off'?'BOOP chain '+v.chain+(Number(v.seen||0)?' +'+v.seen:''):'BOOP / TESTNET';
     lines=[head,'Key ok. WiFi '+(v.wifi||'?'),v.epoch&&v.epoch!=='0'?'Bundle epoch '+v.epoch:'No bundle loaded',v.budget?'Left '+left+'/'+ccd(v.budget).replace(' CCD','')+' CCD':'Payments blocked',''];
-    big=d.lent?'Lent to a demo step':'Connected · idle';sub='Linked over '+via+(d.link&&d.link.detail?' ('+d.link.detail+')':'')+'. Every payment is checked on the board against the signed daily permission.'}
+    big=d.lent?'Lent to a demo step':'Connected · idle';sub='Linked over '+via+(d.link&&d.link.detail?' ('+d.link.detail+')':'')+'. Every payment is checked on the device against the signed daily permission.'}
   const o=$('oled');o.className='oled'+(ask?' ask':'');o.replaceChildren(lines.join('\n'));
   if(bar!==undefined){const b=el('div','bar'),i=el('i');i.style.width=(100*bar)+'%';b.append(i);o.append(b)}
   $('boardbig').textContent=big;$('boardsub').textContent=sub;$('hw').className='btn-hw'+(ask?' live':'');$('hwtxt').textContent=hw;
 }
 
-// --- what the board itself saw on chain ---
+// --- what the device itself saw on chain ---
 function chainfeed(s){
   const d=s.device,v=d.values||{},feed=(d.chain||[]).slice().reverse(),box=$('chainfeed');
-  const page=el('a','',"board's page ↗");page.href='http://boop.local';page.target='_blank';page.rel='noreferrer';
-  const state=!d.connected?'board offline':!v.chain||v.chain==='off'?'off (board not on Wi-Fi)':v.chain;
-  const head=el('div','head',el('div','title','Seen on chain by the board'),el('span','muted','watch '+state+(v.seen?' · '+v.seen+' seen':'')+(Number(v.flagged||0)?' · '+v.flagged+' flagged':'')+' · ',page));
+  const page=el('a','',"device's page ↗");page.href='http://boop.local';page.target='_blank';page.rel='noreferrer';
+  const state=!d.connected?'device offline':!v.chain||v.chain==='off'?'off (device not on Wi-Fi)':v.chain;
+  const head=el('div','head',el('div','title','Seen on chain by the device'),el('span','muted','watch '+state+(v.seen?' · '+v.seen+' seen':'')+(Number(v.flagged||0)?' · '+v.flagged+' flagged':'')+' · ',page));
   const when=t=>t?new Date(t*1000).toLocaleTimeString():'';
-  box.replaceChildren(head,...(feed.length?feed.map(n=>el('div','item'+(n.alert?' no':''),el('b','',(n.alert?'⚠ ':'')+n.title),' ',el('span','muted',n.line1+' · '+n.line2+(n.time?' · '+when(n.time):'')))):[el('div','muted',v.chain&&v.chain!=='off'?'Nothing new yet. Pay from the agent wallet (step 4) and it shows up here and on the OLED within about 15 s.':'Give the board Wi-Fi (Setup tab): it then reads its agents\' wallets and the owner account itself.')]));
+  box.replaceChildren(head,...(feed.length?feed.map(n=>el('div','item'+(n.alert?' no':''),el('b','',(n.alert?'⚠ ':'')+n.title),' ',el('span','muted',n.line1+' · '+n.line2+(n.time?' · '+when(n.time):'')))):[el('div','muted',v.chain&&v.chain!=='off'?'Nothing new yet. Pay from the agent wallet (step 4) and it shows up here and on the OLED within about 15 s.':'Give the device Wi-Fi (Setup tab): it then reads its agents\' wallets and the owner account itself.')]));
 }
 
 // --- job panel ---
 function job(s){
   const j=s.job,box=$('job');
-  if(!j){box.replaceChildren(el('div','title','Nothing run yet'),el('div','muted','Pick a step on the left. Its output appears here; the board asks for the button when it needs you.'));return}
+  if(!j){box.replaceChildren(el('div','title','Nothing run yet'),el('div','muted','Pick a step on the left. Its output appears here; the device asks for the button when it needs you.'));return}
   const secs=Math.round(((j.endedAt||Date.now())-j.startedAt)/1000);
   const status=j.running?el('span','muted','Running · '+secs+' s'):el('span',j.exitCode===0?'ok':'no',j.exitCode===0?'✓ Done in '+secs+' s':j.exitCode===2?'■ Refused':'× Ended ('+j.exitCode+')');
   const stop=el('button','run ghost','Stop');stop.onclick=()=>act('stop');
@@ -220,7 +220,7 @@ function job(s){
     if(r.refused)res.append(el('div','no','Refused by the '+(r.by||'system')+': '+r.refused+(r.detail?' ('+r.detail+')':'')));
     if(j.action==='anchor'&&r.seq!==undefined)res.append(el('div','ok','Log entry '+r.seq+' anchored · ',link(r.transaction,'view on explorer ↗')));
     else if(r.transaction&&!r.results)res.append(el('div','ok',(r.status&&r.status!=='finalized'&&r.status!=='settled'?r.status+' · ':'Paid · ')+(r.amount?ccd(r.amount)+' · ':''),link(r.transaction,'view on explorer ↗')));
-    if(r.commitment)res.append(el('div','ok','Permission epoch '+r.epoch+' signed by the board · ',link(r.commitment,'commitment ↗')));
+    if(r.commitment)res.append(el('div','ok','Permission epoch '+r.epoch+' signed by the device · ',link(r.commitment,'commitment ↗')));
   }
   const pre=el('pre','console',j.lines.join('\n')||'…');
   box.replaceChildren(head,res,pre);pre.scrollTop=pre.scrollHeight;
@@ -234,15 +234,15 @@ function draw(s){
   $('pills').replaceChildren(pill(up.includes('usb')?'on':'','USB'),pill(up.includes('wifi')?'on':d.wifiPaired?'mid':'','Wi-Fi'+(d.wifiPaired?'':' (not paired)')),
     pill(expired?'bad':'on','Permission epoch '+s.bundle.epoch+(expired?' ended':'')),pill('on','Concordium testnet'));
   const problems=[];
-  if(d.connected&&v.epoch&&v.epoch!==s.bundle.epoch)problems.push('The board is on permission epoch '+v.epoch+', this laptop on '+s.bundle.epoch+'.');
-  if(v.ok==='0')problems.push('The board cannot read its own records.');
+  if(d.connected&&v.epoch&&v.epoch!==s.bundle.epoch)problems.push('The device is on permission epoch '+v.epoch+', this laptop on '+s.bundle.epoch+'.');
+  if(v.ok==='0')problems.push('The device cannot read its own records.');
   if(s.audit.broken)problems.push('Audit log broken at entry '+s.audit.broken+'.');if(s.audit.problem)problems.push(s.audit.problem);
   $('alert').hidden=!problems.length;$('alert').textContent=problems.join(' ');
   actions(s);board(s);chainfeed(s);job(s);
   const r=s.bundle.agents.find(a=>a.agentId==='researcher'),rs=(d.agents||[]).find(x=>x.agentId==='researcher');
   $('meters').replaceChildren(
-    el('div','panel',el('div','muted','Fleet budget today (board count)'),el('div','num',v.spent?ccd(v.spent)+' / '+ccd(v.budget):'—'),v.spent?meter(v.spent,v.budget):''),
-    el('div','panel',el('div','muted','researcher today (board count)'),el('div','num',rs?ccd(rs.spent)+' / '+ccd(r.dailyCap):'—'),rs?meter(rs.spent,r.dailyCap):''));
+    el('div','panel',el('div','muted','Fleet budget today (device count)'),el('div','num',v.spent?ccd(v.spent)+' / '+ccd(v.budget):'—'),v.spent?meter(v.spent,v.budget):''),
+    el('div','panel',el('div','muted','researcher today (device count)'),el('div','num',rs?ccd(rs.spent)+' / '+ccd(r.dailyCap):'—'),rs?meter(rs.spent,r.dailyCap):''));
   // setup
   const todo=s.setup.filter(c=>c.status!=='ok').length;$('setupbadge').hidden=!todo;$('setupbadge').textContent=String(todo);
   const ICON={ok:'✓',todo:'!',fail:'×',checking:'…'};

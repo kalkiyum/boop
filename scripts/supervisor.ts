@@ -56,7 +56,7 @@ if (!wifiKey) {
     clearInterval(waitForPairing);
     const wifi = new WifiTransport(wifiKey, (line) => console.error(line));
     device.add(wifi); // also appends to `transports`, which the link shares
-    console.log('Wi-Fi pairing key found: listening for the board');
+    console.log('Wi-Fi pairing key found: listening for the device');
   }, 3000);
   waitForPairing.unref();
 }
@@ -185,19 +185,19 @@ function setup(): Check[] {
   const research = agents?.find((a) => a.agentId === 'researcher');
   const leaf = bundle.agents.find((a) => a.agentId === 'researcher');
   const checks: Check[] = [
-    links.via ? { id: 'board', label: 'Board connected', status: 'ok', detail: `${links.up.map((k) => (k === 'usb' ? 'USB' : 'Wi-Fi')).join(' + ')}${links.detail ? ` · ${links.detail}` : ''}${lent() ? ' · lent to a script' : ''}` }
-      : { id: 'board', label: 'Board connected', status: 'fail', detail: device.problem ?? 'Plug the board into USB, or power it if it is paired for Wi-Fi.' },
+    links.via ? { id: 'board', label: 'Device connected', status: 'ok', detail: `${links.up.map((k) => (k === 'usb' ? 'USB' : 'Wi-Fi')).join(' + ')}${links.detail ? ` · ${links.detail}` : ''}${lent() ? ' · lent to a script' : ''}` }
+      : { id: 'board', label: 'Device connected', status: 'fail', detail: device.problem ?? 'Plug the device into USB, or power it if it is paired for Wi-Fi.' },
     !owner ? { id: 'key', label: 'Device key on owner account', status: 'checking', detail: ownerFacts.error ?? 'Reading testnet…' }
       : owner.slot ? { id: 'key', label: 'Device key on owner account', status: 'ok', detail: `Credential ${owner.slot.credential}, key ${owner.slot.key} of ${OWNER_ACCOUNT.slice(0, 8)}… (threshold ${owner.threshold})` }
         : { id: 'key', label: 'Device key on owner account', status: 'fail', detail: 'Not bound on chain: see docs/DEVICE_ENROLLMENT.md.' },
     !wifiKey ? { id: 'wifi', label: 'Wi-Fi pairing', status: 'todo', detail: state?.wifi === 'online'
-      ? 'The board is on Wi-Fi. Pair this laptop with it, with the board on USB: npm run wifi:pair -- supervisor --key-only'
-      : 'Optional. Give the board Wi-Fi from your phone: join its hotspot Boop-Setup-… (password on the OLED), open 192.168.4.1, hold to confirm. Then: npm run wifi:pair -- supervisor --key-only' }
+      ? 'The device is on Wi-Fi. Pair this laptop with it, with the device on USB: npm run wifi:pair -- supervisor --key-only'
+      : 'Optional. Give the device Wi-Fi from your phone: join its hotspot Boop-Setup-… (password on the OLED), open 192.168.4.1, hold to confirm. Then: npm run wifi:pair -- supervisor --key-only' }
       : links.up.includes('wifi') ? { id: 'wifi', label: 'Wi-Fi pairing', status: 'ok', detail: `Linked over Wi-Fi (${transports.find((t) => t.kind === 'wifi')?.detail()})` }
         : { id: 'wifi', label: 'Wi-Fi pairing', status: 'todo', detail: `Paired; board ${state?.wifi ? `says Wi-Fi ${state.wifi}` : 'not on Wi-Fi'}. Same network as this laptop; allow incoming connections if macOS asks.` },
-    !state?.chain || state.chain === 'off' ? { id: 'chain', label: 'Board watches the chain', status: 'todo', detail: 'Needs the board on Wi-Fi (see above). Then it reads its agents\' wallets and the owner account itself, and shows each payment on the OLED and at http://boop.local.' }
-      : state.chain === 'ok' ? { id: 'chain', label: 'Board watches the chain', status: Number(state.flagged ?? 0) ? 'fail' : 'ok', detail: `Reading testnet itself: ${state.seen ?? 0} seen, ${state.flagged ?? 0} flagged since it started. Its own page: http://boop.local` }
-        : { id: 'chain', label: 'Board watches the chain', status: 'checking', detail: `Board says chain watch ${state.chain}` },
+    !state?.chain || state.chain === 'off' ? { id: 'chain', label: 'Device watches the chain', status: 'todo', detail: 'Needs the device on Wi-Fi (see above). Then it reads its agents\' wallets and the owner account itself, and shows each payment on the OLED and at http://boop.local.' }
+      : state.chain === 'ok' ? { id: 'chain', label: 'Device watches the chain', status: Number(state.flagged ?? 0) ? 'fail' : 'ok', detail: `Reading testnet itself: ${state.seen ?? 0} seen, ${state.flagged ?? 0} flagged since it started. Its own page: http://boop.local` }
+        : { id: 'chain', label: 'Device watches the chain', status: 'checking', detail: `Board says chain watch ${state.chain}` },
     !research ? { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'checking', detail: agentFacts.error ?? 'Reading the registry…' }
       : research.badge === 'ok' ? { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'ok', detail: `researcher · badge #${research.badgeId} · wallet ${research.wallet.slice(0, 8)}… · Agent Card matches its on-chain hash` }
         : { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'fail', detail: `badge #${research.badgeId}: ${research.badge}`, action: 'identity' },

@@ -228,7 +228,7 @@ void loadSettings() {
 
 void wifiBegin() {
   loadSettings();
-  if (!configured) { logLine("BOOP_WIFI off (set over USB, or from the board's setup hotspot)"); return; }
+  if (!configured) { logLine("BOOP_WIFI off (set over USB, or from the device's setup hotspot)"); return; }
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(false);
   WiFi.setAutoReconnect(true);

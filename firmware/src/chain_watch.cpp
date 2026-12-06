@@ -259,7 +259,7 @@ void task(void *) {
     if (!haveList || WiFi.status() != WL_CONNECTED) {
       if (publishWanted) {
         publishWanted = false;
-        setPublish(ChainPublishStatus::Failed, "Board not online");
+        setPublish(ChainPublishStatus::Failed, "Device not online");
       }
       state = State::Off;
       vTaskDelay(pdMS_TO_TICKS(1000));

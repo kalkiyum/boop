@@ -1,5 +1,5 @@
 #pragma once
-// The board's status page and its stylesheet, served from flash. No external
+// The device's status page and its stylesheet, served from flash. No external
 // fonts, scripts or images: the page works on a network without internet.
 // Balances are read by the browser from Concordium's public wallet-proxy and
 // shown as information only.
@@ -176,7 +176,7 @@ function copy(text,what){const t=h('textarea',{readonly:true,style:'position:fix
 const explorer=a=>'https://ccdexplorer.io/testnet/account/'+encodeURIComponent(a);
 const txUrl=x=>'https://ccdexplorer.io/testnet/transaction/'+encodeURIComponent(x);
 function addr(a,label){return h('span',{class:'addr'},h('a',{href:explorer(a),target:'_blank',rel:'noreferrer',title:a},label||short(a)),h('button',{class:'icon',type:'button','aria-label':'Copy address',onclick:()=>copy(a,'Address')},ico('copy')))}
-async function post(path,body){try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}if(!r.ok&&!j.error)j.error='The board answered '+r.status;return j}catch(e){return{error:'The board is not reachable'}}}
+async function post(path,body){try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});let j={};try{j=await r.json()}catch(e){}if(!r.ok&&!j.error)j.error='The device answered '+r.status;return j}catch(e){return{error:'The device is not reachable'}}}
 
 let S=null,draft=null,sentEpoch=null,offline=false,setupAt=0,wasOffline=false,lastKey='';const bal={};
 const tabs=['overview','agents','activity','settings'];
@@ -190,9 +190,9 @@ async function balance(a){try{const r=await fetch('https://wallet-proxy.testnet.
 async function refreshBalances(){if(!S)return;const all=new Set([S.owner,...S.agents.map(a=>a.wallet),...S.wallets.map(w=>w.address)]);let changed=false;for(const a of all){const b=await balance(a);if(bal[a]!==b){bal[a]=b;changed=true}}if(changed)render()}
 function balText(a){const b=bal[a];return b===undefined?'…':b==='none'?'no such account':b==='error'?'unavailable':ccd(b)}
 
-// ---- who approves one payment of an agent, by its amount (the order the agent, the supervisor and the board apply)
+// ---- who approves one payment of an agent, by its amount (the order the agent, the supervisor and the device apply)
 function tiers(a){const A=Number(a.auto),C=Number(a.countdown),H=Number(a.hold),top=Math.max(A,C),t=[{k:'alone',to:A,title:'Pays alone',text:'From its own wallet. You are not asked.'}];
-  if(C>A)t.push({k:'countdown',to:C,title:'Countdown',text:'Your owner account pays after a 15 s countdown on the board. Tap the button to stop it.'});
+  if(C>A)t.push({k:'countdown',to:C,title:'Countdown',text:'Your owner account pays after a 15 s countdown on the device. Tap the button to stop it.'});
   if(H>top)t.push({k:'hold',to:H,title:'Hold',text:'Your owner account pays only if you hold the button.'});
   t.push({k:'refused',from:Math.max(top,H),title:'Refused',text:'Never paid, whatever you press.'});return t}
 function ladder(a){return h('div',{class:'ladder'},tiers(a).map(t=>h('div',{class:'tier '+t.k},h('div',{class:'amt'},t.to!==undefined?'Up to '+ccd(t.to):'Over '+ccd(t.from)),h('div',null,h('b',null,t.title),h('div',{class:'small muted'},t.text)))))}
@@ -203,7 +203,7 @@ function nextStep(a){const b=bal[a.wallet];
   if(b!==undefined&&b!=='error'&&Number(b)<Number(a.auto))return['Fund its wallet from the laptop: ',h('code',null,'npm run agent:topup -- supervisor BUNDLE.json '+a.id)];
   return null}
 
-// ---- the draft: the whole next permission, edited here, applied by a hold on the board
+// ---- the draft: the whole next permission, edited here, applied by a hold on the device
 function current(){return{budget:S.bundle?S.bundle.budget:0,agents:S.agents.map(a=>({id:a.id,wallet:a.wallet,badge:a.badge,day:a.day,hold:a.hold,countdown:a.countdown,auto:a.auto,topup:a.topup,payees:a.payees.map(p=>({label:p.label,address:p.address}))}))}}
 function working(){return draft||current()}
 function edit(){if(!draft)draft=current();return draft}
@@ -231,16 +231,16 @@ function agentErrors(a,budget,others){const e={},P=S.limits.payment,c=x=>Number(
 
 // ---- rendering
 function render(){if(!S)return;renderMode();renderBanner();renderOverview();renderAgents();renderActivity();renderSettings();renderDraftBar()}
-function renderMode(){const m=$('mode');m.replaceChildren();if(offline){m.className='chip '+(setupAt?'warn':'bad');m.append(ico(setupAt?'wifi':'alert'),setupAt?'In Wi-Fi setup':'Board offline');return}
+function renderMode(){const m=$('mode');m.replaceChildren();if(offline){m.className='chip '+(setupAt?'warn':'bad');m.append(ico(setupAt?'wifi':'alert'),setupAt?'In Wi-Fi setup':'Device offline');return}
   if(S.wired){m.className='chip ok';m.append(ico('usb'),'Wired · editing on')}else{m.className='chip';m.append(ico('lock'),'Read-only')}}
 function renderBanner(){const b=$('banner');b.replaceChildren();
-  if(offline&&setupAt&&Date.now()-setupAt<11*60000)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,'The board is in Wi-Fi setup.'),h('div',{class:'small muted'},'Join its hotspot from a phone (name and password on its screen) and open 192.168.4.1. To cancel, tap the board\'s button: it comes back to this network and this page reconnects.'))));
-  else if(offline)b.append(h('div',{class:'banner bad'},ico('alert'),h('div',null,h('b',null,'The board is not reachable.'),h('div',{class:'small muted'},'Check it is powered and on this network. Retrying…'))));
-  if(S.pendingCode)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingRenewal?'Renewal for epoch '+S.pendingEpoch:'A new permission')+' is on the board'),
+  if(offline&&setupAt&&Date.now()-setupAt<11*60000)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,'The device is in Wi-Fi setup.'),h('div',{class:'small muted'},'Join its hotspot from a phone (name and password on its screen) and open 192.168.4.1. To cancel, tap the device\'s button: it comes back to this network and this page reconnects.'))));
+  else if(offline)b.append(h('div',{class:'banner bad'},ico('alert'),h('div',null,h('b',null,'The device is not reachable.'),h('div',{class:'small muted'},'Check it is powered and on this network. Retrying…'))));
+  if(S.pendingCode)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingRenewal?'Renewal for epoch '+S.pendingEpoch:'A new permission')+' is on the device'),
     h('div',{class:'small muted'},'Let every page show. Hold the button only if the last page says the same code. Tap to refuse.')),h('span',{class:'code'},S.pendingCode)));
-  if(S.pendingKey)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingKey.action==='show'?'Show the key of ':S.pendingKey.action==='import'?'Add the key of ':'Delete the key of ')+S.pendingKey.name+'?'),h('div',{class:'small muted'},'Hold only if you asked from this page and the board shows the code in your dialog. Otherwise tap to refuse.'))))}
+  if(S.pendingKey)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingKey.action==='show'?'Show the key of ':S.pendingKey.action==='import'?'Add the key of ':'Delete the key of ')+S.pendingKey.name+'?'),h('div',{class:'small muted'},'Hold only if you asked from this page and the device shows the code in your dialog. Otherwise tap to refuse.'))))}
 function permState(){const b=S.bundle;if(!b)return{label:'None',cls:'bad',big:'No permission',sub:'Payments are blocked until one is active.'};
-  if(!S.clock)return{label:'Active',cls:'info',big:'Epoch '+b.epoch,sub:'Waiting for the board\'s clock'};const left=b.expiresAt-S.clock;
+  if(!S.clock)return{label:'Active',cls:'info',big:'Epoch '+b.epoch,sub:'Waiting for the device\'s clock'};const left=b.expiresAt-S.clock;
   if(left<=0)return{label:'Expired',cls:'bad',big:'Expired',sub:'Epoch '+b.epoch+' ended '+ago(b.expiresAt,S.clock)+'. Payments are blocked until you renew.'};
   return{label:'Active',cls:'ok',big:dur(left),sub:'left · epoch '+b.epoch+' · ends '+utc(b.expiresAt)}}
 function tile(icon,k,v,cls,sub){return h('div',{class:'tile'},h('div',{class:'k'},ico(icon),k),h('div',{class:'v'},h('span',{class:'dot '+(cls||'')}),v),sub?h('div',{class:'s',title:sub},sub):null)}
@@ -251,7 +251,7 @@ function renderOverview(){const p=permState(),b=S.bundle,o=$('overview');
   if(b){const pct=b.budget?Math.min(100,100*b.spent/b.budget):0;hero.append(h('div',{class:'meter'+(pct>=100?' full':'')},h('i',{style:'width:'+pct+'%'})),h('div',{class:'legend'},h('span',null,h('b',null,ccd(b.spent)),' spent by the owner account'),h('span',null,'of ',h('b',null,ccd(b.budget)))))}
   if(S.wired){const ch=changes().length;hero.append(h('div',{class:'actions'},renewButton(ch?'Review '+ch+' change'+(ch>1?'s':'')+' and renew':'Renew for 24 hours'),h('a',{class:'btn ghost',href:'#agents'},ico('edit'),'Edit agents and limits')));
     if(!S.canRenew&&S.renewNote)hero.append(h('p',{class:'note',style:'margin:10px 0 0'},S.renewNote))}
-  else hero.append(h('p',{class:'note',style:'margin:16px 0 0'},'To renew or edit, plug the board into a computer on its USB port (not COM). Over Wi-Fi this page only shows.'));
+  else hero.append(h('p',{class:'note',style:'margin:16px 0 0'},'To renew or edit, plug the device into a computer on its USB port (not COM). Over Wi-Fi this page only shows.'));
   const w=S.wifi,wok=w!=='off'&&w!=='joining';
   const tiles=h('div',{class:'tiles'},tile('key','Device key',S.key?'Ready':'Missing',S.key?'ok':'bad'),tile('wifi','Wi-Fi',wok?'Connected':w==='joining'?'Joining…':'Not set',wok?'ok':'bad',wok?S.ssid:''),
     tile('chain','Chain watch',S.chain==='ok'?'Watching':S.chain,S.chain==='ok'?'ok':S.chain==='error'?'bad':'warn',S.seen+' seen'),tile('alert','Flagged',S.flagged?S.flagged+' unapproved':'Nothing',S.flagged?'bad':'ok'),
@@ -264,11 +264,11 @@ function vaultCard(){const v=S.vault;if(!v)return null;const busy=v.state==='rea
   const cls=busy?'warn':v.paused?'bad':'ok',label=busy?(v.running==='pause'?'Pausing…':v.running==='resume'?'Resuming…':v.running==='activate'?'Updating…':'Recalling…'):v.paused?'Paused':'Agents can pay';
   const url='https://ccdexplorer.io/testnet/instance/'+v.index+'/'+v.subindex;
   const c=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Vault'),h('span',{class:'chip '+cls},label)),
-    h('p',{class:'small muted',style:'margin:0'},v.paused?'Agents cannot pay from the vault, and the board refuses owner payments, until you resume here or with a long hold on the board.':'Agents pay small amounts from this contract, within today\'s permission. Only this board can pause, resume or recall it. A 3-second hold on the board pauses it too.'),
+    h('p',{class:'small muted',style:'margin:0'},v.paused?'Agents cannot pay from the vault, and the device refuses owner payments, until you resume here or with a long hold on the device.':'Agents pay small amounts from this contract, within today\'s permission. Only this device can pause, resume or recall it. A 3-second hold on the device pauses it too.'),
     h('div',{class:'small',style:'margin-top:8px'},'Contract ',h('a',{href:url,target:'_blank',rel:'noreferrer',class:'mono'},'<'+v.index+','+v.subindex+'>'),v.tx?h('span',null,' · last message ',h('a',{href:txUrl(v.tx),target:'_blank',rel:'noreferrer',class:'mono'},short(v.tx))):''),
-    h('div',{class:'small muted',style:'margin-top:4px'},v.epoch?'Permission in the vault: epoch '+v.epoch+', sent by this board after its renewal.':'The board sends each renewal to the vault itself once it is on chain.'));
+    h('div',{class:'small muted',style:'margin-top:4px'},v.epoch?'Permission in the vault: epoch '+v.epoch+', sent by this device after its renewal.':'The device sends each renewal to the vault itself once it is on chain.'));
   if(v.state==='failed'&&v.error)c.append(h('p',{class:'small',style:'color:var(--bad)'},v.error));
-  const ask=async(action,e)=>{e.currentTarget.disabled=true;const j=await post('/vault',{action});toast(j.error||'Hold the board\'s button to confirm, tap to cancel');poll()};
+  const ask=async(action,e)=>{e.currentTarget.disabled=true;const j=await post('/vault',{action});toast(j.error||'Hold the device\'s button to confirm, tap to cancel');poll()};
   const acts=h('div',{class:'actions'});
   if(!v.paused){const b=h('button',{class:'danger',type:'button',onclick:e=>ask('pause',e)},ico('pause'),'Pause agents');b.disabled=!v.canPause||busy;acts.append(b)}
   else{const b=h('button',{class:'pri',type:'button',onclick:e=>ask('resume',e)},ico('play'),'Resume agents');b.disabled=!v.canResume||busy;acts.append(b)}
@@ -277,21 +277,21 @@ function vaultCard(){const v=S.vault;if(!v)return null;const busy=v.state==='rea
   c.append(acts);if(v.note&&!busy)c.append(h('p',{class:'note',style:'margin:8px 0 0'},v.note));return c}
 function publishCard(){const p=S.publish;if(!p||!p.epoch||p.state==='none'||p.state==='laptop')return null;const cls=p.state==='on chain'?'ok':p.state==='failed'?'bad':'warn';
   const c=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Renewal epoch '+p.epoch),h('span',{class:'chip '+cls},p.state)));
-  if(p.tx)c.append(h('div',{class:'small'},'Commitment ',h('a',{href:txUrl(p.tx),target:'_blank',rel:'noreferrer',class:'mono'},short(p.tx)),' · published by the board from the owner account'));
+  if(p.tx)c.append(h('div',{class:'small'},'Commitment ',h('a',{href:txUrl(p.tx),target:'_blank',rel:'noreferrer',class:'mono'},short(p.tx)),' · published by the device from the owner account'));
   if(p.state==='failed')c.append(h('p',{class:'small',style:'color:var(--bad)'},p.error));
   if(p.retry&&S.wired)c.append(h('div',{class:'actions'},h('button',{class:'ghost sm',type:'button',onclick:async e=>{e.target.disabled=true;const j=await post('/publish');toast(j.error||'Publishing again')}},'Publish again ('+p.tries+' of 3 tries used)')));return c}
 
 function agentCard(a,live,state){const keyOn=S.wallets.some(w=>w.address===a.wallet);
-  const tags=h('div',{class:'tags'},state?h('span',{class:'chip '+(state==='Removed'?'bad':'warn')},state):null,keyOn?h('span',{class:'chip ok'},ico('key'),'Key on board'):h('span',{class:'chip'},'Key elsewhere'),
+  const tags=h('div',{class:'tags'},state?h('span',{class:'chip '+(state==='Removed'?'bad':'warn')},state):null,keyOn?h('span',{class:'chip ok'},ico('key'),'Key on device'):h('span',{class:'chip'},'Key elsewhere'),
     Number(a.badge)?h('span',{class:'chip info'},'Badge #'+a.badge):h('span',{class:'chip bad',title:'Sellers check a CIS-8004 badge'},'No identity badge'));
   const lim=(k,v,hint)=>h('div',{class:'limit',title:hint},h('span',null,k),h('b',null,v));
   const c=h('div',{class:'card agent'+(state==='Removed'?' removed':'')},h('div',{class:'who'},h('div',{class:'avatar'},a.id[0]),h('div',null,h('h3',null,a.id),tags)),
     h('dl',{class:'kv',style:'margin:14px 0 0'},h('dt',null,'Wallet'),h('dd',null,addr(a.wallet)),h('dt',null,'Balance'),h('dd',null,balText(a.wallet))),
     h('div',{class:'eyebrow',style:'margin:16px 0 0'},'One payment of…'),ladder(a),
-    h('div',{class:'limits'},lim('Most per day',ccd(a.day),'The most this agent may cost the owner account in 24 hours, wallet refills included'),lim('Wallet refilled to',ccd(a.topup),'A top-up from the laptop brings its wallet up to this balance, after a hold on the board')));
+    h('div',{class:'limits'},lim('Most per day',ccd(a.day),'The most this agent may cost the owner account in 24 hours, wallet refills included'),lim('Wallet refilled to',ccd(a.topup),'A top-up from the laptop brings its wallet up to this balance, after a hold on the device')));
   const nx=!state&&live?nextStep(a):null;if(nx)c.append(h('div',{class:'next'},h('b',null,'Next: '),nx));
   if(live){const pct=a.day?Math.min(100,100*live.spent/a.day):0;c.append(h('div',{class:'small muted'},ccd(live.spent)+' of '+ccd(a.day)+' spent today'),h('div',{class:'meter thin'+(pct>=100?' full':'')},h('i',{style:'width:'+pct+'%'})))}
-  c.append(h('div',{style:'margin-top:14px'},h('div',{class:'eyebrow',style:'margin-bottom:6px'},'May pay'),a.payees.map(p=>h('div',{class:'payee'},h('span',null,p.label),addr(p.address))),h('div',{class:'small muted',style:'margin-top:6px'},'Anyone else: the board shows the full address and asks for a hold, every time, up to '+ccd(a.hold)+'.')));
+  c.append(h('div',{style:'margin-top:14px'},h('div',{class:'eyebrow',style:'margin-bottom:6px'},'May pay'),a.payees.map(p=>h('div',{class:'payee'},h('span',null,p.label),addr(p.address))),h('div',{class:'small muted',style:'margin-top:6px'},'Anyone else: the device shows the full address and asks for a hold, every time, up to '+ccd(a.hold)+'.')));
   if(S.wired){const f=h('div',{class:'foot'});
     if(state==='Removed')f.append(h('button',{class:'ghost sm',type:'button',onclick:()=>{const cur=current().agents.find(x=>x.id===a.id);edit().agents.push(cur);render()}},'Keep this agent'));
     else{f.append(h('button',{class:'ghost sm',type:'button',onclick:()=>agentDialog(a.id)},ico('edit'),'Edit'));
@@ -304,45 +304,45 @@ function guideCard(){if(guideOpen===null)guideOpen=!S.wallets.length;const cmd=t
   const step=(title,where,...body)=>h('li',null,h('div',null,h('b',null,title,h('span',{class:'where'},where)),h('div',{class:'muted'},...body)));
   const d=h('details',{class:'card guide',ontoggle:()=>{guideOpen=d.open}},h('summary',null,h('div',null,h('h3',null,'How to add an agent'),h('div',{class:'small muted'},'Six steps, from a new wallet to an agent that pays.')),h('span',{class:'chev','aria-hidden':'true'},'›')),
     h('ol',null,
-      step('Make its wallet','Concordium Wallet · this page','In Concordium Wallet on testnet, add an account for the agent and export its key. Then ',h('b',{style:'display:inline'},'Add wallet'),' below: the board keeps the key after a hold.'),
+      step('Make its wallet','Concordium Wallet · this page','In Concordium Wallet on testnet, add an account for the agent and export its key. Then ',h('b',{style:'display:inline'},'Add wallet'),' below: the device keeps the key after a hold.'),
       step('Give it an identity','laptop',cmd('npm run agent:register'),' mints its CIS-8004 badge. Sellers refuse an agent without one. Note the badge number.'),
       step('Add it and set its limits','this page',h('b',{style:'display:inline'},'New agent'),': pick its wallet, enter the badge, choose how much it pays alone, with a countdown or with a hold, and who it may pay.'),
-      step('Sign it on the board','board','Review and renew. The board shows every limit; hold its button to sign. Nothing changes before that.'),
-      step('Fund its wallet','laptop · board',cmd('npm run agent:topup -- supervisor BUNDLE.json NAME'),' refills it up to its refill limit after a hold. BUNDLE.json is the signed permission (Settings → Permission file).'),
+      step('Sign it on the device','device','Review and renew. The device shows every limit; hold its button to sign. Nothing changes before that.'),
+      step('Fund its wallet','laptop · device',cmd('npm run agent:topup -- supervisor BUNDLE.json NAME'),' refills it up to its refill limit after a hold. BUNDLE.json is the signed permission (Settings → Permission file).'),
       step('Hand it the key and run it','laptop',h('b',{style:'display:inline'},'Show key'),' → Download .signkey into ',cmd('~/boop-secrets/'),', add the agent to ',cmd('config/testnet.json'),' (agents: wallet, keyFile, badge), then connect it to Claude Code with ',cmd('npm run agent:mcp -- BUNDLE.json NAME'),' or try one purchase with ',cmd('npm run agent:buy -- BUNDLE.json NAME'),'.')),
-    S.wired?null:h('p',{class:'small muted',style:'margin:14px 0 0'},'Steps on this page need the board plugged into a computer on its USB port.'));
+    S.wired?null:h('p',{class:'small muted',style:'margin:14px 0 0'},'Steps on this page need the device plugged into a computer on its USB port.'));
   d.open=guideOpen;return d}
 function renderAgents(){const w=working(),cur=current(),o=$('agents');
-  const head=h('div',{class:'card-head',style:'margin:0'},h('div',null,h('h2',null,'Agents ',h('span',{class:'muted'},w.agents.length+' of '+S.limits.agents)),h('div',{class:'small muted'},'An agent is a program, such as Claude, that buys services for you. Small payments come from its own wallet; bigger ones from your owner account, only when the board says yes.')),
+  const head=h('div',{class:'card-head',style:'margin:0'},h('div',null,h('h2',null,'Agents ',h('span',{class:'muted'},w.agents.length+' of '+S.limits.agents)),h('div',{class:'small muted'},'An agent is a program, such as Claude, that buys services for you. Small payments come from its own wallet; bigger ones from your owner account, only when the device says yes.')),
     S.wired?h('button',{class:'pri sm',type:'button',onclick:()=>agentDialog(null),disabled:w.agents.length>=S.limits.agents||!S.bundle},ico('plus'),'New agent'):null);
   const cards=w.agents.map(a=>{const o=cur.agents.find(x=>x.id===a.id);const changed=o&&JSON.stringify(o)!==JSON.stringify(a);return agentCard(a,S.agents.find(x=>x.id===a.id),!o?'New':changed?'Changed':null)});
   for(const o of cur.agents)if(draft&&!draft.agents.find(a=>a.id===o.id))cards.push(agentCard(o,null,'Removed'));
   const budget=h('div',{class:'card'},h('div',{class:'card-head',style:'margin:0'},h('div',null,h('h3',null,'Daily budget for all agents'),h('div',{class:'small muted'},'What the owner account may spend in total per permission (24 hours).')),
     h('div',{style:'display:flex;align-items:center;gap:8px'},h('b',{style:'font-size:20px;white-space:nowrap'},ccd(w.budget)),S.wired&&S.bundle?h('button',{class:'icon',type:'button','aria-label':'Edit the daily budget',onclick:budgetDialog},ico('edit')):null)));
   const used=new Set(w.agents.map(a=>a.wallet));
-  const wl=h('div',{class:'card'},h('div',{class:'card-head'},h('div',null,h('h3',null,'Wallet keys on this board ',h('span',{class:'muted'},S.wallets.length+' of '+S.limits.wallets)),h('div',{class:'small muted'},'Agent wallet keys the board keeps for you. Showing or deleting one needs a hold on the board.')),
+  const wl=h('div',{class:'card'},h('div',{class:'card-head'},h('div',null,h('h3',null,'Wallet keys on this device ',h('span',{class:'muted'},S.wallets.length+' of '+S.limits.wallets)),h('div',{class:'small muted'},'Agent wallet keys the device keeps for you. Showing or deleting one needs a hold on the device.')),
     S.wired?h('button',{class:'ghost sm',type:'button',onclick:importDialog,disabled:S.wallets.length>=S.limits.wallets},ico('plus'),'Add wallet'):null),
     S.wallets.length?h('div',{class:'list'},S.wallets.map(x=>{const agent=w.agents.find(a=>a.wallet===x.address);return h('div',{class:'row'},h('div',{class:'who'},h('div',{class:'avatar'},ico('key')),h('div',null,h('b',null,x.name),h('div',{class:'small muted'},addr(x.address),' · ',balText(x.address),' · ',agent?'used by '+agent.id:'not used yet'))),
       S.wired?h('div',{style:'display:flex;gap:4px'},h('button',{class:'icon',type:'button','aria-label':'Show the key of '+x.name,onclick:()=>keyDialog(x.address,'show')},ico('eye')),h('button',{class:'icon',type:'button','aria-label':'Delete the key of '+x.name,onclick:()=>keyDialog(x.address,'delete')},ico('trash'))):null)})):
-    h('div',{class:'empty'},'No wallet keys on the board yet.',S.wired?h('div',{class:'small',style:'margin-top:6px'},'Create the agent\'s account in Concordium Wallet, export its key, then add it here.'):null));
+    h('div',{class:'empty'},'No wallet keys on the device yet.',S.wired?h('div',{class:'small',style:'margin-top:6px'},'Create the agent\'s account in Concordium Wallet, export its key, then add it here.'):null));
   o.replaceChildren(h('div',{class:'card'},head),guideCard(),budget,h('div',{class:'grid2'},cards),wl)}
 function renderActivity(){const o=$('activity'),alerts=S.notices.filter(n=>n.alert).length;const t=$('t-activity');t.replaceChildren('Activity');if(S.flagged)t.append(h('span',{class:'n'},S.flagged));
   const feed=S.notices.length?h('div',{class:'feed'},S.notices.slice().reverse().map(n=>h('div',{class:'item'+(n.alert?' alert':'')},h('div',{class:'ic'},ico(n.alert?'alert':'chain')),h('div',null,h('b',null,n.title),h('div',{class:'small'},n.line1+' · '+n.line2),h('div',{class:'small muted'},ago(n.time,S.clock)))))):
-    h('div',{class:'empty'},S.chain==='off'?'The board is not online yet.':'Nothing new since the board started watching.');
+    h('div',{class:'empty'},S.chain==='off'?'The device is not online yet.':'Nothing new since the device started watching.');
   const recs=S.records.length?h('div',{class:'feed'},S.records.slice().reverse().map(r=>h('div',{class:'item'},h('div',{class:'ic'},ico(r.state==='approved'?'check':'x')),h('div',null,h('b',null,r.state+' · '+ccd(r.amount)),h('div',{class:'small muted'},(r.funding?'Top-up of ':'For ')+r.agent+(r.nonce?' · nonce '+r.nonce:'')))))):h('div',{class:'empty'},'No decisions this epoch.');
-  o.replaceChildren(h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Seen on chain'),alerts?h('span',{class:'chip bad'},ico('alert'),alerts+' alert'+(alerts>1?'s':'')):h('span',{class:'chip ok'},ico('check'),'All approved')),h('p',{class:'small muted',style:'margin:-4px 0 8px'},'Payments from your agents\' wallets and the owner account, read by the board itself.'),feed),
-    h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Decisions on the board')),recs))}
+  o.replaceChildren(h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Seen on chain'),alerts?h('span',{class:'chip bad'},ico('alert'),alerts+' alert'+(alerts>1?'s':'')):h('span',{class:'chip ok'},ico('check'),'All approved')),h('p',{class:'small muted',style:'margin:-4px 0 8px'},'Payments from your agents\' wallets and the owner account, read by the device itself.'),feed),
+    h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Decisions on the device')),recs))}
 function renderSettings(){const o=$('settings'),w=S.wifi,wok=w!=='off'&&w!=='joining';
   const wifi=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Wi-Fi'),h('span',{class:'chip '+(wok?'ok':'bad')},wok?'Connected':'Not connected')),h('dl',{class:'kv'},h('dt',null,'Network'),h('dd',null,S.ssid||'—'),h('dt',null,'Laptop link'),h('dd',null,w==='linked'?'Linked':'Not linked (optional)')));
   if(S.wired)wifi.append(h('div',{class:'foot'},h('button',{class:'ghost sm',type:'button',onclick:wifiDialog},ico('wifi'),'Change Wi-Fi network')));
   const dev=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Device')),h('dl',{class:'kv'},h('dt',null,'Owner account'),h('dd',null,addr(S.owner)),h('dt',null,'Owner balance'),h('dd',null,balText(S.owner)),h('dt',null,'Device key'),h('dd',{class:'mono'},S.deviceKey),
     h('dt',null,'Signs as'),h('dd',null,'credential 0, key 1 of the owner account'),h('dt',null,'Last signed nonce'),h('dd',null,S.lastSignedNonce),h('dt',null,'Display'),h('dd',null,S.display?'OK':'Missing: signing blocked')));
   const file=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Permission file')),S.bundleFile?h('p',{class:'small',style:'margin:0'},'Agents, sellers and the laptop fetch the signed permission and its proofs from ',h('a',{href:'/bundle.json',target:'_blank'},'/bundle.json'),'.'):h('p',{class:'small muted',style:'margin:0'},'Published here after the next renewal from this page.'));
-  const trust=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'How this page is protected')),h('ul',{class:'steps',style:'margin:0'},h('li',null,'Over Wi-Fi it only shows. Changes need the board wired to a computer on its USB port.'),
-    h('li',null,'Nothing here signs: every change waits for a hold on the board, which shows what it will sign.'),h('li',null,'Wallet keys stored here are not encrypted (the ESP32 is not a secure element): keep only capped testnet agent funds in them.'),h('li',null,'Balances come from Concordium\'s public wallet-proxy and are for information only.')));
+  const trust=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'How this page is protected')),h('ul',{class:'steps',style:'margin:0'},h('li',null,'Over Wi-Fi it only shows. Changes need the device wired to a computer on its USB port.'),
+    h('li',null,'Nothing here signs: every change waits for a hold on the device, which shows what it will sign.'),h('li',null,'Wallet keys stored here are not encrypted (the ESP32 is not a secure element): keep only capped testnet agent funds in them.'),h('li',null,'Balances come from Concordium\'s public wallet-proxy and are for information only.')));
   o.replaceChildren(wifi,dev,file,trust)}
 function renderDraftBar(){const d=$('draftbar'),ch=changes();if(!S.wired||!ch.length){d.replaceChildren();return}
-  d.replaceChildren(h('div',{class:'draftbar'},h('div',{class:'wrap'},h('div',null,h('b',null,ch.length+' change'+(ch.length>1?'s':'')+' not on the board yet'),h('div',{class:'small muted'},'They apply as a new 24-hour permission after a hold on the board.')),
+  d.replaceChildren(h('div',{class:'draftbar'},h('div',{class:'wrap'},h('div',null,h('b',null,ch.length+' change'+(ch.length>1?'s':'')+' not on the device yet'),h('div',{class:'small muted'},'They apply as a new 24-hour permission after a hold on the device.')),
     h('div',{style:'display:flex;gap:8px'},h('button',{class:'ghost sm',type:'button',onclick:()=>{draft=null;render()}},'Discard'),renewButton('Review and send')))))}
 
 // ---- dialogs
@@ -351,9 +351,9 @@ function open(title,body,foot,close){dlg.replaceChildren(h('div',{class:'dlg-h'}
 function fieldEl(lbl,input,help,id){input.id=input.id||id;return h('div',{class:'field'},h('label',{for:input.id},lbl),input,help?h('div',{class:'help'},help):null,h('div',{class:'err',id:input.id+'-e'}))}
 function showErrors(root,errs){for(const e of root.querySelectorAll('.err'))e.textContent='';for(const i of root.querySelectorAll('[aria-invalid]'))i.removeAttribute('aria-invalid');let first=null;
   for(const[k,v]of Object.entries(errs)){const i=root.querySelector('#f-'+k);const e=root.querySelector('#f-'+k+'-e');if(e)e.textContent=v;if(i){i.setAttribute('aria-invalid','true');first=first||i}}if(first)first.focus();return!first&&!Object.keys(errs).length}
-function wifiDialog(){const body=h('div',null,h('p',{class:'note',style:'margin:0 0 12px'},'The board leaves '+(S.ssid||'this network')+' and opens its own setup hotspot. This page goes offline until it is back.'),
-    h('ol',{class:'steps'},h('li',null,'On a phone, join the hotspot named on the board\'s screen, with the password shown there.'),h('li',null,'Open 192.168.4.1, pick the new network and send it.'),h('li',null,'Hold the board\'s button if it shows the same code and network name.')),
-    h('p',{class:'note',style:'margin:0'},h('b',null,'Changed your mind? '),'Tap the board\'s button, or press Stop setup on the hotspot page: the board goes back to '+(S.ssid||'its saved network')+'. Setup also closes by itself after 10 minutes.'));
+function wifiDialog(){const body=h('div',null,h('p',{class:'note',style:'margin:0 0 12px'},'The device leaves '+(S.ssid||'this network')+' and opens its own setup hotspot. This page goes offline until it is back.'),
+    h('ol',{class:'steps'},h('li',null,'On a phone, join the hotspot named on the device\'s screen, with the password shown there.'),h('li',null,'Open 192.168.4.1, pick the new network and send it.'),h('li',null,'Hold the device\'s button if it shows the same code and network name.')),
+    h('p',{class:'note',style:'margin:0'},h('b',null,'Changed your mind? '),'Tap the device\'s button, or press Stop setup on the hotspot page: the device goes back to '+(S.ssid||'its saved network')+'. Setup also closes by itself after 10 minutes.'));
   const go=h('button',{class:'pri',type:'button'},ico('wifi'),'Open setup hotspot');go.onclick=async()=>{go.disabled=true;const j=await post('/wifi-setup');if(j.error){go.disabled=false;toast(j.error);return}setupAt=Date.now();dlg.close();render()};
   open('Change Wi-Fi network',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),go])}
 function budgetDialog(){const w=working(),i=h('input',{id:'f-budget',inputmode:'decimal',value:num(w.budget)});const b=h('div',null,fieldEl('Daily budget (CCD)',i,'Most the owner account may spend for all agents together in one permission. At most '+ccd(S.limits.budget)+'.'));
@@ -376,7 +376,7 @@ function agentDialog(id){const w=working(),src=id?w.agents.find(a=>a.id===id):nu
   addBtn.onclick=()=>{a.payees.push({label:'',address:''});drawPay()};drawPay();
   const body=h('div',null,fieldEl('Name',name,src?'The name identifies the agent in the permission and cannot change.':'Lowercase letters, digits and dashes, up to 16. The agent uses this name.'),
     h('div',{class:'field'},h('label',{for:'f-wsel'},'Wallet'),free.length?sel:null,h('div',{style:free.length?'margin-top:8px':''},wal),walInfo,h('div',{class:'err',id:'f-wallet-e'}),
-      free.length?null:h('div',{class:'help'},'Tip: add the wallet\'s key on the board first (Agents → Add wallet), then pick it here.')),
+      free.length?null:h('div',{class:'help'},'Tip: add the wallet\'s key on the device first (Agents → Add wallet), then pick it here.')),
     fieldEl('Identity badge (optional)',badge,'Its CIS-8004 token id. Sellers check it; register one from the laptop with npm run agent:register.'),
     h('div',{class:'eyebrow',style:'margin:8px 0 4px'},'One payment, in CCD'),h('p',{class:'small muted',style:'margin:0 0 12px'},'Each limit picks who approves a payment up to that amount. Anything above the hold limit is refused.'),
     h('div',{class:'cols'},n('auto','Pays alone up to','From its own wallet; you are not asked'),n('countdown','Countdown up to','Owner account pays unless you tap within 15 s. 0 = off'),n('hold','Hold up to','Owner account pays only after you hold. At most '+ccd(S.limits.payment))),preview,
@@ -395,51 +395,51 @@ function importDialog(){let mode='file',parsed=null;const nm=h('input',{id:'f-na
   const fileIn=h('input',{id:'f-file',type:'file',accept:'.export,.json,application/json'}),fileInfo=h('div',{class:'help'});
   const ad=h('input',{id:'f-address',autocomplete:'off',spellcheck:'false'}),key=h('input',{id:'f-key',type:'password',autocomplete:'off',spellcheck:'false'});
   fileIn.onchange=async()=>{parsed=null;fileInfo.textContent='';const f=fileIn.files[0];if(!f)return;try{const j=JSON.parse(await f.text()),v=j.value||j;if(j.environment&&j.environment!=='testnet')throw new Error('This file is for '+j.environment+', not testnet');
-    const k=v.accountKeys.keys['0'].keys['0'];if(!ADDR.test(v.address)||!/^[0-9a-f]{64}$/i.test(k.signKey))throw new Error('No address and key found in this file');if(v.address===S.owner)throw new Error('That is the owner account: its key never goes on the board');
+    const k=v.accountKeys.keys['0'].keys['0'];if(!ADDR.test(v.address)||!/^[0-9a-f]{64}$/i.test(k.signKey))throw new Error('No address and key found in this file');if(v.address===S.owner)throw new Error('That is the owner account: its key never goes on the device');
     parsed={address:v.address,key:k.signKey,verifyKey:k.verifyKey||''};fileInfo.textContent='Found account '+short(v.address)+(v.accountKeys.threshold>1||v.accountKeys.keys['0'].threshold>1?' · it needs more than one key to sign: the agent cannot pay alone':'');if(!nm.value)nm.value=v.address.slice(0,6)}catch(e){fileInfo.textContent=e.message||'Not a Concordium Wallet export file'}};
   const pf=h('div',null,h('ol',{class:'steps'},h('li',null,'In Concordium Wallet, on testnet, add a new account for the agent.'),h('li',null,'Open that account\'s settings and export its private key.'),h('li',null,'Choose the downloaded file here.')),fieldEl('Wallet export file',fileIn,null),fileInfo);
   const pk=h('div',null,fieldEl('Account address',ad,null),fieldEl('Private key (64 hex characters)',key,'Credential 0, key 0 of that account.'));pk.hidden=true;
   const seg=h('div',{class:'seg',role:'group','aria-label':'How to add the key'},h('button',{type:'button','aria-pressed':'true',onclick:e=>{mode='file';sw(e)}},'From a wallet file'),h('button',{type:'button','aria-pressed':'false',onclick:e=>{mode='paste';sw(e)}},'Paste a key'));
   function sw(e){for(const b of seg.children)b.setAttribute('aria-pressed',b===e.currentTarget);pf.hidden=mode!=='file';pk.hidden=mode!=='paste'}
-  const body=h('div',null,h('p',{class:'note',style:'margin:0 0 16px'},'Concordium accounts come from an identity in Concordium Wallet, so the agent\'s account is created there. The board saves its key after a hold and hands it out only after another.'),seg,fieldEl('Name on the board',nm,null),pf,pk);
-  const save=h('button',{class:'pri',type:'button'},'Save on board');save.onclick=async()=>{const errs={};const name=nm.value.trim();if(!LABEL.test(name))errs.name='1 to 16 letters, digits, spaces, dots or dashes';
+  const body=h('div',null,h('p',{class:'note',style:'margin:0 0 16px'},'Concordium accounts come from an identity in Concordium Wallet, so the agent\'s account is created there. The device saves its key after a hold and hands it out only after another.'),seg,fieldEl('Name on the device',nm,null),pf,pk);
+  const save=h('button',{class:'pri',type:'button'},'Save on device');save.onclick=async()=>{const errs={};const name=nm.value.trim();if(!LABEL.test(name))errs.name='1 to 16 letters, digits, spaces, dots or dashes';
     let payload;if(mode==='file'){if(!parsed)errs.file='Choose a wallet export file';else payload={address:parsed.address,key:parsed.key,verifyKey:parsed.verifyKey}}
     else{if(!ADDR.test(ad.value.trim()))errs.address='Paste a Concordium address';if(!/^[0-9a-fA-F]{64}$/.test(key.value.trim()))errs.key='64 hexadecimal characters';payload={address:ad.value.trim(),key:key.value.trim()}}
     if(!showErrors(body,errs))return;save.disabled=true;const j=await post('/keys/import',Object.assign({name},payload));payload=null;key.value='';parsed=null;save.disabled=false;
     if(j.error){showErrors(body,{name:j.error});return}
-    const status=h('p',{class:'note',style:'text-align:center'},'Waiting for a hold on the board…');save.remove();
-    body.replaceChildren(h('p',{class:'note',style:'margin:0;text-align:center'},'The board shows the wallet\'s name, its address and this code. Hold its button if they match; tap to refuse.'),h('div',{class:'big-code'},j.code),status);
+    const status=h('p',{class:'note',style:'text-align:center'},'Waiting for a hold on the device…');save.remove();
+    body.replaceChildren(h('p',{class:'note',style:'margin:0;text-align:center'},'The device shows the wallet\'s name, its address and this code. Hold its button if they match; tap to refuse.'),h('div',{class:'big-code'},j.code),status);
     const t0=Date.now();while(dlg.open&&Date.now()-t0<75000){await new Promise(r=>setTimeout(r,1000));const r=await post('/keys/take',{token:j.token});if(r.state==='waiting')continue;
-      if(r.state==='done'){dlg.close();toast('Wallet saved on the board');poll();return}status.textContent=r.state==='refused'?(r.error||'Refused on the board, or it timed out.'):r.error||'Something went wrong.';return}
-    if(dlg.open)status.textContent='The board did not answer in time.'};
+      if(r.state==='done'){dlg.close();toast('Wallet saved on the device');poll();return}status.textContent=r.state==='refused'?(r.error||'Refused on the device, or it timed out.'):r.error||'Something went wrong.';return}
+    if(dlg.open)status.textContent='The device did not answer in time.'};
   open('Add a wallet',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),save],()=>{key.value='';parsed=null})}
 function keyDialog(address,action){const w=S.wallets.find(x=>x.address===address);if(!w)return;const show=action==='show';
-  const body=h('div',null,h('p',{class:'note',style:'margin:0'},show?'The board will show this request with a code. Hold its button if the code matches, and the key appears here for one minute.':'This deletes the key from the board for good. The account and its funds stay; you need the key from Concordium Wallet to use it again.'),
+  const body=h('div',null,h('p',{class:'note',style:'margin:0'},show?'The device will show this request with a code. Hold its button if the code matches, and the key appears here for one minute.':'This deletes the key from the device for good. The account and its funds stay; you need the key from Concordium Wallet to use it again.'),
     h('dl',{class:'kv',style:'margin:16px 0'},h('dt',null,'Wallet'),h('dd',null,w.name),h('dt',null,'Address'),h('dd',{class:'mono'},address)));
-  const go=h('button',{class:show?'pri':'danger',type:'button'},show?ico('eye'):ico('trash'),show?'Ask the board':'Ask the board to delete');let stop=false,wipe=null;
+  const go=h('button',{class:show?'pri':'danger',type:'button'},show?ico('eye'):ico('trash'),show?'Ask the device':'Ask the device to delete');let stop=false,wipe=null;
   go.onclick=async()=>{go.disabled=true;const j=await post('/keys/request',{action,address});if(j.error){go.disabled=false;toast(j.error);return}
-    const status=h('p',{class:'note',style:'text-align:center'},'Waiting for a hold on the board…');body.replaceChildren(h('p',{class:'note',style:'margin:0;text-align:center'},'The board shows this code. Hold its button if it matches; tap to refuse.'),h('div',{class:'big-code'},j.code),status);go.remove();
+    const status=h('p',{class:'note',style:'text-align:center'},'Waiting for a hold on the device…');body.replaceChildren(h('p',{class:'note',style:'margin:0;text-align:center'},'The device shows this code. Hold its button if it matches; tap to refuse.'),h('div',{class:'big-code'},j.code),status);go.remove();
     const t0=Date.now();while(!stop&&Date.now()-t0<75000){await new Promise(r=>setTimeout(r,1000));const r=await post('/keys/take',{token:j.token});
       if(r.state==='waiting')continue;if(r.state==='shown'&&r.key){let key=r.key;const box=h('div',{class:'secret'},key);
         body.replaceChildren(h('p',{class:'note',style:'margin:0 0 10px'},'The private key of ',h('b',null,w.name),'. Give it only to that agent: whoever has it can spend the wallet\'s funds. It disappears in one minute.'),box,
           h('div',{class:'actions'},h('button',{class:'pri',type:'button',onclick:()=>copy(key,'Key')},ico('copy'),'Copy key'),h('button',{class:'ghost',type:'button',onclick:()=>{const u=URL.createObjectURL(new Blob([key+'\n'],{type:'text/plain'}));const a=h('a',{href:u,download:w.name.replace(/[^A-Za-z0-9-]/g,'-')+'.signkey'});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}},ico('down'),'Download .signkey')));
         wipe=()=>{key='';box.textContent='Hidden'};setTimeout(()=>{if(wipe){wipe();if(dlg.open)dlg.close()}},60000);return}
-      if(r.state==='done'){dlg.close();toast('Key deleted from the board');poll();return}
-      status.textContent=r.state==='refused'?'Refused on the board, or it timed out.':r.state==='expired'?'The minute passed. Ask again.':r.error||'Something went wrong.';return}
-    if(!stop)status.textContent='The board did not answer in time.'};
+      if(r.state==='done'){dlg.close();toast('Key deleted from the device');poll();return}
+      status.textContent=r.state==='refused'?'Refused on the device, or it timed out.':r.state==='expired'?'The minute passed. Ask again.':r.error||'Something went wrong.';return}
+    if(!stop)status.textContent='The device did not answer in time.'};
   open(show?'Show key':'Delete key',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Close'),go],()=>{stop=true;if(wipe)wipe();wipe=null})}
 function review(){const ch=changes(),d=working();
-  const body=h('div',null,h('p',{class:'note',style:'margin:0 0 12px'},'A new permission for 24 hours from now. Spend counters start again at zero. The board pages through it and signs only after your hold; then it publishes the commitment from the owner account (a few test CCD in fees).'),
+  const body=h('div',null,h('p',{class:'note',style:'margin:0 0 12px'},'A new permission for 24 hours from now. Spend counters start again at zero. The device pages through it and signs only after your hold; then it publishes the commitment from the owner account (a few test CCD in fees).'),
     ch.length?h('div',null,ch.map(c=>h('div',{class:'change'},h('span',{class:'chip '+(c.kind==='Removed'?'bad':c.kind==='New'?'ok':'warn')},c.kind),h('span',null,c.text)))):h('div',{class:'change'},h('span',{class:'chip'},'Same'),h('span',null,'Same agents, payees and limits as epoch '+(S.bundle?S.bundle.epoch:'')+'.')));
-  const send=h('button',{class:'pri',type:'button'},ico('check'),'Send to the board');send.onclick=async()=>{send.disabled=true;
+  const send=h('button',{class:'pri',type:'button'},ico('check'),'Send to the device');send.onclick=async()=>{send.disabled=true;
     const j=await post('/renew',{budget:d.budget,agents:d.agents.map(a=>({id:a.id,wallet:a.wallet,badge:Number(a.badge)||0,day:a.day,hold:a.hold,countdown:a.countdown,auto:a.auto,topup:a.topup,payees:a.payees}))});
     if(j.error){send.disabled=false;body.append(h('p',{class:'small',style:'color:var(--bad);margin:12px 0 0'},j.error));return}
-    sentEpoch=j.epoch;dlg.close();toast('Sent. Check the board: about '+j.seconds+' s of pages, then Hold: '+j.code);poll()};
+    sentEpoch=j.epoch;dlg.close();toast('Sent. Check the device: about '+j.seconds+' s of pages, then Hold: '+j.code);poll()};
   open('Review the new permission',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),send])}
 
 // ---- polling
-async function poll(){clearTimeout(poll.t);try{const r=await fetch('/status.json',{cache:'no-store'});S=await r.json();if(offline&&setupAt){setupAt=0;toast('The board is back on Wi-Fi')}offline=false;
+async function poll(){clearTimeout(poll.t);try{const r=await fetch('/status.json',{cache:'no-store'});S=await r.json();if(offline&&setupAt){setupAt=0;toast('The device is back on Wi-Fi')}offline=false;
   if(sentEpoch&&S.bundle&&S.bundle.epoch>=sentEpoch){draft=null;sentEpoch=null;toast('New permission active')}
-  if(!S.wired&&dlg.open)dlg.close();const k=JSON.stringify(Object.assign({},S,{clock:Math.floor((S.clock||0)/60)}));if(k!==lastKey||offline!==wasOffline){lastKey=k;wasOffline=offline;render()}}catch(e){offline=true;if(S&&!wasOffline){wasOffline=true;render()}else{$('mode').className='chip bad';$('mode').textContent='Board offline'}}poll.t=setTimeout(poll,3000)}
+  if(!S.wired&&dlg.open)dlg.close();const k=JSON.stringify(Object.assign({},S,{clock:Math.floor((S.clock||0)/60)}));if(k!==lastKey||offline!==wasOffline){lastKey=k;wasOffline=offline;render()}}catch(e){offline=true;if(S&&!wasOffline){wasOffline=true;render()}else{$('mode').className='chip bad';$('mode').textContent='Device offline'}}poll.t=setTimeout(poll,3000)}
 showTab();poll().then(refreshBalances);setInterval(refreshBalances,30000);
 </script></body></html>)HTML";

@@ -202,7 +202,7 @@ function renderBanner(){const b=$('banner');b.replaceChildren();
   if(offline)b.append(h('div',{class:'banner bad'},ico('alert'),h('div',null,h('b',null,'The board is not reachable.'),h('div',{class:'small muted'},'Check it is powered and on this network. Retrying…'))));
   if(S.pendingCode)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingRenewal?'Renewal for epoch '+S.pendingEpoch:'A new permission')+' is on the board'),
     h('div',{class:'small muted'},'Let every page show. Hold the button only if the last page says the same code. Tap to refuse.')),h('span',{class:'code'},S.pendingCode)));
-  if(S.pendingKey)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingKey.action==='show'?'Show':'Delete')+' the key of '+S.pendingKey.name+'?'),h('div',{class:'small muted'},'Hold only if you asked from this page and the board shows the code in your dialog. Otherwise tap to refuse.'))))}
+  if(S.pendingKey)b.append(h('div',{class:'banner hold'},h('span',{class:'pulse'}),h('div',{style:'flex:1;min-width:220px'},h('b',null,(S.pendingKey.action==='show'?'Show the key of ':S.pendingKey.action==='import'?'Add the key of ':'Delete the key of ')+S.pendingKey.name+'?'),h('div',{class:'small muted'},'Hold only if you asked from this page and the board shows the code in your dialog. Otherwise tap to refuse.'))))}
 function permState(){const b=S.bundle;if(!b)return{label:'None',cls:'bad',big:'No permission',sub:'Payments are blocked until one is active.'};
   if(!S.clock)return{label:'Active',cls:'info',big:'Epoch '+b.epoch,sub:'Waiting for the board\'s clock'};const left=b.expiresAt-S.clock;
   if(left<=0)return{label:'Expired',cls:'bad',big:'Expired',sub:'Epoch '+b.epoch+' ended '+ago(b.expiresAt,S.clock)+'. Payments are blocked until you renew.'};
@@ -325,12 +325,17 @@ function importDialog(){let mode='file',parsed=null;const nm=h('input',{id:'f-na
   const pk=h('div',null,fieldEl('Account address',ad,null),fieldEl('Private key (64 hex characters)',key,'Credential 0, key 0 of that account.'));pk.hidden=true;
   const seg=h('div',{class:'seg',role:'group','aria-label':'How to add the key'},h('button',{type:'button','aria-pressed':'true',onclick:e=>{mode='file';sw(e)}},'From a wallet file'),h('button',{type:'button','aria-pressed':'false',onclick:e=>{mode='paste';sw(e)}},'Paste a key'));
   function sw(e){for(const b of seg.children)b.setAttribute('aria-pressed',b===e.currentTarget);pf.hidden=mode!=='file';pk.hidden=mode!=='paste'}
-  const body=h('div',null,h('p',{class:'note',style:'margin:0 0 16px'},'Concordium accounts come from an identity in Concordium Wallet, so the agent\'s account is created there. The board keeps its key for you and hands it out only after a hold.'),seg,fieldEl('Name on the board',nm,null),pf,pk);
+  const body=h('div',null,h('p',{class:'note',style:'margin:0 0 16px'},'Concordium accounts come from an identity in Concordium Wallet, so the agent\'s account is created there. The board saves its key after a hold and hands it out only after another.'),seg,fieldEl('Name on the board',nm,null),pf,pk);
   const save=h('button',{class:'pri',type:'button'},'Save on board');save.onclick=async()=>{const errs={};const name=nm.value.trim();if(!LABEL.test(name))errs.name='1 to 16 letters, digits, spaces, dots or dashes';
     let payload;if(mode==='file'){if(!parsed)errs.file='Choose a wallet export file';else payload={address:parsed.address,key:parsed.key,verifyKey:parsed.verifyKey}}
     else{if(!ADDR.test(ad.value.trim()))errs.address='Paste a Concordium address';if(!/^[0-9a-fA-F]{64}$/.test(key.value.trim()))errs.key='64 hexadecimal characters';payload={address:ad.value.trim(),key:key.value.trim()}}
     if(!showErrors(body,errs))return;save.disabled=true;const j=await post('/keys/import',Object.assign({name},payload));payload=null;key.value='';parsed=null;save.disabled=false;
-    if(j.error){showErrors(body,{name:j.error});return}dlg.close();toast('Wallet saved on the board');poll()};
+    if(j.error){showErrors(body,{name:j.error});return}
+    const status=h('p',{class:'note',style:'text-align:center'},'Waiting for a hold on the board…');save.remove();
+    body.replaceChildren(h('p',{class:'note',style:'margin:0;text-align:center'},'The board shows the wallet\'s name, its address and this code. Hold its button if they match; tap to refuse.'),h('div',{class:'big-code'},j.code),status);
+    const t0=Date.now();while(dlg.open&&Date.now()-t0<75000){await new Promise(r=>setTimeout(r,1000));const r=await post('/keys/take',{token:j.token});if(r.state==='waiting')continue;
+      if(r.state==='done'){dlg.close();toast('Wallet saved on the board');poll();return}status.textContent=r.state==='refused'?(r.error||'Refused on the board, or it timed out.'):r.error||'Something went wrong.';return}
+    if(dlg.open)status.textContent='The board did not answer in time.'};
   open('Add a wallet',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),save],()=>{key.value='';parsed=null})}
 function keyDialog(address,action){const w=S.wallets.find(x=>x.address===address);if(!w)return;const show=action==='show';
   const body=h('div',null,h('p',{class:'note',style:'margin:0'},show?'The board will show this request with a code. Hold its button if the code matches, and the key appears here for one minute.':'This deletes the key from the board for good. The account and its funds stay; you need the key from Concordium Wallet to use it again.'),

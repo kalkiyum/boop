@@ -224,7 +224,7 @@ enum class RequestKind { Idle, Demo, Payment, Bundle, Settings, Key };
 // from the wired status page. The page shows a code; the board shows the same
 // code, the wallet's name and full address, and acts only after a hold. A
 // shown key is handed once, within a minute, to the page holding the token.
-enum class KeyAction : uint8_t { Show, Delete };
+enum class KeyAction : uint8_t { Show, Delete, Import };
 enum class KeyState : uint8_t { None, Waiting, Granted, Refused, Done };
 struct KeyRequest {
   KeyAction action;
@@ -234,7 +234,22 @@ struct KeyRequest {
   char token[33];
   char address[51];
   uint32_t grantedAt;
+  // Import only: held in RAM until the hold (or refusal), then wiped.
+  char name[17];
+  uint8_t addressBytes[32];
+  uint8_t seed[32];
+  uint8_t verify[32];
+  bool hasVerify;
+  const char *error;
 } keyRequest = {};
+
+void wipeKeySeed() {
+  volatile uint8_t *wipe = keyRequest.seed;
+  for (size_t i = 0; i < sizeof(keyRequest.seed); ++i) wipe[i] = 0;
+}
+const char *keyActionWord(KeyAction action) {
+  return action == KeyAction::Show ? "show" : action == KeyAction::Delete ? "delete" : "import";
+}
 constexpr uint32_t KEY_GRANT_MS = 60000;
 char proposedSsid[33] = {}; // Settings: a network proposed on the setup hotspot
 char proposalCode[5] = {};
@@ -1112,7 +1127,7 @@ const char *requestName() {
     case RequestKind::Bundle: return "bundle";
     case RequestKind::Demo: return "demo";
     case RequestKind::Settings: return "wifi change";
-    case RequestKind::Key: return keyRequest.action == KeyAction::Show ? "show key" : "delete key";
+    case RequestKind::Key: return keyRequest.action == KeyAction::Show ? "show key" : keyRequest.action == KeyAction::Delete ? "delete key" : "add key";
     default: return "idle";
   }
 }
@@ -1120,7 +1135,7 @@ const char *requestName() {
 // The board's status page data (web_page.cpp). Public facts only.
 void webStatusJson(String &out) {
   JsonDocument doc;
-  char text[51];
+  char text[65]; // fits a 32-byte hex key (64 + 1) and a base58 address
   doc["key"] = paymentKeyReady;
   doc["display"] = displayReady;
   doc["wifi"] = wifiState();
@@ -1144,8 +1159,8 @@ void webStatusJson(String &out) {
   }
   if (pending && requestKind == RequestKind::Key) {
     JsonObject k = doc["pendingKey"].to<JsonObject>();
-    k["action"] = keyRequest.action == KeyAction::Show ? "show" : "delete";
-    k["name"] = walletAt(keyRequest.slot).name;
+    k["action"] = keyActionWord(keyRequest.action);
+    k["name"] = keyRequest.action == KeyAction::Import ? keyRequest.name : walletAt(keyRequest.slot).name;
   }
   {
     JsonObject limits = doc["limits"].to<JsonObject>();
@@ -1278,17 +1293,17 @@ void drawScreen() {
   }
   if (requestKind == RequestKind::Key) {
     char line[40];
-    const WalletInfo &wallet = walletAt(keyRequest.slot);
-    snprintf(line, sizeof(line), "%s KEY? %s", keyRequest.action == KeyAction::Show ? "SHOW" : "DELETE", keyRequest.code);
+    const bool adding = keyRequest.action == KeyAction::Import;
+    snprintf(line, sizeof(line), "%s KEY? %s", keyRequest.action == KeyAction::Show ? "SHOW" : adding ? "ADD" : "DELETE", keyRequest.code);
     oled.drawStr(0, 10, line);
     oled.setFont(u8g2_font_5x7_tf);
-    snprintf(line, sizeof(line), "Wallet: %.16s", wallet.name);
+    snprintf(line, sizeof(line), "Wallet: %.16s", adding ? keyRequest.name : walletAt(keyRequest.slot).name);
     oled.drawStr(0, 21, line);
     snprintf(line, sizeof(line), "%.25s", keyRequest.address);
     oled.drawStr(0, 30, line);
     snprintf(line, sizeof(line), "%.25s", keyRequest.address + 25);
     oled.drawStr(0, 38, line);
-    oled.drawStr(0, 49, keyRequest.action == KeyAction::Show ? "Same code on the page?" : "Gone for good. Same code?");
+    oled.drawStr(0, 49, keyRequest.action == KeyAction::Delete ? "Gone for good. Same code?" : "Same code on the page?");
     oled.setFont(u8g2_font_6x10_tf);
     oled.drawStr(0, 61, holdTracking ? "Keep holding" : "Hold=YES   Tap=NO");
     oled.sendBuffer();
@@ -1392,6 +1407,7 @@ void cancelRequest(const char *reason, RecordState state = RecordState::Aborted)
   }
   if (requestKind == RequestKind::Key) {
     keyRequest.state = KeyState::Refused;
+    wipeKeySeed();
     requestKind = RequestKind::Idle;
     finishRequest(reason);
     return;
@@ -1740,26 +1756,58 @@ bool parseKeyBody(const String &body, JsonDocument &in) {
   return body.length() <= 1024 && !deserializeJson(in, body) && in.is<JsonObject>();
 }
 
+// Starts a key request: code, token, pending hold on the board.
+void startKeyRequest(KeyAction action, JsonDocument &out) {
+  keyRequest.action = action;
+  keyRequest.state = KeyState::Waiting;
+  keyRequest.error = nullptr;
+  snprintf(keyRequest.code, sizeof(keyRequest.code), "%04lu", static_cast<unsigned long>(esp_random() % 10000UL));
+  uint8_t token[16];
+  esp_fill_random(token, sizeof(token));
+  hexEncode(token, sizeof(token), keyRequest.token);
+  requestKind = RequestKind::Key;
+  setPending(true);
+  requestReleased = false;
+  holdTracking = false;
+  requestedAt = millis();
+  logPrintf("BOOP_PENDING key %s %s\n", keyActionWord(action), keyRequest.address);
+  drawScreen();
+  out["ok"] = true;
+  out["code"] = keyRequest.code;
+  out["token"] = keyRequest.token;
+}
+
 // POST /keys/import {"name","address","key"(64 hex),"verifyKey"(64 hex, optional)}.
-// Storing a key moves no funds and needs no hold; showing or deleting one does.
+// Stored only after a hold on the board, which shows the name, the address
+// and the code the asking page shows: wired is not proof of who asked.
 bool webKeyImport(const String &body, String &reply) {
   JsonDocument out, in;
-  auto done = [&](const char *error) { if (error) out["error"] = error; else out["ok"] = true; serializeJson(out, reply); return !error; };
-  if (!usbWired()) return done("Read-only: plug the board into a computer (its USB port, not COM) to change anything");
-  if (!parseKeyBody(body, in)) return done("Bad request");
-  uint8_t address[32], seed[32], verify[32];
-  if (!base58ToAccount(in["address"] | "", address)) return done("The address is not a Concordium address");
-  if (!memcmp(address, ENROLLED_SENDER, 32)) return done("That is the owner account: its key never goes on the board");
+  auto fail = [&](const char *error) { out["error"] = error; serializeJson(out, reply); return false; };
+  if (const char *problem = keyProblem()) return fail(problem);
+  if (!parseKeyBody(body, in)) return fail("Bad request");
+  uint8_t address[32];
+  const char *addressText = in["address"] | "";
+  if (!base58ToAccount(addressText, address)) return fail("The address is not a Concordium address");
+  if (!memcmp(address, ENROLLED_SENDER, 32)) return fail("That is the owner account: its key never goes on the board");
+  if (walletFind(address) >= 0) return fail("This wallet is already on the board");
+  size_t used = 0;
+  for (size_t i = 0; i < WALLET_SLOTS; ++i) used += walletAt(i).used ? 1 : 0;
+  if (used >= WALLET_SLOTS) return fail("The board holds 6 wallets at most: delete one first");
+  const char *name = in["name"] | "";
+  const size_t nameLength = strlen(name);
+  if (nameLength < 1 || nameLength > 16) return fail("Name: 1 to 16 letters, digits, spaces, dots or dashes");
   const char *keyText = in["key"] | "";
-  if (strlen(keyText) != 64 || !parseHex(keyText, 64, seed, 32)) return done("The key is 64 hexadecimal characters");
   const char *verifyText = in["verifyKey"] | "";
-  const bool hasVerify = strlen(verifyText) == 64 && parseHex(verifyText, 64, verify, 32);
-  if (strlen(verifyText) && !hasVerify) return done("The public key in the file is unreadable");
-  const char *error = walletImport(in["name"] | "", address, seed, hasVerify ? verify : nullptr);
-  volatile uint8_t *wipe = seed;
-  for (size_t i = 0; i < sizeof(seed); ++i) wipe[i] = 0;
-  if (!error) logPrintf("BOOP_KEY imported %s\n", in["address"] | "");
-  return done(error);
+  keyRequest = {};
+  if (strlen(keyText) != 64 || !parseHex(keyText, 64, keyRequest.seed, 32)) { wipeKeySeed(); return fail("The key is 64 hexadecimal characters"); }
+  keyRequest.hasVerify = strlen(verifyText) == 64 && parseHex(verifyText, 64, keyRequest.verify, 32);
+  if (strlen(verifyText) && !keyRequest.hasVerify) { wipeKeySeed(); return fail("The public key in the file is unreadable"); }
+  memcpy(keyRequest.addressBytes, address, 32);
+  snprintf(keyRequest.name, sizeof(keyRequest.name), "%s", name);
+  snprintf(keyRequest.address, sizeof(keyRequest.address), "%s", addressText);
+  startKeyRequest(KeyAction::Import, out);
+  serializeJson(out, reply);
+  return true;
 }
 
 // POST /keys/request {"action":"show"|"delete","address"}: asks for a hold on
@@ -1776,24 +1824,9 @@ bool webKeyRequest(const String &body, String &reply) {
   const char *action = in["action"] | "";
   if (strcmp(action, "show") && strcmp(action, "delete")) return fail("Bad request");
   keyRequest = {};
-  keyRequest.action = !strcmp(action, "show") ? KeyAction::Show : KeyAction::Delete;
-  keyRequest.state = KeyState::Waiting;
   keyRequest.slot = slot;
-  snprintf(keyRequest.code, sizeof(keyRequest.code), "%04lu", static_cast<unsigned long>(esp_random() % 10000UL));
-  uint8_t token[16];
-  esp_fill_random(token, sizeof(token));
-  hexEncode(token, sizeof(token), keyRequest.token);
   accountToBase58(address, keyRequest.address);
-  requestKind = RequestKind::Key;
-  setPending(true);
-  requestReleased = false;
-  holdTracking = false;
-  requestedAt = millis();
-  logPrintf("BOOP_PENDING key %s %s\n", action, keyRequest.address);
-  drawScreen();
-  out["ok"] = true;
-  out["code"] = keyRequest.code;
-  out["token"] = keyRequest.token;
+  startKeyRequest(!strcmp(action, "show") ? KeyAction::Show : KeyAction::Delete, out);
   serializeJson(out, reply);
   return true;
 }
@@ -1808,7 +1841,10 @@ bool webKeyTake(const String &body, String &reply) {
     return false;
   }
   if (keyRequest.state == KeyState::Waiting) return answer("waiting");
-  if (keyRequest.state == KeyState::Refused) return answer("refused");
+  if (keyRequest.state == KeyState::Refused) {
+    if (keyRequest.error) out["error"] = keyRequest.error;
+    return answer("refused");
+  }
   if (keyRequest.state == KeyState::Done) return answer("done");
   if (keyRequest.state != KeyState::Granted) return answer("refused");
   if (!usbWired() || millis() - keyRequest.grantedAt > KEY_GRANT_MS) { keyRequest.state = KeyState::Refused; return answer("expired"); }
@@ -1946,12 +1982,17 @@ void approveRequest() {
       keyRequest.state = KeyState::Granted;
       keyRequest.grantedAt = millis();
       signStatus = "Key on the page 1 min";
+    } else if (keyRequest.action == KeyAction::Import) {
+      keyRequest.error = walletImport(keyRequest.name, keyRequest.addressBytes, keyRequest.seed, keyRequest.hasVerify ? keyRequest.verify : nullptr);
+      wipeKeySeed();
+      keyRequest.state = keyRequest.error ? KeyState::Refused : KeyState::Done;
+      signStatus = keyRequest.error ? "Key not saved" : "Key saved";
     } else {
       const bool deleted = walletDelete(keyRequest.slot);
       keyRequest.state = deleted ? KeyState::Done : KeyState::Refused;
       signStatus = deleted ? "Key deleted" : "Delete failed";
     }
-    logPrintf("BOOP_KEY %s %s\n", keyRequest.action == KeyAction::Show ? "shown" : "deleted", keyRequest.address);
+    logPrintf("BOOP_KEY %s %s\n", keyRequest.action == KeyAction::Show ? "shown" : keyRequest.action == KeyAction::Delete ? "deleted" : (keyRequest.error ? "import-failed" : "imported"), keyRequest.address);
     drawScreen();
     return;
   }

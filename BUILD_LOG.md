@@ -590,5 +590,89 @@ Git branch and delivery status (verify with Git):
 - Follow-up security finding fixed: a veto settles on the raw button edge, and the
   debounced press that followed looked like an idle press and refilled the
   countdowns. A press now counts as idle only after 300 ms of stable release with
-  no request waiting. Flashed; the physical check (veto, then `countdowns=0`) is
-  still to do.
+  no request waiting, also when a request starts and ends within one loop.
+- Physical check of that fix: **not proven yet**. A tap shorter than the 35 ms
+  debounce vetoed and left `countdowns=0`, but no debounced press followed, so the
+  bug's path was not exercised (`…-veto-gate-short-tap.txt`). In the repeat nobody
+  pressed and the test script let the countdown run out, so **the device signed a
+  real 0.1 CCD payment** although the user had been told nothing could be paid
+  (`…-veto-gate-not-vetoed-signed.txt`). The user confirmed they had not pressed.
+  It was never submitted, had no sponsor signature and expired: owner nonce 14 and
+  balance unchanged in a finalized read at 20:07:19 UTC, after the expiry. The
+  device keeps the 0.1 CCD counted (spend 0.6, researcher's day cap used up) and
+  its last signed nonce is 14, so the next payment at nonce 14 is hold-only. The
+  script now cancels after 10 s. Repeat the check with epoch 5.
+
+## 2026-12-04 — M5 dashboard and anchored audit log
+
+- `packages/concordium/src/audit.ts` (hash chain, 4 tests), `audit:anchor`,
+  `audit:verify`, supervisor `GET /` and `GET /state` (read-only, host check, CSP,
+  text-only rendering). Removed the never-set `failed` supervisor status.
+- Live: log of 8 entries anchored (`33d5b3b9…`), verified against the chain
+  including the three payments; changed and shortened copies are refused. A
+  0.1 CCD request was refused by the board itself (`agent_budget`), no press.
+- The page flagged device 0.6 against host 0.5 CCD, the signature from the failed
+  veto-gate run, correctly.
+- 68 host tests, both firmware profiles build.
+
+## 2026-12-04 — M6 attack demo and trust document
+
+- Review finding fixed: the dashboard's anchor cache was keyed on the transaction
+  alone; now on transaction and anchored data.
+- `npm run attack`: 13 compromised-host attacks refused by the board, 10
+  malicious-agent attacks refused by the supervisor or the board; owner nonce 14
+  before and after (`docs/evidence/2026-12-04-attack-demo.json`). The first run
+  failed only because the board was unplugged; the script now stops when the
+  board is missing. Impersonating `sim-shopper` gave HTTP 500 (wallet not on
+  chain); now refused as `bad_agent_signature`, with a test (69 host tests).
+- `docs/TRUST.md`. Audit log re-anchored with the new live entries.
+
+## 2026-12-04 — M7 preparation
+
+- Clean-install rehearsal from a fresh clone of `m5-dashboard`: `npm ci`, check,
+  69 tests, demo, both firmware profiles build. History scanned for the three
+  local secret keys: none.
+- `docs/DEMO.md`, `docs/VIDEO.md`, `docs/SUBMISSION.md` (draft), and
+  `policies/demo-epoch-5.json` for the next activation.
+
+## 2026-12-05 — Wi-Fi link and live demo dashboard
+
+User asked for Wi-Fi as well as USB, a smooth demo and a full onboarding UI
+(two days to submission). Chose: board joins the owner's Wi-Fi.
+
+- Firmware `wifi_link.cpp`: joins the stored network, listens for the host's UDP
+  beacon (port 4023), connects to it (TCP 4022) only while nothing is pending.
+  Handshake: board nonce, host nonce and HMAC proof, board proof; session key
+  from the pairing key. Frames `F seq line tag`, tag = HMAC(session, dir | seq |
+  line)[0..16]; a bad tag, sequence or line ends the link. Host pings every 2 s;
+  either side drops a silent peer. `wifi-*` commands only over USB. `state`
+  now reports `newest` epoch and `wifi`. OLED line 2: `Key ok. WiFi <state>`.
+- First build failed: `link` clashes with POSIX `link()`, `LINE_MAX` with a libc
+  macro; renamed.
+- Host: `scripts/transport.ts` (USB, Wi-Fi, relay), `DeviceLink` over any of them
+  (USB preferred; switches only between exchanges; payment key checked on every
+  new link). Supervisor lends the board over `.boop-state/device.sock` (0600) and
+  refuses agent requests meanwhile; reloads newer bundle files; dashboard
+  actions (`POST /action`, exact Origin + `X-Boop` header) run the existing
+  scripts as child processes. `bundle:activate`, `agent:topup`, `attack host`
+  take `supervisor`. `serial-bundle.py` no longer used by activation.
+- `npm run demo:live`, `npm run wifi:pair` (password typed by the user, hidden).
+- Tests: 74 pass (5 new for the Wi-Fi protocol). `firmware/test-native/check.sh`:
+  the firmware's HMAC code built natively agrees with the host.
+- Flashed. Over USB: keys, records and epoch-4 counters intact; `wifi=off`.
+  Dashboard checked in Chrome; hacked-laptop attack run from the page through the
+  relay: 13/13 blocked, owner nonce unchanged at 14.
+- Not done: Wi-Fi on a real network (needs the user to pair), paid steps from the
+  page (need epoch 5).
+- Security review finding (fixed): `wifi:pair` through the relay would have sent
+  the `wifi-set` line, with the password, over Wi-Fi (tagged, not encrypted)
+  whenever the supervisor's active link was Wi-Fi; the board then refuses it,
+  but too late. Now `wifi:pair` refuses unless the link is USB, and the Wi-Fi
+  transport never sends a `wifi-` line (test added).
+- Commit review findings (fixed, reflashed): (1) a frame such as `F 01 <tag>`
+  made the payload length negative and read out of bounds before the tag check
+  (reachable only on an authenticated or relayed link); the sequence is now plain
+  decimal ending before the tag. (2) Unsigned beacons let anyone on the network
+  steer the board to the wrong host (denial of service); beacons now carry an
+  HMAC with the pairing key over port and sender IP, and the IP must match.
+  Native check extended to the beacon tag; 75 tests pass; USB re-verified.

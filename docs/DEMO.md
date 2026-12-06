@@ -1,0 +1,111 @@
+# Running the Boop demo
+
+Concordium testnet only. Times are for a prepared machine.
+
+## 1. Hardware (15 minutes)
+
+ESP32-S3 N16R8, a 128×64 I2C OLED (SH1106 or SSD1306) and one tactile button.
+Wiring is in `firmware/README.md`: OLED SDA→GPIO8, SCL→GPIO9, 3V3 and GND;
+button between GPIO4 and GND. Solder or seat the OLED wires firmly: loose
+SDA/SCL caused most bring-up failures here.
+
+```sh
+python3 -m venv .venv && .venv/bin/python -m pip install platformio==6.1.18
+.venv/bin/pio run -d firmware -e boop-sh1106 -t upload --upload-port /dev/cu.YOUR_PORT
+```
+
+Use `boop-ssd1306` if the screen stays blank or shifted.
+
+## 2. Software (5 minutes)
+
+Node 22: `npm ci && npm run check && npm test && npm run demo`. The demo runs
+without hardware or network access.
+
+## 3. Your own testnet identities (once, about an hour)
+
+This repository is set up for the author's board and accounts. To use your own:
+
+1. Owner account: a throwaway testnet account. Add the board's payment key
+   (`payment-key` over serial) as a second key on it; see
+   `docs/DEVICE_ENROLLMENT.md` and `npm run enroll:device`. Put the account and
+   key in `OWNER_ACCOUNT` and `DEVICE_KEY` in
+   `packages/concordium/src/bundle-file.ts`.
+2. Sponsor/publisher account: put its address in `config/testnet.json`
+   (`sponsor`, `payTo`) and in `PUBLISHER` in `scripts/bundle-activate.ts`. Save its
+   key as `~/boop-secrets/B.signkey`.
+3. Agent: mint a CIS-8004 badge and bind a wallet with `npm run agent:register`
+   (see `docs/INTEGRATIONS.md`). Save the wallet key as `~/boop-secrets/W.signkey`
+   and set `config/testnet.json` → `agents`.
+
+Keys only ever live in `~/boop-secrets/` and are read by the one process that
+needs each key. The supervisor holds none.
+
+## 4. The live demo (one command)
+
+```sh
+npm run demo:live            # board on USB (auto-detected), Wi-Fi too if paired
+npm run demo:live -- wifi    # Wi-Fi only
+```
+
+It starts the paid data service and the supervisor and opens the dashboard at
+http://127.0.0.1:4021. Ctrl-C stops both.
+
+- **Setup tab:** a checklist read live from the board and the chain: board
+  connected (USB / Wi-Fi), device key on the owner account, Wi-Fi pairing, agent
+  identity (CIS-8004 badge and Agent Card), daily permission, agent wallet
+  balance, seller running. Steps that can run from the page have a button.
+- **Live demo tab:** numbered steps, each a button. The right side shows what the
+  board is asking (countdown, hold, permission review), the step's output, and
+  the result with an explorer link.
+
+| Step | Board | Chain |
+| --- | --- | --- |
+| Sign today's permission | Pages through every limit; hold | RegisterData commitment |
+| Fund the agent wallet | Hold | Owner → agent wallet |
+| Buy 0.05 CCD report | Not asked | Agent wallet → seller |
+| Buy 0.1 CCD parameters | 15 s countdown; tap vetoes | Owner → seller, or nothing |
+| Buy 0.3 CCD validators | Hold approves; tap declines | Owner → seller, or nothing |
+| Attack: malicious agent | Never asked | Nothing moves |
+| Attack: hacked laptop | Refuses every command | Nothing moves |
+| Anchor the audit log | — | RegisterData |
+
+Unplug the board and click a 0.1 or 0.3 purchase: it is refused, never queued.
+After a boot, a veto or a decline, the next countdown-sized payment needs a
+hold; tap the button once while idle to allow countdowns again.
+
+## 5. Wi-Fi (optional)
+
+The board never uses the internet: it joins your Wi-Fi only to reach this
+laptop, which reads the chain and submits what the board signed. With the board
+on USB and the demo running, in your own terminal:
+
+```sh
+npm run wifi:pair -- supervisor "Your Wi-Fi name"   # asks the password without echo
+```
+
+(With nothing else running, use `auto` or the port instead of `supervisor`.) The
+board stores the network and a random pairing key; the laptop keeps the key in
+`~/boop-secrets/wifi-pair.key`. The OLED's second line shows `WiFi joining`,
+`waiting` (no host found) or `linked`. Afterwards a power bank is enough. USB is
+used whenever both are up. Wi-Fi settings change only over USB
+(`npm run wifi:pair -- auto --clear` forgets them). The laptop and board must be
+on the same network, and the network must allow devices to reach each other
+(guest networks often do not); macOS may ask to allow incoming connections for
+node.
+
+## 6. Commands without the dashboard
+
+Each script takes `supervisor` (borrow the board from the running supervisor,
+over USB or Wi-Fi) or a port (supervisor stopped):
+
+```sh
+npm run bundle:activate -- supervisor policies/demo-epoch-5.json
+npm run agent:topup -- supervisor docs/evidence/DATE-bundle-epoch-5.json researcher
+npm run agent:buy -- BUNDLE researcher chain-parameters
+npm run attack -- agent BUNDLE
+npm run attack -- host supervisor BUNDLE
+npm run audit:anchor && npm run audit:verify
+```
+
+The dashboard writes each new permission to `.boop-state/policies/epoch-N.json`,
+one above the highest epoch the board or laptop has seen.

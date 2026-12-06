@@ -32,7 +32,7 @@ The demo only classifies payment scenarios. It does not connect to a device, mov
 
 ## Current status
 
-Milestones 1 to 4 are complete on Concordium testnet, with evidence in `docs/evidence/` and `firmware/diagnostics/`: device key enrollment, signed permission bundles anchored on chain, an agent with a CIS-8004 badge buying a paid service (x402), and device-controlled owner payments with a countdown, physical veto, hold approval, durable request records and per-agent and fleet caps. Remaining: M5 dashboard and anchored audit log, M6 attack demo, M7 submission. See `docs/MILESTONES.md`.
+Milestones 1 to 4 are complete on Concordium testnet, with evidence in `docs/evidence/` and `firmware/diagnostics/`: device key enrollment, signed permission bundles anchored on chain, an agent with a CIS-8004 badge buying a paid service (x402), and device-controlled owner payments with a countdown, physical veto, hold approval, durable request records and per-agent and fleet caps. M5 adds a local dashboard (http://127.0.0.1:4021 while the supervisor runs) and an audit log anchored on chain. M6 adds a repeatable attack demo (`npm run attack`) and `docs/TRUST.md`. To run the demo: `npm run demo:live`, then follow the dashboard (`docs/DEMO.md`). The board connects over USB or, once paired, over Wi-Fi. Remaining: M7 video and submission. See `docs/MILESTONES.md`.
 
 Owner payments go through the supervisor, which holds the serial port and no key. With a device and an activated bundle: `npm run seller`, `npm run supervisor -- PORT BUNDLE.json`, then `npm run agent:buy -- BUNDLE.json AGENT [SERVICE]`.
 

@@ -7,6 +7,7 @@
 #include <SHA256.h>
 #include <esp_system.h>
 #include <bootloader_random.h>
+#include "wifi_link.h"
 
 // Keep diagnostics accessible through either board USB connector.
 void logPrintf(const char *format, ...) {
@@ -17,6 +18,7 @@ void logPrintf(const char *format, ...) {
   va_end(args);
   Serial0.print(message);
   if (Serial) Serial.print(message);
+  wifiOutput(message);
 }
 
 void logLine(const char *message) { logPrintf("%s\n", message); }
@@ -193,6 +195,11 @@ uint8_t countdownsLeft = 0;
 constexpr uint32_t IDLE_MS = 300;
 bool pressAnswers = true;
 uint32_t pressAnswersAt = 0;
+void setPending(bool value) {
+  pending = value;
+  pressAnswers = true; // Also when a request starts and ends between two loops.
+  pressAnswersAt = millis();
+}
 // Any falling edge, even one shorter than a screen update, vetoes a countdown.
 volatile bool vetoEdge = false;
 void IRAM_ATTR onButtonEdge() { vetoEdge = true; }
@@ -795,7 +802,8 @@ void drawScreen() {
   if (requestKind == RequestKind::Idle) {
     char line[32], left[16], total[16];
     oled.drawStr(0, 10, "BOOP / TESTNET");
-    oled.drawStr(0, 22, paymentKeyReady ? "Payment key ready" : "Payment key missing");
+    snprintf(line, sizeof(line), "%s WiFi %s", paymentKeyReady ? "Key ok." : "NO KEY.", wifiState());
+    oled.drawStr(0, 22, line);
     if (bundleActive) {
       snprintf(line, sizeof(line), "Bundle epoch %llu", static_cast<unsigned long long>(active.epoch));
       oled.drawStr(0, 34, line);
@@ -824,7 +832,7 @@ void drawScreen() {
 
 // End the current request with a visible reason.
 void finishRequest(const char *reason) {
-  pending = false;
+  setPending(false);
   requestReleased = false;
   signStatus = reason;
   logPrintf("BOOP_STATUS %s\n", reason);
@@ -875,7 +883,7 @@ const char *paymentProblem() {
 }
 
 void approvePayment() {
-  pending = false; // Consume before signing: holds cannot sign twice.
+  setPending(false); // Consume before signing: holds cannot sign twice.
   if (const char *problem = paymentProblem()) { settleRequest(RecordState::Aborted, problem); return; }
   // Reserve durably before a signature exists: after this write the request
   // can only ever produce this one signature.
@@ -913,7 +921,7 @@ void approvePayment() {
 
 // Store the reviewed bundle, start its epoch's spend at zero, then sign it.
 void approveBundle() {
-  pending = false;
+  setPending(false);
   if (staged.epoch <= newest.epoch) { finishRequest("Bundle superseded"); return; }
   staged.format = BUNDLE_FORMAT;
   Preferences prefs;
@@ -967,7 +975,7 @@ void approveRequest() {
   char message[180];
   const int length = snprintf(message, sizeof(message),
       "[\"boop:hardware-demo:v1\",\"testnet\",\"CCD\",\"data-service\",\"50000\",\"%s\"]", challenge);
-  pending = false; // Consume before signing: holds cannot sign twice.
+  setPending(false); // Consume before signing: holds cannot sign twice.
   uint8_t signature[64];
   Ed25519::sign(signature, privateKey, publicKey, message, length);
   char encoded[129];
@@ -999,10 +1007,11 @@ void handleCommand(const char *line) {
   } else if (strcmp(line, "state") == 0) {
     unsigned used = 0;
     for (const Record &record : records) used += record.state != RecordState::Free && record.epoch == active.epoch;
-    logPrintf("BOOP_STATE epoch=%llu spent=%llu budget=%llu nonce=%llu pending=%d countdowns=%u records=%u/%u display=%d ok=%d\n",
+    logPrintf("BOOP_STATE epoch=%llu spent=%llu budget=%llu nonce=%llu pending=%d countdowns=%u records=%u/%u display=%d ok=%d newest=%llu wifi=%s\n",
               static_cast<unsigned long long>(active.epoch), static_cast<unsigned long long>(spend.total),
               static_cast<unsigned long long>(active.totalBudget), static_cast<unsigned long long>(lastSignedNonce),
-              pending, countdownsLeft, used, static_cast<unsigned>(MAX_RECORDS), displayReady, recordsOk);
+              pending, countdownsLeft, used, static_cast<unsigned>(MAX_RECORDS), displayReady, recordsOk,
+              static_cast<unsigned long long>(newest.epoch), wifiState());
     for (size_t i = 0; bundleActive && i < active.leafCount; ++i)
       logPrintf("BOOP_AGENT %s spent=%llu day=%llu\n", active.agents[i].agentId,
                 static_cast<unsigned long long>(spend.agent[i]), static_cast<unsigned long long>(active.agents[i].dailyCap));
@@ -1084,7 +1093,7 @@ void handleCommand(const char *line) {
     buildEnvelope(staged);
     computeChanges();
     requestKind = RequestKind::Bundle;
-    pending = true;
+    setPending(true);
     requestReleased = false;
     holdTracking = false;
     requestedAt = millis();
@@ -1183,7 +1192,7 @@ void handleCommand(const char *line) {
     payment = request;
     requestKind = RequestKind::Payment;
     paymentOutcome = PaymentOutcome::None;
-    pending = true;
+    setPending(true);
     requestReleased = false;
     holdTracking = false;
     linkSeen = false;
@@ -1229,7 +1238,7 @@ void handleCommand(const char *line) {
     if (!keyReady || !displayReady) { logLine("BOOP_ERROR unavailable"); return; }
     memcpy(challenge, nonce, 65);
     requestKind = RequestKind::Demo;
-    pending = true;
+    setPending(true);
     requestReleased = false;
     holdTracking = false;
     requestedAt = millis();
@@ -1243,14 +1252,14 @@ void handleCommand(const char *line) {
 // Separate bounded buffers prevent two USB interfaces combining commands.
 struct CommandBuffer { char data[512] = {}; size_t length = 0; bool overflow = false; };
 CommandBuffer uartCommand, usbCommand;
-void readCommands(Stream &port, CommandBuffer &buffer) {
+void readCommands(Stream &port, CommandBuffer &buffer) { // USB only: Wi-Fi has its own reader
   unsigned budget = 96; // Keep button/expiry polling responsive under serial flooding.
   while (port.available() && budget--) {
     const char c = port.read();
     if (c == '\n') {
       if (!buffer.overflow) {
         buffer.data[buffer.length] = 0;
-        handleCommand(buffer.data);
+        if (!wifiUsbCommand(buffer.data)) handleCommand(buffer.data);
       } else logLine("BOOP_ERROR line_too_long");
       buffer.length = 0;
       buffer.overflow = false;
@@ -1373,11 +1382,14 @@ void setup() {
   } else {
     logLine("Expected one OLED at 0x3C/0x3D; check wiring. Button test remains active.");
   }
+  // After the keys exist: their entropy was gathered before any radio started.
+  wifiBegin();
 }
 
 void loop() {
   readCommands(Serial0, uartCommand);
   readCommands(Serial, usbCommand);
+  wifiLoop(!pending);
   const uint32_t now = millis();
   if (pending) { pressAnswers = true; pressAnswersAt = now; }
   const bool sampled = digitalRead(BUTTON_PIN) == LOW;

@@ -45,3 +45,13 @@ export async function checkCommitment(client: ConcordiumGRPCNodeClient, transact
   return summary?.type === 'accountTransaction' && 'transactionType' in summary &&
     summary.transactionType === 'registerData' && summary.dataRegistered.data === data.toString('hex');
 }
+
+/** As above, and sent by `publisher`: nobody else's copy counts as this log's anchor. Node errors are "not proven". */
+export async function checkAnchor(client: ConcordiumGRPCNodeClient, publisher: string, transactionHash: string, data: Buffer): Promise<boolean> {
+  if (!/^[0-9a-f]{64}$/.test(transactionHash)) return false;
+  const status = await client.getBlockItemStatus(TransactionHash.fromHexString(transactionHash)).catch(() => undefined);
+  if (status?.status !== 'finalized') return false;
+  const summary = status.outcome.summary;
+  return summary?.type === 'accountTransaction' && 'transactionType' in summary && summary.transactionType === 'registerData' &&
+    summary.dataRegistered.data === data.toString('hex') && AccountAddress.toBase58(summary.sender) === publisher;
+}

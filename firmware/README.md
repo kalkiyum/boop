@@ -57,6 +57,27 @@ The display is listed as SH1106 or SSD1306. The default profile selects SH1106, 
 
 Basic OLED/button checks were user-confirmed November 25. Held-at-boot and disconnected-display edge checks remain pending. Device signing has separate acceptance below. Do not enable secure-boot eFuses or export private keys during bring-up.
 
+## Wi-Fi link (December 5)
+
+A second host link next to USB (`src/wifi_link.cpp`). USB-only commands:
+
+- `wifi-set <ssid hex> <password hex or -> <pairing key, 64 hex>`: stores them in
+  NVS `boop-wifi` and joins. Use `npm run wifi:pair`, which generates the key.
+- `wifi-clear`, `wifi-status`.
+
+The board joins the network, listens on UDP 4023 for `BOOP_HOST <port> <host IPv4> <tag>`, where the tag is the first 16 bytes of `HMAC(key, "boop:wifi:beacon" | "<port> <ip>")` and the IP must be the sender's, and
+connects to that host only while no request is pending. Handshake:
+`BOOP_HELLO <board nonce>`, `AUTH <host nonce> <HMAC(key, "boop:wifi:host" |
+nonces)>`, `OK <HMAC(key, "boop:wifi:device" | nonces)>`; session key
+`HMAC(key, "boop:wifi:session" | nonces)`. Then every line in either direction
+is `F <seq> <line> <first 16 bytes of HMAC(session, D|H, u64 seq, line)>`. A
+wrong tag, a skipped or repeated sequence, or a malformed line ends the link.
+The host pings every 2 s and the board drops a host silent for 10 s. Lines from
+Wi-Fi run through the same command handler as USB, except `wifi-*`. Everything
+the board prints goes to both links. Not encrypted; the NVS key is not protected
+(testnet only). `sh firmware/test-native/check.sh` builds the HMAC calls natively
+and compares them with the host.
+
 ## Upstream references
 
 - [PlatformIO ESP32-S3 board configuration](https://docs.platformio.org/en/latest/boards/espressif32/esp32-s3-devkitc-1.html)

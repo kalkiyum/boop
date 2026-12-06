@@ -22,11 +22,11 @@ export interface OwnerRequest {
 
 /** Signed before anything reaches the chain: prepared, signed, submitted.
  * Ended without a signature: refused (host or device limits), vetoed, declined, expired, aborted.
- * After a signature: confirmed, failed, unknown (nonce used, not proven to be this payment), dropped (expired unused). */
+ * After a signature: confirmed, unknown (nonce used, not proven to be this payment; stays counted), dropped (expired unused, can never execute). */
 export type RequestStatus =
   | 'prepared' | 'signed' | 'submitted'
   | 'refused' | 'vetoed' | 'declined' | 'expired' | 'aborted'
-  | 'confirmed' | 'failed' | 'unknown' | 'dropped';
+  | 'confirmed' | 'unknown' | 'dropped';
 
 export interface SupervisedRecord {
   id: string; // memo hex, also the device request id
@@ -76,6 +76,8 @@ export interface SupervisorDeps {
     outcome(hash: string): Promise<TransferOutcome>;
   };
   verifySignature(digest: string, signature: string): boolean;
+  /** Called after every stored change. */
+  audit?: { append(record: SupervisedRecord): void };
   onEvent?: (record: SupervisedRecord) => void;
 }
 
@@ -106,6 +108,7 @@ export function createSupervisor(deps: SupervisorDeps) {
     const index = state.records.findIndex((r) => r.id === record.id);
     if (index < 0) state.records.push(record); else state.records[index] = record;
     deps.store.write(state);
+    deps.audit?.append(record);
     deps.onEvent?.(record);
     return find(record.id)!;
   }
@@ -155,7 +158,8 @@ export function createSupervisor(deps: SupervisorDeps) {
     const bundle = deps.bundle();
     const leaf = bundle.agents.find((a) => a.agentId === r.agentId);
     if (!leaf) throw new SupervisorRefused('agent_not_allowed');
-    const account = await deps.chain.account(leaf.wallet);
+    // A wallet that does not exist on chain cannot have signed anything.
+    const account = await deps.chain.account(leaf.wallet).catch(() => { throw new SupervisorRefused('bad_agent_signature'); });
     if (accountHex(AccountAddress.toBase58(account.accountAddress)) !== leaf.wallet ||
         !(await verifyMessageSignature(requestMessage(r), r.signature, account).catch(() => false))) throw new SupervisorRefused('bad_agent_signature');
     if (r.epoch !== bundle.epoch) throw new SupervisorRefused('epoch_mismatch');

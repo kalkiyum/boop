@@ -1,5 +1,5 @@
-// Top up one agent wallet to its bundle cap: npm run agent:topup -- PORT BUNDLE.json AGENT [--plan]
-// Stop the supervisor first: it holds the serial port.
+// Top up one agent wallet to its bundle cap: npm run agent:topup -- PORT|supervisor BUNDLE.json AGENT [--plan]
+// `supervisor` borrows the board from the running supervisor (USB or Wi-Fi); a port needs it stopped.
 // The device signs (after a hold) and pays only the wallet it reviewed.
 import { readFileSync } from 'node:fs';
 import { AccountAddress, CcdAmount, DataBlob, SequenceNumber, TransactionExpiry } from '@concordium/web-sdk';
@@ -13,10 +13,10 @@ import { planTopUp, reconcile, type FundingRecord, type FundingState } from '../
 import { jsonStore } from '../packages/concordium/src/json-store.js';
 import { TESTNET_HOST, TESTNET_PORT } from '../packages/concordium/src/network.js';
 import { blockItemHash, toJsonSafe } from '../packages/concordium/src/x402-payment.js';
-import { DEVICE_KEY_INDEX, DeviceLink, verifyDeviceSignature } from './device.js';
+import { DEVICE_KEY_INDEX, openDevice, verifyDeviceSignature } from './device.js';
 
 const [port, bundlePath, agentId, flag] = process.argv.slice(2);
-if (!port || !bundlePath || !agentId || (flag && flag !== '--plan')) throw new Error('Usage: npm run agent:topup -- /dev/cu.PORT BUNDLE.json AGENT_ID [--plan]');
+if (!port || !bundlePath || !agentId || (flag && flag !== '--plan')) throw new Error('Usage: npm run agent:topup -- /dev/cu.PORT|supervisor BUNDLE.json AGENT_ID [--plan]');
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -62,7 +62,7 @@ async function main(): Promise<void> {
   store.write(state); // Before the device can sign it.
   const save = () => store.write(state);
 
-  const device = new DeviceLink(port!, () => finalizedTime(node));
+  const device = openDevice(port!, () => finalizedTime(node));
   await device.waitConnected();
   console.error(`\n>>> OLED shows FUND ${Number(amount) / 1e6} CCD, To: agent wallet, Of: ${agentId}, code ${digest.slice(0, 6)}. Hold the button to approve; a tap declines.\n`);
   const result = await device.pay(

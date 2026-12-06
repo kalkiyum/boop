@@ -1,7 +1,5 @@
-import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { createInterface } from 'node:readline';
 import { AccountAddress, BlockHash } from '@concordium/web-sdk';
 import { ConcordiumGRPCNodeClient, credentials } from '@concordium/web-sdk/nodejs';
 import { commitmentData, encodeEnvelope, envelopeHash } from '../packages/protocol/src/bundle.js';
@@ -9,6 +7,7 @@ import { bundleLeaves, DEVICE_KEY, OWNER_ACCOUNT, policyToBundle, type BundleFil
 import { deviceKeyIndex, verifyPresentedPermission } from '../packages/concordium/src/bundle-verify.js';
 import { checkCommitment, publishCommitment } from '../packages/concordium/src/commitment.js';
 import { assertTestnet, TESTNET_HOST, TESTNET_PORT } from '../packages/concordium/src/network.js';
+import { openDevice } from './device.js';
 
 // Activates a daily permission bundle on the ESP32:
 //  1. checks on chain that the device key is bound to the owner account;
@@ -17,7 +16,7 @@ import { assertTestnet, TESTNET_HOST, TESTNET_PORT } from '../packages/concordiu
 //  4. publishes the commitment on testnet and writes the public bundle file.
 const PUBLISHER = '4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj'; // fee payer only
 const [port, policyPath, ...extra] = process.argv.slice(2);
-if (!port || !policyPath || extra.length) throw new Error('Usage: npm run bundle:activate -- /dev/cu.PORT policies/FILE.json');
+if (!port || !policyPath || extra.length) throw new Error('Usage: npm run bundle:activate -- /dev/cu.PORT|supervisor policies/FILE.json');
 
 const ccd = (micro: bigint) => `${micro / 1_000_000n}.${(micro % 1_000_000n).toString().padStart(6, '0')}`.replace(/\.?0+$/, '');
 
@@ -50,19 +49,38 @@ async function main(): Promise<void> {
   }
   console.error(`    The OLED pages through these values (and full wallet and payee addresses). After the last page it shows "Hold: ${hash.slice(0, 8)}": hold the button for 1.5 seconds.\n`);
 
-  const bridge = spawn('.venv/bin/python', ['scripts/serial-bundle.py', port!, ...commands], { stdio: ['ignore', 'pipe', 'inherit'] });
+  // The device's payment key is checked by openDevice before any line is sent.
+  const device = openDevice(port!);
+  await device.waitConnected(20_000);
+  const step = async (command: string, prefix: string, seconds: number): Promise<string> => {
+    const reply = await device.exchange<{ line: string } | { refused: string }>(seconds * 1000, (line) => {
+      console.error(`device: ${line}`);
+      if (line.startsWith(prefix)) return { line };
+      // `cancel` answers 'BOOP_STATUS Idle' when nothing is pending.
+      if (line.startsWith('BOOP_ERROR ') || (line.startsWith('BOOP_STATUS ') && line !== 'BOOP_STATUS Idle')) return { refused: line };
+      return undefined;
+    }, command);
+    if (!reply) throw new Error(`No ${prefix.trim()} reply (device gone or timed out)`);
+    if ('refused' in reply) throw new Error(`Device refused: ${reply.refused}`);
+    return reply.line;
+  };
   let signature = '';
-  for await (const line of createInterface({ input: bridge.stdout })) {
-    console.error(`device: ${line}`);
-    if (line.startsWith('BOOP_PAYMENT_KEY ') && line.slice(17) !== DEVICE_KEY) throw new Error('Device payment key changed');
-    if (line.startsWith('BOOP_BUNDLE_PENDING ') && line.split(' ')[1] !== hash) throw new Error('Device envelope differs from host envelope');
-    if (line.startsWith('BOOP_BUNDLE_SIG ')) {
-      const [, signedHash, sig] = line.split(' ');
-      if (signedHash !== hash || !sig) throw new Error('Device signed a different envelope');
-      signature = sig;
-    }
+  try {
+    device.send('cancel');
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await step(commands[0]!, 'BOOP_BUNDLE_READY', 3);
+    for (let index = 1; index < commands.length - 1; index++) await step(commands[index]!, `BOOP_BUNDLE_LEAF ${index}`, 3);
+    const pending = await step(commands.at(-1)!, 'BOOP_BUNDLE_PENDING ', 3);
+    if (pending.split(' ')[1] !== hash) throw new Error('Device envelope differs from host envelope');
+    const [, signedHash, sig] = (await step('', 'BOOP_BUNDLE_SIG ', 190)).split(' ');
+    if (signedHash !== hash || !sig) throw new Error('Device signed a different envelope');
+    signature = sig;
+  } catch (error) {
+    device.send('cancel');
+    throw error;
+  } finally {
+    setTimeout(() => device.close(), 200);
   }
-  if (!signature) throw new Error('No device signature (rejected, cancelled or expired)');
 
   // Seller-equivalent check of every leaf against a fresh read of the owner's keys.
   const fresh = await client.getAccountInfo(AccountAddress.fromBase58(OWNER_ACCOUNT), (await client.getConsensusStatus()).lastFinalizedBlock);

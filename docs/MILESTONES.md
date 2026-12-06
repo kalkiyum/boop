@@ -69,42 +69,48 @@ Exit: a real agent buys a service on testnet; an expired agent is refused. No si
 - [x] Recheck expiry, payee, limits and connectivity before signing. `paymentProblem()` runs after the approval and before the signature; `Link lost` live in the device cases (no heartbeat for 6 s). Chain time is host-reported; the chain enforces the expiry. The other recheck branches share the code of the checks proved at request time.
 - [x] Decline large payments while offline; no offline pool. Board unplugged: `device_offline`, nothing queued, nothing appeared after replug (button presses 0, owner nonce 14).
 
-Progress (December 4, branch `m4-device-spending`): complete. PR #4 (M3) is merged. Device active cases 100/100, no-press 70/70, host tests 64. Duplicate deliveries (3 concurrent per request at the supervisor, a changed-amount request, a repeat at the seller) left the owner nonce at 14.
+Progress (December 4, branch `m4-device-spending`): complete. PR #4 (M3) is merged. Device active cases 100/100, no-press 70/70, host tests 64 (device cases ran before two later countdown-gate fixes; after the first, caps and reboot passed; the fix itself is not yet proven by a press, see BUILD_LOG). Duplicate deliveries (3 concurrent per request at the supervisor, a changed-amount request, a repeat at the seller) left the owner nonce at 14.
 
 Exit: supervised payment settles, veto does not, duplicate delivery cannot cause a second spend. A generic approval signature without settlement enforcement is insufficient.
 
 ## M5 Fleet view and evidence — Day 5
 
-- [ ] Build minimal fleet, request details and audit views.
-- [ ] Separate submitted, confirmed, failed and unknown settlement states. (Device OLED already shows a host-reported paid/failed result per signed payment since December 2; the device cannot verify it independently.)
-- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable.
-- [ ] Add reconnect reconciliation and grouped routine notifications.
-- [ ] Persist decisions and anchor individual records or batch commitments on-chain.
-- [ ] Provide retained audit records and proofs if batching; show unanchored state honestly.
+- [x] Build minimal fleet, request details and audit views. Read-only page served by the supervisor; checked in Chrome against the board (device counters, agents, requests, audit log; simulated agent labelled). `docs/evidence/2026-12-04-m5-dashboard-state.json`.
+- [x] Separate submitted, confirmed, failed and unknown settlement states. "Failed" means proven never executed (expired unused); a transaction the chain rejected shows as unknown and stays counted, because the host cannot prove it is that payment. Only confirmed, refused, vetoed and declined were seen live; the rest are unit-tested. (Device OLED already shows a host-reported paid/failed result per signed payment since December 2; the device cannot verify it independently.)
+- [ ] Add speaker alerts and Wi-Fi relay after the USB path is reliable. Speaker cut. Wi-Fi built December 5 at the user's request: the board joins the owner's Wi-Fi and connects out to the laptop, mutual proof of a pairing key, every line tagged and numbered; USB unchanged and preferred. Host tests against a simulated board, and the firmware's HMAC calls built natively match the host byte for byte (`firmware/test-native/check.sh`). Flashed; USB path re-verified live. **Not yet seen working over a real Wi-Fi network**: needs the user to pair (`npm run wifi:pair`).
+- [x] Add reconnect reconciliation and grouped routine notifications. Reconciliation live in M4 (kill and restart, replug). Repeated quiet outcomes collapse to one line (page code; not yet seen live with a repeat).
+- [x] Persist decisions and anchor individual records or batch commitments on-chain. Hash-chained log, head anchored by RegisterData `33d5b3b9…` (entry 8). `npm run audit:anchor`.
+- [x] Provide retained audit records and proofs if batching; show unanchored state honestly. `docs/evidence/2026-12-04-audit-log.json`; `npm run audit:verify -- FILE` checks it without keys or the supervisor, and refused a changed and a shortened copy.
+
+Progress (December 4, branch `m5-dashboard`): done except the cut item. Entries 1–6 of the log were added later from stored records and are marked so; 7–8 were written live. A full paid request logged live is still to be recorded with epoch 5.
 
 Exit: UI matches device and settlement state; recorded decisions have verifiable chain evidence. Simulated agents must be labeled.
 
 ## M6 Attack and recovery verification — Day 6
 
-- [ ] Test changed recipient, amount, asset and network.
-- [ ] Test stale lease, replayed approval and concurrent budget exhaustion.
-- [ ] Test device restart, USB/Wi-Fi disconnect and lost settlement response.
-- [ ] Ensure uncertain settlement retains its budget reservation until reconciled.
-- [ ] Demonstrate malicious agent behavior with deterministic replay for filming.
-- [ ] Document remaining trust in chain APIs, firmware and pre-funded wallets.
+- [x] Test changed recipient, amount, asset and network. Recipient and amount refused by the board itself; asset and network by the supervisor (the device cannot see the network, see `docs/TRUST.md`). `docs/evidence/2026-12-04-attack-demo.json`.
+- [x] Test stale lease, replayed approval and concurrent budget exhaustion. Older epoch, expiry past the lease and an old bundle refused on the board; a replayed approval returns the identical, already-used signature; five settled replays at once all return the original payment; five new requests at once reach the device one at a time and the board refuses on budget. Concurrency with budget left is unit-tested only.
+- [x] Test device restart, USB/Wi-Fi disconnect and lost settlement response. Live in M4: reset of a waiting request, unplugged board, supervisor killed mid-countdown. Wi-Fi is cut.
+- [x] Ensure uncertain settlement retains its budget reservation until reconciled. The board never releases an approved record: the 0.1 CCD signature from the failed veto-gate run is still counted after it expired unused. Supervisor `unknown` stays counted (unit test).
+- [x] Demonstrate malicious agent behavior with deterministic replay for filming. `npm run attack -- host|agent`: 23 attacks, all refused, owner nonce unchanged. `docs/evidence/2026-12-04-attack-demo.json`.
+- [x] Document remaining trust in chain APIs, firmware and pre-funded wallets. `docs/TRUST.md`.
+
+Progress (December 4): complete. `sim-shopper` posing used a wallet that does not exist on chain and first crashed the request handler (HTTP 500, failed closed); now a refusal with a test.
 
 Exit: repeatable attack demo; no duplicate settlement or budget bypass through retries/restarts.
 
 ## M7 Reproducible demo and submission — Day 7
 
-- [ ] Freeze features and run a clean-install rehearsal.
-- [ ] Record a video of at most three minutes.
-- [ ] Finish hardware setup, environment configuration and demo instructions.
-- [ ] Prepare project description, explorer evidence and mainnet roadmap.
-- [ ] Confirm repository remote and publish authorized source without secrets.
+- [ ] Freeze features and run a clean-install rehearsal. Software part done December 4: fresh clone, `npm ci`, check, 69 tests, demo, both firmware builds. Feature freeze is the user's call; a run on another machine has not been done.
+- [ ] Record a video of at most three minutes. Shot list: `docs/VIDEO.md`. Needs the user.
+- [ ] Finish hardware setup, environment configuration and demo instructions. `docs/DEMO.md` written; OLED wiring still to be soldered; nobody else has followed the instructions yet.
+- [x] Prepare project description, explorer evidence and mainnet roadmap. Draft for the user to review: `docs/SUBMISSION.md`.
+- [ ] Confirm repository remote and publish authorized source without secrets. Full history scanned December 4 for the three local secret keys: none found. The repository is private; publishing is the user's decision.
 - [ ] Check submission contents and links.
 
 Exit: another builder can reproduce the demonstrated flow; submission package is ready. No claim of production key security or 500 live agents.
+
+Live demo (December 5): `npm run demo:live` starts seller and supervisor and opens an interactive dashboard: setup checklist read from board and chain, numbered demo steps as buttons, a panel showing what the board is asking, and each step's output and result. Steps borrow the board through the supervisor (USB or Wi-Fi) instead of needing it stopped. Checked live over USB: setup checks all read correctly; the hacked-laptop attack run from the page, 13 of 13 blocked, owner nonce 14 before and after. Paid steps from the page are not yet run (the permission had ~45 minutes left and researcher's cap is used up): do them with epoch 5.
 
 ## Scope decisions
 

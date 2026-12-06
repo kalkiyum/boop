@@ -66,6 +66,17 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .agent .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .limits{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin:16px 0}
 .limit{background:var(--s2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}.limit span{display:block;font-size:12px;color:var(--muted)}.limit b{font-variant-numeric:tabular-nums;font-weight:650}
+.ladder{display:grid;gap:6px;margin:16px 0 0}
+.tier{display:grid;grid-template-columns:minmax(96px,auto) 1fr;gap:12px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-left:4px solid var(--faint);border-radius:12px;background:var(--s2);font-size:14px}
+.tier .amt{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}.tier .small{line-height:1.35}
+.tier.alone{border-left-color:#22c06d}.tier.countdown{border-left-color:#e0a020}.tier.hold{border-left-color:var(--ink)}.tier.refused{border-left-color:var(--bad)}.tier.refused .amt,.tier.refused b{color:var(--bad)}
+.next{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--warn-bg);border:1px solid var(--warn-line);font-size:14px}
+.guide summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}.guide summary::-webkit-details-marker{display:none}
+.guide summary .chev{transition:transform .2s;font-size:18px;color:var(--muted)}.guide[open] summary .chev{transform:rotate(90deg)}
+.guide ol{margin:14px 0 0;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
+.guide li{counter-increment:s;display:grid;grid-template-columns:28px 1fr;gap:10px;font-size:14px}.guide li::before{content:counter(s);width:26px;height:26px;border-radius:50%;background:var(--mint);border:2px solid var(--ink);display:grid;place-items:center;font:700 13px/1 var(--head);color:var(--ink)}
+.guide li b{display:block}.guide .where{font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-left:6px}
+.guide code,.next code{font-family:var(--mono);font-size:12.5px;background:var(--s1);border:1px solid var(--line);border-radius:6px;padding:1px 5px;word-break:break-all}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px}.kv dt{color:var(--muted)}.kv dd{margin:0;min-width:0}
 .addr{display:inline-flex;align-items:center;gap:4px;font-family:var(--mono);font-size:13px;color:var(--text)}.addr a{color:inherit}
 .payee{display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-size:14px}.payee+.payee{border-top:1px dashed var(--line2)}
@@ -177,12 +188,25 @@ async function balance(a){try{const r=await fetch('https://wallet-proxy.testnet.
 async function refreshBalances(){if(!S)return;const all=new Set([S.owner,...S.agents.map(a=>a.wallet),...S.wallets.map(w=>w.address)]);let changed=false;for(const a of all){const b=await balance(a);if(bal[a]!==b){bal[a]=b;changed=true}}if(changed)render()}
 function balText(a){const b=bal[a];return b===undefined?'…':b==='none'?'no such account':b==='error'?'unavailable':ccd(b)}
 
+// ---- who approves one payment of an agent, by its amount (the order the agent, the supervisor and the board apply)
+function tiers(a){const A=Number(a.auto),C=Number(a.countdown),H=Number(a.hold),top=Math.max(A,C),t=[{k:'alone',to:A,title:'Pays alone',text:'From its own wallet. You are not asked.'}];
+  if(C>A)t.push({k:'countdown',to:C,title:'Countdown',text:'Your owner account pays after a 15 s countdown on the board. Tap the button to stop it.'});
+  if(H>top)t.push({k:'hold',to:H,title:'Hold',text:'Your owner account pays only if you hold the button.'});
+  t.push({k:'refused',from:Math.max(top,H),title:'Refused',text:'Never paid, whatever you press.'});return t}
+function ladder(a){return h('div',{class:'ladder'},tiers(a).map(t=>h('div',{class:'tier '+t.k},h('div',{class:'amt'},t.to!==undefined?'Up to '+ccd(t.to):'Over '+ccd(t.from)),h('div',null,h('b',null,t.title),h('div',{class:'small muted'},t.text)))))}
+// What still stops an active agent from paying, as one hint (null when nothing does).
+function nextStep(a){const b=bal[a.wallet];
+  if(b==='none')return['Its wallet is not on testnet yet: create the account in Concordium Wallet.'];
+  if(!Number(a.badge))return['Give it an identity badge from the laptop (step 2 above) and put its number in Edit. Sellers refuse an agent without one.'];
+  if(b!==undefined&&b!=='error'&&Number(b)<Number(a.auto))return['Fund its wallet from the laptop: ',h('code',null,'npm run agent:topup -- supervisor BUNDLE.json '+a.id)];
+  return null}
+
 // ---- the draft: the whole next permission, edited here, applied by a hold on the board
 function current(){return{budget:S.bundle?S.bundle.budget:0,agents:S.agents.map(a=>({id:a.id,wallet:a.wallet,badge:a.badge,day:a.day,hold:a.hold,countdown:a.countdown,auto:a.auto,topup:a.topup,payees:a.payees.map(p=>({label:p.label,address:p.address}))}))}}
 function working(){return draft||current()}
 function edit(){if(!draft)draft=current();return draft}
 function changes(){if(!draft||!S)return[];const out=[],cur=current();if(draft.budget!==cur.budget)out.push({kind:'Budget',text:'Daily budget '+ccd(cur.budget)+' → '+ccd(draft.budget)});
-  const names={day:'per day',hold:'hold up to',countdown:'countdown up to',auto:'alone up to',topup:'wallet top-up to',badge:'badge'};
+  const names={auto:'pays alone up to',countdown:'countdown up to',hold:'hold up to',day:'most per day',topup:'wallet refilled to',badge:'badge'};
   for(const a of draft.agents){const o=cur.agents.find(x=>x.id===a.id);if(!o){out.push({kind:'New',text:'New agent '+a.id+' · wallet '+short(a.wallet)+' · '+a.payees.length+' payee'+(a.payees.length>1?'s':'')});continue}
     for(const k of Object.keys(names))if(String(o[k])!==String(a[k]))out.push({kind:'Changed',text:a.id+': '+names[k]+' '+(k==='badge'?o[k]+' → '+a[k]:ccd(o[k])+' → '+ccd(a[k]))});
     if(o.wallet!==a.wallet)out.push({kind:'Changed',text:a.id+': wallet '+short(o.wallet)+' → '+short(a.wallet)});
@@ -246,8 +270,9 @@ function agentCard(a,live,state){const keyOn=S.wallets.some(w=>w.address===a.wal
   const lim=(k,v,hint)=>h('div',{class:'limit',title:hint},h('span',null,k),h('b',null,v));
   const c=h('div',{class:'card agent'+(state==='Removed'?' removed':'')},h('div',{class:'who'},h('div',{class:'avatar'},a.id[0]),h('div',null,h('h3',null,a.id),tags)),
     h('dl',{class:'kv',style:'margin:14px 0 0'},h('dt',null,'Wallet'),h('dd',null,addr(a.wallet)),h('dt',null,'Balance'),h('dd',null,balText(a.wallet))),
-    h('div',{class:'limits'},lim('Pays alone up to',ccd(a.auto),'From its own wallet, no question asked'),lim('Countdown up to',Number(a.countdown)?ccd(a.countdown):'Off','From the owner: signs after 15 s unless you tap'),
-      lim('Hold up to',ccd(a.hold),'From the owner after a 1.5 s hold'),lim('Per day',ccd(a.day)),lim('Top-up to',ccd(a.topup),'The board refills its wallet up to this')));
+    h('div',{class:'eyebrow',style:'margin:16px 0 0'},'One payment of…'),ladder(a),
+    h('div',{class:'limits'},lim('Most per day',ccd(a.day),'The most this agent may cost the owner account in 24 hours, wallet refills included'),lim('Wallet refilled to',ccd(a.topup),'A top-up from the laptop brings its wallet up to this balance, after a hold on the board')));
+  const nx=!state&&live?nextStep(a):null;if(nx)c.append(h('div',{class:'next'},h('b',null,'Next: '),nx));
   if(live){const pct=a.day?Math.min(100,100*live.spent/a.day):0;c.append(h('div',{class:'small muted'},ccd(live.spent)+' of '+ccd(a.day)+' spent today'),h('div',{class:'meter thin'+(pct>=100?' full':'')},h('i',{style:'width:'+pct+'%'})))}
   c.append(h('div',{style:'margin-top:14px'},h('div',{class:'eyebrow',style:'margin-bottom:6px'},'May pay'),a.payees.map(p=>h('div',{class:'payee'},h('span',null,p.label),addr(p.address)))));
   if(S.wired){const f=h('div',{class:'foot'});
@@ -256,8 +281,22 @@ function agentCard(a,live,state){const keyOn=S.wallets.some(w=>w.address===a.wal
       if(keyOn)f.append(h('button',{class:'ghost sm',type:'button',onclick:()=>keyDialog(a.wallet,'show')},ico('eye'),'Show key'));
       f.append(h('button',{class:'danger sm',type:'button',style:'margin-left:auto',onclick:()=>{const d=edit();if(d.agents.length<=1){toast('Keep at least one agent');return}d.agents=d.agents.filter(x=>x.id!==a.id);render()}},ico('trash'),'Remove'))}
     c.append(f)}return c}
+// The whole path from nothing to an agent that pays, in the order that needs one renewal.
+let guideOpen=null;
+function guideCard(){if(guideOpen===null)guideOpen=!S.wallets.length;const cmd=t=>h('code',null,t);
+  const step=(title,where,...body)=>h('li',null,h('div',null,h('b',null,title,h('span',{class:'where'},where)),h('div',{class:'muted'},...body)));
+  const d=h('details',{class:'card guide',ontoggle:()=>{guideOpen=d.open}},h('summary',null,h('div',null,h('h3',null,'How to add an agent'),h('div',{class:'small muted'},'Six steps, from a new wallet to an agent that pays.')),h('span',{class:'chev','aria-hidden':'true'},'›')),
+    h('ol',null,
+      step('Make its wallet','Concordium Wallet · this page','In Concordium Wallet on testnet, add an account for the agent and export its key. Then ',h('b',{style:'display:inline'},'Add wallet'),' below: the board keeps the key after a hold.'),
+      step('Give it an identity','laptop',cmd('npm run agent:register'),' mints its CIS-8004 badge. Sellers refuse an agent without one. Note the badge number.'),
+      step('Add it and set its limits','this page',h('b',{style:'display:inline'},'New agent'),': pick its wallet, enter the badge, choose how much it pays alone, with a countdown or with a hold, and who it may pay.'),
+      step('Sign it on the board','board','Review and renew. The board shows every limit; hold its button to sign. Nothing changes before that.'),
+      step('Fund its wallet','laptop · board',cmd('npm run agent:topup -- supervisor BUNDLE.json NAME'),' refills it up to its refill limit after a hold. BUNDLE.json is the signed permission (Settings → Permission file).'),
+      step('Hand it the key and run it','laptop',h('b',{style:'display:inline'},'Show key'),' → Download .signkey into ',cmd('~/boop-secrets/'),', add the agent to ',cmd('config/testnet.json'),' (agents: wallet, keyFile, badge), then connect it to Claude Code with ',cmd('npm run agent:mcp -- BUNDLE.json NAME'),' or try one purchase with ',cmd('npm run agent:buy -- BUNDLE.json NAME'),'.')),
+    S.wired?null:h('p',{class:'small muted',style:'margin:14px 0 0'},'Steps on this page need the board plugged into a computer on its USB port.'));
+  d.open=guideOpen;return d}
 function renderAgents(){const w=working(),cur=current(),o=$('agents');
-  const head=h('div',{class:'card-head',style:'margin:0'},h('div',null,h('h2',null,'Agents ',h('span',{class:'muted'},w.agents.length+' of '+S.limits.agents)),h('div',{class:'small muted'},'Each agent pays from its own wallet within these limits. Bigger payments come from the owner account, signed by the board.')),
+  const head=h('div',{class:'card-head',style:'margin:0'},h('div',null,h('h2',null,'Agents ',h('span',{class:'muted'},w.agents.length+' of '+S.limits.agents)),h('div',{class:'small muted'},'An agent is a program, such as Claude, that buys services for you. Small payments come from its own wallet; bigger ones from your owner account, only when the board says yes.')),
     S.wired?h('button',{class:'pri sm',type:'button',onclick:()=>agentDialog(null),disabled:w.agents.length>=S.limits.agents||!S.bundle},ico('plus'),'New agent'):null);
   const cards=w.agents.map(a=>{const o=cur.agents.find(x=>x.id===a.id);const changed=o&&JSON.stringify(o)!==JSON.stringify(a);return agentCard(a,S.agents.find(x=>x.id===a.id),!o?'New':changed?'Changed':null)});
   for(const o of cur.agents)if(draft&&!draft.agents.find(a=>a.id===o.id))cards.push(agentCard(o,null,'Removed'));
@@ -269,7 +308,7 @@ function renderAgents(){const w=working(),cur=current(),o=$('agents');
     S.wallets.length?h('div',{class:'list'},S.wallets.map(x=>{const agent=w.agents.find(a=>a.wallet===x.address);return h('div',{class:'row'},h('div',{class:'who'},h('div',{class:'avatar'},ico('key')),h('div',null,h('b',null,x.name),h('div',{class:'small muted'},addr(x.address),' · ',balText(x.address),' · ',agent?'used by '+agent.id:'not used yet'))),
       S.wired?h('div',{style:'display:flex;gap:4px'},h('button',{class:'icon',type:'button','aria-label':'Show the key of '+x.name,onclick:()=>keyDialog(x.address,'show')},ico('eye')),h('button',{class:'icon',type:'button','aria-label':'Delete the key of '+x.name,onclick:()=>keyDialog(x.address,'delete')},ico('trash'))):null)})):
     h('div',{class:'empty'},'No wallet keys on the board yet.',S.wired?h('div',{class:'small',style:'margin-top:6px'},'Create the agent\'s account in Concordium Wallet, export its key, then add it here.'):null));
-  o.replaceChildren(h('div',{class:'card'},head),budget,h('div',{class:'grid2'},cards),wl)}
+  o.replaceChildren(h('div',{class:'card'},head),guideCard(),budget,h('div',{class:'grid2'},cards),wl)}
 function renderActivity(){const o=$('activity'),alerts=S.notices.filter(n=>n.alert).length;const t=$('t-activity');t.replaceChildren('Activity');if(S.flagged)t.append(h('span',{class:'n'},S.flagged));
   const feed=S.notices.length?h('div',{class:'feed'},S.notices.slice().reverse().map(n=>h('div',{class:'item'+(n.alert?' alert':'')},h('div',{class:'ic'},ico(n.alert?'alert':'chain')),h('div',null,h('b',null,n.title),h('div',{class:'small'},n.line1+' · '+n.line2),h('div',{class:'small muted'},ago(n.time,S.clock)))))):
     h('div',{class:'empty'},S.chain==='off'?'The board is not online yet.':'Nothing new since the board started watching.');
@@ -313,7 +352,7 @@ function agentDialog(id){const w=working(),src=id?w.agents.find(a=>a.id===id):nu
   sel.onchange=()=>{if(sel.value)wal.value=sel.value;else wal.value='';syncSel();check();if(!sel.value)wal.focus()};wal.onchange=()=>{syncSel();check()};
   const badge=h('input',{id:'f-badge',inputmode:'numeric',value:String(a.badge||'')});
   const n=(k,lbl,help)=>{const i=h('input',{id:'f-'+k,inputmode:'decimal',value:num(a[k])});return fieldEl(lbl,i,help)};
-  const pay=h('div');const addBtn=h('button',{class:'ghost sm',type:'button'},ico('plus'),'Add payee');
+  const pay=h('div'),preview=h('div',{style:'margin:-4px 0 4px'});const addBtn=h('button',{class:'ghost sm',type:'button'},ico('plus'),'Add payee');
   const drawPay=()=>{pay.replaceChildren(...a.payees.map((p,i)=>{const l=h('input',{id:'f-pl'+i,value:p.label,maxlength:16,placeholder:'Name','aria-label':'Payee '+(i+1)+' name'}),ad=h('input',{id:'f-pa'+i,value:p.address,placeholder:'Address','aria-label':'Payee '+(i+1)+' address',spellcheck:'false',autocomplete:'off'});
     l.oninput=()=>{p.label=l.value};ad.oninput=()=>{p.address=ad.value.trim()};return h('div',null,h('div',{class:'payrow'},h('div',null,l,h('div',{class:'err',id:'f-pl'+i+'-e'})),h('div',{class:'pa'},ad,h('div',{class:'err',id:'f-pa'+i+'-e'})),
       h('button',{class:'icon',type:'button','aria-label':'Remove payee '+(i+1),onclick:()=>{a.payees.splice(i,1);drawPay()}},ico('trash'))))}),h('div',{class:'err',id:'f-payees-e'}));addBtn.disabled=a.payees.length>=S.limits.payees};
@@ -322,8 +361,12 @@ function agentDialog(id){const w=working(),src=id?w.agents.find(a=>a.id===id):nu
     h('div',{class:'field'},h('label',{for:'f-wsel'},'Wallet'),free.length?sel:null,h('div',{style:free.length?'margin-top:8px':''},wal),walInfo,h('div',{class:'err',id:'f-wallet-e'}),
       free.length?null:h('div',{class:'help'},'Tip: add the wallet\'s key on the board first (Agents → Add wallet), then pick it here.')),
     fieldEl('Identity badge (optional)',badge,'Its CIS-8004 token id. Sellers check it; register one from the laptop with npm run agent:register.'),
-    h('div',{class:'eyebrow',style:'margin:8px 0 12px'},'Limits in CCD'),h('div',{class:'cols'},n('auto','Pays alone up to','From its own wallet'),n('countdown','Countdown up to','0 turns it off'),n('hold','Hold up to','Owner pays after a hold'),n('day','Per day','All its payments'),n('topup','Wallet top-up to','Refill ceiling')),
+    h('div',{class:'eyebrow',style:'margin:8px 0 4px'},'One payment, in CCD'),h('p',{class:'small muted',style:'margin:0 0 12px'},'Each limit picks who approves a payment up to that amount. Anything above the hold limit is refused.'),
+    h('div',{class:'cols'},n('auto','Pays alone up to','From its own wallet; you are not asked'),n('countdown','Countdown up to','Owner account pays unless you tap within 15 s. 0 = off'),n('hold','Hold up to','Owner account pays only after you hold. At most '+ccd(S.limits.payment))),preview,
+    h('div',{class:'eyebrow',style:'margin:16px 0 12px'},'Per day, in CCD'),h('div',{class:'cols'},n('day','Most per day','All it may cost the owner account, refills included'),n('topup','Wallet refilled to','A top-up brings its wallet up to this')),
     h('div',{class:'eyebrow',style:'margin:8px 0 12px'},'May pay (up to '+S.limits.payees+')'),pay,addBtn);
+  const drawPreview=()=>{const v={};for(const k of['auto','countdown','hold']){v[k]=micro(body.querySelector('#f-'+k).value);if(v[k]===null){preview.replaceChildren();return}}preview.replaceChildren(ladder(v))};
+  body.addEventListener('input',e=>{if(/^f-(auto|countdown|hold)$/.test(e.target.id))drawPreview()});drawPreview();
   open(src?'Edit '+src.id:'New agent',body,[h('button',{class:'ghost',type:'button',onclick:()=>dlg.close()},'Cancel'),h('button',{class:'pri',type:'button',onclick:()=>{if(!dlg.open)return;
     a.id=name.value.trim();a.wallet=wal.value.trim();a.badge=badge.value.trim()===''?0:Number(badge.value.trim());const errs={};
     if(!/^\d*$/.test(badge.value.trim()))errs.badge='A whole number';

@@ -785,3 +785,4 @@ it all and raise a PR. PRD source: the original .docx (handover, Documents).
 - First flash: the board tried at boot and stopped with "Publisher busy": `chainPublish` refuses transactions over `CHAIN_TX_HEX` (512 hex chars); an activation is 702. Raised to 768. Nothing was sent.
 - Second flash: the board activated epoch 9 by itself (`3ca58711…b1a3`); `npm run vault -- status` shows epoch 9 active until 2026-12-07 14:17 UTC. Researcher bought 0.05 CCD from the vault under it (`820d705b…3a1f`, vault 0.85 → 0.80). Evidence `docs/evidence/2026-12-06-vault-auto-activate.json`.
 - Both profiles build; page script syntax checked with node. Not yet seen: the trigger right after a renewal from the wired page.
+- PR #10 (`m13-vault-auto-activate` → main, M12 + M13) opened and merged at the user's request. Before merging: tsc clean, 85 tests, no key material from `~/boop-secrets` in the diff.

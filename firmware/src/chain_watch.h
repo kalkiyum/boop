@@ -43,7 +43,7 @@ void chainWatchPoke();
 // Publishing: one signed account transaction at a time, handed to
 // wallet-proxy's submit endpoint and followed until final. The board decides
 // and signs what it publishes; this only carries the bytes.
-constexpr size_t CHAIN_TX_HEX = 512;
+constexpr size_t CHAIN_TX_HEX = 768; // vault.activate: (60 + 291) bytes as hex = 702
 struct ChainPublishStatus {
   enum State : uint8_t { Idle, Sending, Waiting, Done, Failed } state;
   char hash[65];  // transaction hash once accepted

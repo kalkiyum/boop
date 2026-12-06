@@ -95,10 +95,12 @@ export function preflight(p: {
   if (sponsor === p.wallet) return 'unsponsored_payment';
   const amount = BigInt(r.amount);
   if (BigInt(p.now) >= envelope.expiresAt) return 'expired';
-  const askOwner = p.supervised === true && amount > leaf.autoCap;
+  // A payee outside the leaf is never paid alone: the owner decides on the device.
+  const newPayee = p.supervised === true && !leaf.payees.some((payee) => payee.address === recipient);
+  const askOwner = p.supervised === true && (amount > leaf.autoCap || newPayee);
   const scope = checkPaymentScope(envelope, leaf, {
     sender: askOwner ? envelope.owner : p.wallet, recipient, amount, expiry: BigInt(p.now + (askOwner ? OWNER_TTL : PAYMENT_TTL)),
-  });
+  }, { newPayee });
   if (scope !== 'ok') return scope;
   if (p.spent + amount > leaf.dailyCap) return 'daily_cap';
   if (askOwner) return 'ask_owner';

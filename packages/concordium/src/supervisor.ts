@@ -36,6 +36,8 @@ export interface SupervisedRecord {
   amount: string;
   payTo: string;
   status: RequestStatus;
+  /** Not in the agent's list: the device shows the full address and needs a hold. */
+  newPayee?: boolean;
   reason?: string;
   approval?: 'countdown' | 'hold';
   nonce?: string;
@@ -154,7 +156,7 @@ export function createSupervisor(deps: SupervisorDeps) {
     return record;
   }
 
-  async function verifyRequest(r: OwnerRequest): Promise<void> {
+  async function verifyRequest(r: OwnerRequest): Promise<{ newPayee: boolean }> {
     const bundle = deps.bundle();
     const leaf = bundle.agents.find((a) => a.agentId === r.agentId);
     if (!leaf) throw new SupervisorRefused('agent_not_allowed');
@@ -168,15 +170,19 @@ export function createSupervisor(deps: SupervisorDeps) {
         typeof q.extra?.feePayer !== 'string' || typeof q.extra.requestId !== 'string') throw new SupervisorRefused('unsupported_requirement');
     let payTo: string;
     try { payTo = accountHex(q.payTo); accountHex(q.extra.feePayer); } catch { throw new SupervisorRefused('unsupported_requirement'); }
-    if (!leaf.payees.some((p) => p.address === payTo)) throw new SupervisorRefused('payee_not_allowed');
+    const newPayee = !leaf.payees.some((p) => p.address === payTo);
+    // Unlisted is allowed (the device asks for a hold), but never the owner or any agent's wallet:
+    // owner money into an agent wallet would bypass its top-up limit.
+    if (newPayee && (payTo === accountHex(deps.owner) || bundle.agents.some((a) => a.wallet === payTo))) throw new SupervisorRefused('payee_not_allowed');
     if (BigInt(q.amount) > BigInt(leaf.perPaymentCap)) throw new SupervisorRefused('amount_over_cap');
     if (BigInt(deps.now() + TTL) > BigInt(bundle.expiresAt)) throw new SupervisorRefused('expired');
+    return { newPayee };
   }
 
-  async function start(r: OwnerRequest, id: string): Promise<SupervisedRecord> {
+  async function start(r: OwnerRequest, id: string, newPayee: boolean): Promise<SupervisedRecord> {
     const base: SupervisedRecord = {
       id, requestId: String(r.requirements.extra.requestId), agentId: r.agentId, epoch: r.epoch, amount: r.requirements.amount,
-      payTo: r.requirements.payTo, status: 'prepared', createdAt: deps.now(), updatedAt: deps.now(),
+      payTo: r.requirements.payTo, status: 'prepared', ...(newPayee ? { newPayee } : {}), createdAt: deps.now(), updatedAt: deps.now(),
     };
     const refuse = (reason: string) => save({ ...base, status: 'refused', reason });
     // Nothing above the unattended cap is queued or signed elsewhere while the device is away.
@@ -201,7 +207,7 @@ export function createSupervisor(deps: SupervisorDeps) {
   return {
     /** One owner payment. Repeating a request returns its first result. */
     async request(r: OwnerRequest): Promise<SupervisedRecord> {
-      await verifyRequest(r);
+      const { newPayee } = await verifyRequest(r);
       const id = requestMemo(String(r.requirements.extra.requestId)).toString('hex');
       const known = find(id);
       if (known) {
@@ -214,7 +220,7 @@ export function createSupervisor(deps: SupervisorDeps) {
         if (running.size) throw new SupervisorRefused('busy');
         if (!deps.device.connected()) throw new SupervisorRefused('device_offline');
       } else if (running.size) throw new SupervisorRefused('busy'); // Not recorded; the agent may ask again.
-      const run = (known ? deliver(known) : start(r, id)).finally(() => running.delete(id));
+      const run = (known ? deliver(known) : start(r, id, newPayee)).finally(() => running.delete(id));
       running.set(id, run);
       return run;
     },

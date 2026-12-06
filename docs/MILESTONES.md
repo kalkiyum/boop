@@ -148,6 +148,26 @@ Added at the user's request: an agent that holds its own funded key can spend wi
 - [x] Above the auto cap, a vault agent asks the board (supervisor running): seen live, 0.10 CCD approved by hold and paid by the owner account, 0.30 CCD declined on the board, then approved by hold and paid. Small payments come from the vault, larger ones from the owner account after the board's countdown or hold. The vault and the board keep separate day counters (TRUST, known limits).
 - [ ] Docs for judges: DEMO and VIDEO steps for the vault.
 
+## M12 New payees: the board asks — December 6 (branch `m12-new-payee`)
+
+Added at the user's request: agents meet shops nobody listed in advance, so a payee outside the list goes to the board instead of being refused.
+
+- [x] Agent: a payee not in its leaf is never paid alone; with a supervisor it becomes an owner request (any amount up to the hold limit). Without one it is still `payee_not_allowed`.
+- [x] Supervisor: accepts unlisted payees except the owner and any agent wallet, marks the record `newPayee`.
+- [x] Firmware: unlisted payee shown as "NEW PAYEE" with the full 50-character address; hold only, never a countdown; refused if it is any agent wallet (`payee_is_agent_wallet`); checked again before signing. Both profiles build.
+- [x] Seller: an owner-signed payment to it is accepted without the list check; `npm run seller -- --shop ADDRESS` runs a second shop on port 4030 paid to an unlisted account. `agent:buy` and the MCP tool `buy_url` take any seller URL.
+- [x] Board page: each agent card says what happens with anyone else. Tests: 85 pass.
+- [x] Live on the board (epoch 9): shop paid to an unlisted account `3eyGNwsC…uBG1F5`; the board showed NEW PAYEE (`hold new_payee`), a tap declined, a hold paid 0.05 CCD from the owner account (`f6c63f55…fb6b`); the owner account as shop was refused by the agent. Evidence `docs/evidence/2026-12-06-new-payee-board.json`.
+
+## M13 The board updates the vault itself — December 6 (branch `m13-vault-auto-activate`)
+
+At the user's request: a new epoch no longer needs `npm run vault -- activate`.
+
+- [x] Firmware: once a board renewal is on chain (or at boot, if the board's published permission is newer than the last one it activated), the board sends `boop_vault.activate` from the owner account with the published envelope and its stored signature. No extra hold: the renewal's hold approved that permission and the vault checks the signature. Pause is left as it was. Activated epoch kept in NVS; page shows "Permission in the vault: epoch N"; retry from the wired page ("Send permission to vault") or serial `vault activate`.
+- [x] Payload equals the SDK's (291 bytes); publish buffer raised to 768 hex characters (an activation is 702).
+- [x] Live: after flashing, the board activated epoch 9 by itself (`3ca58711…b1a3`); the researcher then bought 0.05 CCD from the vault (`820d705b…3a1f`). Evidence `docs/evidence/2026-12-06-vault-auto-activate.json`.
+- [ ] Seen right after a renewal from the wired page (same send path, different trigger).
+
 ## Scope decisions
 
 No voice approval, offline pool, wearable, mainnet, (vault: added on December 6 at the user's request, M11), full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.

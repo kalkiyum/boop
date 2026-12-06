@@ -9,7 +9,9 @@ The ESP32 rebuilds every owner payment from its fields and signs only what it
 built. For each payment it checks that:
 - the sender is the enrolled owner account;
 - the agent is in the active bundle and the payment uses that bundle's epoch;
-- the payee is in the agent's list and the amount is within the per-payment limit;
+- the payee is in the agent's list and the amount is within the per-payment limit,
+  or, for a payee not in the list (M12), the board shows the full address and
+  signs only after a hold (never a countdown); never the owner or an agent wallet;
 - the agent's daily cap and the fleet-wide budget still have room;
 - the nonce is in the allowed window and the expiry falls inside the bundle.
 
@@ -47,6 +49,8 @@ reboot or a lost link cancels a waiting request. Proven: `2026-12-04-bundle-v3-*
 - A button that fails after the last press still allows the remaining countdowns, at most three.
 - The supervisor cannot identify a payment whose hash nobody reports. It stays `unknown` and counted.
 - The main account is sponsor, publisher, payee and seller in the demo.
+- Vault activation (M13): after publishing a renewal the board sends that same permission to the vault without asking again; the renewal's hold approved it and the vault checks the signature. While the activation is being sent (about 15 s) a pause waits until it ends. If it fails, the vault keeps the previous permission until it expires; the page shows the vault's epoch and offers a retry when wired.
+- New payees (M12): an agent may ask to pay an account outside its list. The board shows the full address, amount and agent and needs a hold; the owner account pays (never the vault, which still pays listed payees only). The address comes from the seller through the agent's computer: the board cannot tell whether it really belongs to the shop named, so a compromised agent or host can put its own address there. The hold, the per-payment hold limit and the day budgets bound the damage; compare the address with the shop's before holding. Owner-signed payments are accepted by cooperating sellers without the list check, because the owner account signed them.
 - The agent wallet key was pasted in a chat. Keep only capped test funds there.
 - The chain watch reads every 12 s, up to four agent wallets and the owner account; at most 32 missed owner nonces are listed after time away. What it saw is kept in RAM (last 8) and lost on restart; its read positions are kept in flash.
 - While the setup hotspot is open the board is not on your network: no chain watch and no Wi-Fi link to the supervisor.

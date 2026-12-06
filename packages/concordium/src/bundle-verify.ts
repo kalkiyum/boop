@@ -94,9 +94,14 @@ export async function verifyPresentedPermission(p: PresentedPermission, ctx: Sel
 export function checkPaymentScope(
   envelope: Envelope, leaf: AgentLeaf,
   payment: { sender: string; recipient: string; amount: bigint; expiry: bigint },
+  /** An owner payment may go to an unlisted payee: the device shows it in full and needs a hold. */
+  options: { newPayee?: boolean } = {},
 ): 'ok' | 'sender_not_authorized' | 'payee_not_allowed' | 'amount_over_cap' | 'expiry_after_bundle' {
   if (payment.sender !== leaf.wallet && payment.sender !== envelope.owner) return 'sender_not_authorized';
-  if (!leaf.payees.some((payee) => payee.address === payment.recipient)) return 'payee_not_allowed';
+  const listed = leaf.payees.some((payee) => payee.address === payment.recipient);
+  const newPayee = options.newPayee === true && payment.sender === envelope.owner &&
+    payment.recipient !== envelope.owner && payment.recipient !== leaf.wallet;
+  if (!listed && !newPayee) return 'payee_not_allowed';
   if (payment.amount < 1n || payment.amount > (payment.sender === leaf.wallet ? leaf.autoCap : leaf.perPaymentCap)) return 'amount_over_cap';
   if (payment.expiry > envelope.expiresAt) return 'expiry_after_bundle';
   return 'ok';

@@ -1,0 +1,18 @@
+{
+  "what": "M12: an agent asks to pay an account outside its May pay list; the real board shows NEW PAYEE with the full address and pays from the owner account only after a hold",
+  "date": "2026-12-06",
+  "firmware": "branch m12-new-payee 1248e9d, flashed over COM",
+  "permission": { "epoch": "9", "file": "docs/evidence/2026-12-06-bundle-epoch-9.json", "researcherPayees": ["Boop demo API 4U4gvpxoctFBo6dQ6PvhoETdsNfPzWEnUpqH1AvaxRSowhYNMj"] },
+  "shop": { "command": "npm run seller -- --shop 3eyGNwsCZ2xsm9oXC2nN5KgjSZjCajMapBJ9nPWmeRABuBG1F5", "payTo": "3eyGNwsCZ2xsm9oXC2nN5KgjSZjCajMapBJ9nPWmeRABuBG1F5", "balanceBefore": "0" },
+  "link": "supervisor over Wi-Fi",
+  "steps": [
+    { "step": "shop paid to the owner account 39mPWD...", "result": "refused by the agent before signing: payee_not_allowed (owner is never a new payee)" },
+    { "step": "0.05 CCD with the laptop still on epoch 7", "result": "board refused: epoch_mismatch (board was on epoch 9); nothing shown" },
+    { "step": "0.05 CCD /report, owner tapped", "board": "BOOP_PAY_PENDING 47c465e9... 3eyGNwsC...uBG1F5 4U4g... hold new_payee", "result": "declined, nothing signed or paid" },
+    { "step": "0.10 CCD /parameters, no hold within the request time", "result": "expired, nothing signed or paid" },
+    { "step": "0.05 CCD /report, owner held", "result": "signed by the board (hold), paid from the owner account, delivered by the shop",
+      "transaction": "f6c63f5592785f11158dc1e42ea71a77110a9dc99be3e3f82486358918dafb6b",
+      "explorer": "https://ccdexplorer.io/testnet/transaction/f6c63f5592785f11158dc1e42ea71a77110a9dc99be3e3f82486358918dafb6b",
+      "sender": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8", "supervisorStatus": "confirmed", "shopBalanceAfter": "50000" }
+  ]
+}

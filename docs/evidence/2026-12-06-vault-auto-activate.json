@@ -1,0 +1,20 @@
+{
+  "what": "M13: the board activates its own published permission in the vault (no laptop command)",
+  "date": "2026-12-06",
+  "firmware": "branch m13-vault-auto-activate, flashed over COM",
+  "before": { "boardEpoch": "9 (published by the board, commitment e9690d8bf3ca8ba71b685a720d646e1411ade5fe36f9e9e504ba8bd4ac31c448)", "vaultEpoch": "7" },
+  "payloadCheck": "board's 291-byte UpdateContract boop_vault.activate payload equals the SDK serializeAccountTransactionPayload for the epoch-9 envelope and signature; dry run accepted, 1163 NRG",
+  "firstFlash": "activation tried at boot, refused locally 'Publisher busy': the publish buffer held 512 hex characters, the activation needs 702. Nothing sent. Buffer raised to 768.",
+  "activation": {
+    "trigger": "boot: board-published epoch 9 on chain, not yet activated by this board",
+    "transaction": "3ca58711873075fd061bbf09a67f073c79faef8c32869ab4ede5c81d18e7b1a3",
+    "explorer": "https://ccdexplorer.io/testnet/transaction/3ca58711873075fd061bbf09a67f073c79faef8c32869ab4ede5c81d18e7b1a3",
+    "vaultAfter": { "epoch": "9", "expires": "2026-12-07T14:17:00Z", "paused": false }
+  },
+  "purchaseAfter": {
+    "agent": "researcher", "amount": "50000", "from": "vault",
+    "transaction": "820d705b5d9d8173ed0b58a96cb7ecf17511710f56e7d06638dbfeb46c0f3a1f",
+    "vaultBalance": "0.85 -> 0.80 CCD"
+  },
+  "notYetSeen": "the trigger right after a renewal's publication (same send path; needs a renewal from the wired page)"
+}

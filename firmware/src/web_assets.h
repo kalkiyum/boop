@@ -261,17 +261,19 @@ function renderOverview(){const p=permState(),b=S.bundle,o=$('overview');
   const logo=document.querySelector('.brand .logo'),art=h('div',{class:'hero-art','aria-hidden':'true'},logo?logo.cloneNode(true):null);
   o.replaceChildren(h('div',{class:'card hero'},hero,art),vaultCard()||'',tiles,h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Agents'),h('a',{href:'#agents',class:'small'},'Manage')),S.agents.length?list:h('div',{class:'empty'},'No agents yet.')),publishCard()||'')}
 function vaultCard(){const v=S.vault;if(!v)return null;const busy=v.state==='reading nonce'||v.state==='sending';
-  const cls=busy?'warn':v.paused?'bad':'ok',label=busy?(v.running==='pause'?'Pausing…':v.running==='resume'?'Resuming…':'Recalling…'):v.paused?'Paused':'Agents can pay';
+  const cls=busy?'warn':v.paused?'bad':'ok',label=busy?(v.running==='pause'?'Pausing…':v.running==='resume'?'Resuming…':v.running==='activate'?'Updating…':'Recalling…'):v.paused?'Paused':'Agents can pay';
   const url='https://ccdexplorer.io/testnet/instance/'+v.index+'/'+v.subindex;
   const c=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Vault'),h('span',{class:'chip '+cls},label)),
     h('p',{class:'small muted',style:'margin:0'},v.paused?'Agents cannot pay from the vault, and the board refuses owner payments, until you resume here or with a long hold on the board.':'Agents pay small amounts from this contract, within today\'s permission. Only this board can pause, resume or recall it. A 3-second hold on the board pauses it too.'),
-    h('div',{class:'small',style:'margin-top:8px'},'Contract ',h('a',{href:url,target:'_blank',rel:'noreferrer',class:'mono'},'<'+v.index+','+v.subindex+'>'),v.tx?h('span',null,' · last message ',h('a',{href:txUrl(v.tx),target:'_blank',rel:'noreferrer',class:'mono'},short(v.tx))):''));
+    h('div',{class:'small',style:'margin-top:8px'},'Contract ',h('a',{href:url,target:'_blank',rel:'noreferrer',class:'mono'},'<'+v.index+','+v.subindex+'>'),v.tx?h('span',null,' · last message ',h('a',{href:txUrl(v.tx),target:'_blank',rel:'noreferrer',class:'mono'},short(v.tx))):''),
+    h('div',{class:'small muted',style:'margin-top:4px'},v.epoch?'Permission in the vault: epoch '+v.epoch+', sent by this board after its renewal.':'The board sends each renewal to the vault itself once it is on chain.'));
   if(v.state==='failed'&&v.error)c.append(h('p',{class:'small',style:'color:var(--bad)'},v.error));
   const ask=async(action,e)=>{e.currentTarget.disabled=true;const j=await post('/vault',{action});toast(j.error||'Hold the board\'s button to confirm, tap to cancel');poll()};
   const acts=h('div',{class:'actions'});
   if(!v.paused){const b=h('button',{class:'danger',type:'button',onclick:e=>ask('pause',e)},ico('pause'),'Pause agents');b.disabled=!v.canPause||busy;acts.append(b)}
   else{const b=h('button',{class:'pri',type:'button',onclick:e=>ask('resume',e)},ico('play'),'Resume agents');b.disabled=!v.canResume||busy;acts.append(b)}
   if(S.wired){const r=h('button',{class:'ghost',type:'button',onclick:e=>ask('recall',e)},ico('down'),'Recall all to owner');r.disabled=!v.canRecall||busy;acts.append(r)}
+  if(S.wired&&v.canActivate&&!busy)acts.append(h('button',{class:'ghost',type:'button',onclick:async e=>{e.currentTarget.disabled=true;const j=await post('/vault',{action:'activate'});toast(j.error||'Sending today\'s permission to the vault');poll()}},'Send permission to vault'));
   c.append(acts);if(v.note&&!busy)c.append(h('p',{class:'note',style:'margin:8px 0 0'},v.note));return c}
 function publishCard(){const p=S.publish;if(!p||!p.epoch||p.state==='none'||p.state==='laptop')return null;const cls=p.state==='on chain'?'ok':p.state==='failed'?'bad':'warn';
   const c=h('div',{class:'card'},h('div',{class:'card-head'},h('h2',null,'Renewal epoch '+p.epoch),h('span',{class:'chip '+cls},p.state)));
@@ -289,7 +291,7 @@ function agentCard(a,live,state){const keyOn=S.wallets.some(w=>w.address===a.wal
     h('div',{class:'limits'},lim('Most per day',ccd(a.day),'The most this agent may cost the owner account in 24 hours, wallet refills included'),lim('Wallet refilled to',ccd(a.topup),'A top-up from the laptop brings its wallet up to this balance, after a hold on the board')));
   const nx=!state&&live?nextStep(a):null;if(nx)c.append(h('div',{class:'next'},h('b',null,'Next: '),nx));
   if(live){const pct=a.day?Math.min(100,100*live.spent/a.day):0;c.append(h('div',{class:'small muted'},ccd(live.spent)+' of '+ccd(a.day)+' spent today'),h('div',{class:'meter thin'+(pct>=100?' full':'')},h('i',{style:'width:'+pct+'%'})))}
-  c.append(h('div',{style:'margin-top:14px'},h('div',{class:'eyebrow',style:'margin-bottom:6px'},'May pay'),a.payees.map(p=>h('div',{class:'payee'},h('span',null,p.label),addr(p.address)))));
+  c.append(h('div',{style:'margin-top:14px'},h('div',{class:'eyebrow',style:'margin-bottom:6px'},'May pay'),a.payees.map(p=>h('div',{class:'payee'},h('span',null,p.label),addr(p.address))),h('div',{class:'small muted',style:'margin-top:6px'},'Anyone else: the board shows the full address and asks for a hold, every time, up to '+ccd(a.hold)+'.')));
   if(S.wired){const f=h('div',{class:'foot'});
     if(state==='Removed')f.append(h('button',{class:'ghost sm',type:'button',onclick:()=>{const cur=current().agents.find(x=>x.id===a.id);edit().agents.push(cur);render()}},'Keep this agent'));
     else{f.append(h('button',{class:'ghost sm',type:'button',onclick:()=>agentDialog(a.id)},ico('edit'),'Edit'));

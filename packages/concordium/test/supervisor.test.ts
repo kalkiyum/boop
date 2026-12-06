@@ -100,6 +100,22 @@ test('a veto, decline, timeout or lost link is final for that request', async ()
   assert.equal(`${r.status}:${r.reason}`, 'refused:agent_budget');
 });
 
+test('unlisted payee goes to the device, marked new; never the owner or an agent wallet', async () => {
+  const { w, supervisor } = world();
+  const other = { agentId: 'helper', wallet: hexOf(0x56), perPaymentCap: '300000', payees: [{ address: hexOf(SELLER), label: 'API' }] };
+  (bundle.agents as unknown[]).push(other);
+  try {
+    await refused(supervisor.request(await ask({ payTo: addr(0x56) })), 'payee_not_allowed');
+    const shop = await supervisor.request(await ask({ payTo: addr(0x66), amount: '1000' }));
+    assert.equal(shop.status, 'signed');
+    assert.equal(shop.newPayee, true);
+    assert.ok(w.commands[0]!.includes(` ${hexOf(0x66)} 1000 `));
+    const listed = await supervisor.request(await ask());
+    assert.equal(listed.newPayee, undefined);
+    await refused(supervisor.request(await ask({ payTo: addr(0x66), amount: '300001' })), 'amount_over_cap');
+  } finally { (bundle.agents as unknown[]).pop(); }
+});
+
 test('offline device: refused, never queued for later', async () => {
   const { w, supervisor } = world();
   w.online = false;
@@ -118,7 +134,8 @@ test('rejects changed content, foreign signatures and out-of-scope offers before
   await refused(supervisor.request(await ask({ amount: '100001' }, 'same')), 'request_conflict');
   await refused(supervisor.request(await ask({}, undefined, '99'.repeat(32))), 'bad_agent_signature');
   await refused(supervisor.request({ ...await ask(), requirements: { ...r.requirements, amount: '1' } }), 'bad_agent_signature');
-  await refused(supervisor.request(await ask({ payTo: addr(0x66) })), 'payee_not_allowed');
+  await refused(supervisor.request(await ask({ payTo: addr(OWNER) })), 'payee_not_allowed');
+  await refused(supervisor.request(await ask({ payTo: addr(WALLET) })), 'payee_not_allowed');
   await refused(supervisor.request(await ask({ amount: '300001' })), 'amount_over_cap');
   await refused(supervisor.request(await ask({ asset: 'EURR' })), 'unsupported_requirement');
   await refused(supervisor.request(await ask({ network: 'ccd:9dd9ca4d19e9393877d2c44b70f89acb' })), 'unsupported_requirement');

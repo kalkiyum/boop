@@ -164,8 +164,12 @@ recall it. With the board wired and today's permission renewed from its page:
 npm run vault -- status                                       # balance, paused, permission
 npm run vault -- deposit 1 --submit                           # owner key A adds 1 CCD
 npm run vault -- activate http://boop.local/bundle.json       # dry run: does the vault accept it?
-npm run vault -- activate http://boop.local/bundle.json --submit
+npm run vault -- activate http://boop.local/bundle.json --submit  # only for a laptop-published permission
 ```
+
+Since M13 the board activates each renewal it publishes in the vault by itself
+(the Vault card shows "Permission in the vault: epoch N"); the command above is
+only needed for a permission the laptop published, or to check.
 
 Set `"payFrom": "vault"` for the agent in `config/testnet.json`, start the
 seller, then `npm run agent:buy -- BUNDLE researcher chain-parameters`: the
@@ -177,3 +181,18 @@ pause from the owner account; the next `agent:buy` is refused by the vault
 (`paused`). Hold 3 seconds again (or Resume on the wired page) to resume.
 Recall all to owner (wired page) sends the whole vault balance back to the
 owner account and leaves it paused.
+
+## 8. A shop nobody listed (M12)
+
+An agent can meet a shop whose account is not in its "May pay" list. It does
+not pay alone: the board shows "NEW PAYEE", the amount and the full address,
+and pays from the owner account only after a hold (a tap refuses). With the
+supervisor running:
+
+```sh
+npm run seller -- --shop ACCOUNT_NOT_IN_THE_LIST              # second shop on port 4030
+npm run agent:buy -- BUNDLE researcher http://127.0.0.1:4030/report
+```
+
+Compare the address on the board with the shop's before holding: the board
+cannot know whom an address belongs to.

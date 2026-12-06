@@ -14,7 +14,7 @@ import { blockItemHash, toJsonSafe } from './x402-payment.js';
 import { createSeller, emptySellerState, type SellerDeps, type SellerState } from './seller.js';
 
 /** The paid service on live testnet. Its only key is the fee sponsor's. */
-export async function liveSeller(config: Config, sponsorKey: string, service: Config['services'][string], deliver: SellerDeps['deliver'], onDecision: SellerDeps['onDecision']) {
+export async function liveSeller(config: Config, sponsorKey: string, service: Config['services'][string], deliver: SellerDeps['deliver'], onDecision: SellerDeps['onDecision'], storePath = '.boop-state/seller.json') {
   if (CONCORDIUM_TESTNET_CAIP2 !== `ccd:${TESTNET_GENESIS.slice(0, 32)}`) throw new Error('x402 testnet id mismatch');
   const node = await connectTestnet();
   const signer = toConcordiumFacilitatorSigner(config.sponsor, sponsorKey, {
@@ -35,7 +35,7 @@ export async function liveSeller(config: Config, sponsorKey: string, service: Co
     },
     secret: randomBytes(32), // Requests issued before a restart expire; recorded payments still redeliver.
     now: () => Math.floor(Date.now() / 1000),
-    store: jsonStore<SellerState>('.boop-state/seller.json', emptySellerState),
+    store: jsonStore<SellerState>(storePath, emptySellerState),
     deliver, facilitator, ...(onDecision ? { onDecision } : {}),
     transactionHash: async (payload) => {
       const signed = (payload.payload as { signedTransaction: unknown }).signedTransaction;

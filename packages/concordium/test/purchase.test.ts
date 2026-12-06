@@ -349,6 +349,29 @@ test('price above the unattended cap: one device-approved owner payment, deliver
   assert.equal(over.w.deviceAsked.length + alone.w.deviceAsked.length, 0);
 });
 
+test('unlisted payee: never paid alone; with the device, one owner payment after its decision', async () => {
+  // Below the unattended cap, but the payee is not in the leaf.
+  const { w, agent, supervisor } = await world({ payTo: 0x77, device: [] });
+  const bought = await agent.buy(w.url);
+  assert.equal((bought.body as { report: string }).report, 'data');
+  assert.equal(w.settles, 1);
+  assert.equal(w.ownerNonce, 12n);
+  assert.equal(w.nonce, 1n); // the agent wallet signed no transfer
+  assert.equal(supervisor.records()[0]!.newPayee, true);
+  assert.equal(supervisor.records()[0]!.status, 'confirmed');
+  assert.equal(w.deviceAsked.length, 1);
+
+  const declined = await world({ payTo: 0x77, device: [{ state: 'declined' }] });
+  await assert.rejects(declined.agent.buy(declined.w.url), (e: unknown) => e instanceof PurchaseRefused && e.by === 'owner' && e.reason === 'declined');
+  assert.equal(declined.w.settles, 0);
+  // The owner account and the agent's own wallet are never a new payee.
+  for (const payTo of [OWNER, WALLET]) {
+    const self = await world({ payTo, device: [] });
+    await refused(self.agent.buy(self.w.url), 'agent', 'payee_not_allowed');
+    assert.equal(self.w.deviceAsked.length, 0);
+  }
+});
+
 test('a veto buys nothing and is not retried as the same request', async () => {
   const { w, agent } = await world({ price: '100000', device: [{ state: 'vetoed' }] });
   await assert.rejects(agent.buy(w.url), (e: unknown) => e instanceof PurchaseRefused && e.by === 'owner' && e.reason === 'vetoed');

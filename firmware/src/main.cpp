@@ -218,6 +218,7 @@ struct VaultStore {
   uint64_t adminNonce;                    // highest admin nonce ever signed (only goes up)
   uint64_t ownerNonces[VAULT_SENT_KEEP];  // owner nonces this board used for vault messages
   uint8_t actions[VAULT_SENT_KEEP];
+  uint8_t accepted[VAULT_SENT_KEEP];     // the node took the submission (only then is the nonce ours)
   char tx[65];
 } vault = {};
 VaultAction vaultAsk = VaultAction::None;  // the pending request
@@ -231,7 +232,7 @@ bool vaultHoldUsed = false; // the current idle press already asked
 bool vaultBusy() { return vaultState == VaultState::WaitNonce || vaultState == VaultState::Sending; }
 VaultAction vaultNonceAction(uint64_t nonce) {
   for (uint8_t i = 0; i < VAULT_SENT_KEEP; ++i)
-    if (vault.ownerNonces[i] && vault.ownerNonces[i] == nonce) return static_cast<VaultAction>(vault.actions[i]);
+    if (vault.ownerNonces[i] && vault.ownerNonces[i] == nonce && vault.accepted[i]) return static_cast<VaultAction>(vault.actions[i]);
   return VaultAction::None;
 }
 void loadVault();
@@ -1714,11 +1715,11 @@ void publishStep() {
 void loadVault() {
   Preferences prefs;
   VaultStore stored = {};
-  if (prefs.begin("boop-vault", true) && prefs.getBytes("state", &stored, sizeof(stored)) == sizeof(stored) && stored.format == 1) vault = stored;
+  if (prefs.begin("boop-vault", true) && prefs.getBytes("state", &stored, sizeof(stored)) == sizeof(stored) && stored.format == 2) vault = stored;
   prefs.end();
 }
 void saveVault() {
-  vault.format = 1;
+  vault.format = 2;
   Preferences prefs;
   if (prefs.begin("boop-vault", false)) prefs.putBytes("state", &vault, sizeof(vault));
   prefs.end();
@@ -1751,6 +1752,14 @@ bool startVaultRequest(VaultAction action, bool onBoard = false) {
   logPrintf("BOOP_PENDING vault %s\n", vaultActionWord(action));
   drawScreen();
   return true;
+}
+
+// The newest vault message never reached the chain: its owner nonce is not
+// ours, so another transaction with that nonce raises the alert as usual.
+void vaultDropNewest() {
+  vault.ownerNonces[0] = 0;
+  vault.accepted[0] = 0;
+  saveVault();
 }
 
 void vaultFailed(const char *why) {
@@ -1833,16 +1842,19 @@ void sendVaultMessage() {
   uint8_t digest[32];
   sha256(tx, sizeof(tx), digest);
   // Known as ours to the chain watch before it can appear.
-  for (uint8_t i = VAULT_SENT_KEEP - 1; i > 0; --i) { vault.ownerNonces[i] = vault.ownerNonces[i - 1]; vault.actions[i] = vault.actions[i - 1]; }
+  for (uint8_t i = VAULT_SENT_KEEP - 1; i > 0; --i) {
+    vault.ownerNonces[i] = vault.ownerNonces[i - 1]; vault.actions[i] = vault.actions[i - 1]; vault.accepted[i] = vault.accepted[i - 1];
+  }
   vault.ownerNonces[0] = nonce;
   vault.actions[0] = static_cast<uint8_t>(vaultRunning);
+  vault.accepted[0] = 0;
   vault.tx[0] = 0;
   saveVault();
   if (nonce > lastSignedNonce) { lastSignedNonce = nonce; saveNonce(); }
   char signature[129], hex[2 * sizeof(tx) + 1];
-  if (!signWithPaymentKey(digest, 32, signature)) { vaultFailed("Payment key failed"); return; }
+  if (!signWithPaymentKey(digest, 32, signature)) { vaultDropNewest(); vaultFailed("Payment key failed"); return; }
   hexEncode(tx, sizeof(tx), hex);
-  if (!chainPublish(hex, signature)) { vaultFailed("Publisher busy"); return; }
+  if (!chainPublish(hex, signature)) { vaultDropNewest(); vaultFailed("Publisher busy"); return; }
   vaultState = VaultState::Sending;
   logPrintf("BOOP_VAULT sending %s nonce=%llu\n", vaultActionWord(vaultRunning), static_cast<unsigned long long>(nonce));
 }
@@ -1856,7 +1868,9 @@ void vaultStep() {
   if (vaultState != VaultState::Sending) return;
   const ChainPublishStatus status = chainPublishStatus();
   if (status.hash[0] && strcmp(status.hash, vault.tx) != 0) {
+    // wallet-proxy returned a submission id: the node accepted this transaction.
     snprintf(vault.tx, sizeof(vault.tx), "%s", status.hash);
+    vault.accepted[0] = 1;
     saveVault();
   }
   if (status.state == ChainPublishStatus::Done) {
@@ -1867,7 +1881,12 @@ void vaultStep() {
     logPrintf("BOOP_VAULT done %s %s\n", vaultActionWord(vaultRunning), vault.tx);
     vaultRunning = VaultAction::None;
     drawScreen();
-  } else if (status.state == ChainPublishStatus::Failed) vaultFailed(status.error);
+  } else if (status.state == ChainPublishStatus::Failed) {
+    // Rejected on chain still used the nonce (it is in a block). Refused,
+    // dropped or never final: the nonce is not ours.
+    if (strcmp(status.error, "Rejected on chain") != 0) vaultDropNewest();
+    vaultFailed(status.error);
+  }
 }
 
 // POST /vault {"action":"pause"|"resume"|"recall"}: asks for a hold on the board.

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { AccountInfo } from '@concordium/web-sdk';
+import { ContractAddress, type AccountInfo } from '@concordium/web-sdk';
 import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymentResponseHeader } from '@x402/core/http';
 import type { PaymentPayload, PaymentRequired, PaymentRequirements, SettleResponse, VerifyResponse } from '@x402/core/types';
 import { commitmentData, decodeEnvelope } from '../../protocol/src/bundle.js';
@@ -9,6 +9,7 @@ import { checkBadge, type BadgeRecord } from './agent-badge.js';
 import { checkPaymentScope, PermissionRejected, verifyPresentedPermission, type PresentedPermission } from './bundle-verify.js';
 import type { TransferOutcome } from './chain.js';
 import type { Store } from './json-store.js';
+import { VAULT_CONTRACT, vaultWire, type VaultWire } from './vault.js';
 import { issueRequestId, memoMatches, requestIdValid, wireTransaction, type WireTransaction } from './x402-payment.js';
 
 // A paid resource that requires both an x402 payment and a Boop permission.
@@ -50,11 +51,31 @@ export interface SellerDeps {
   commitment(hash: string, data: Buffer): Promise<boolean>;
   badge(tokenId: bigint): Promise<BadgeRecord | undefined>;
   fetchCard(uri: string): Promise<Uint8Array>;
+  /**
+   * Present: also accept an agent's sponsored call to this vault's pay entrypoint
+   * (the vault pays from the owner's money). Plain transfers still go to the facilitator.
+   */
+  vault?: {
+    address: ContractAddress.Type;
+    verify(signed: unknown): Promise<VerifyResponse>;
+    settle(signed: unknown): Promise<SettleResponse>;
+    transactionHash(signed: unknown): Promise<string>;
+  };
   /** Observation hook for evidence; never changes a decision. */
   onDecision?: (entry: Record<string, unknown>) => void;
 }
 
 const MAX_HEADER = 12_288;
+/** The most execution energy a sponsored vault payment may reserve (the sponsor pays for it). */
+const MAX_VAULT_ENERGY = 60_000n;
+
+/** A vault payment seen as the transfer it makes: agent to payee, amount, request memo. */
+function vaultAsTransfer(w: VaultWire): WireTransaction {
+  return {
+    header: { sender: w.header.sender, nonce: w.header.nonce, expiry: w.header.expiry },
+    payload: { type: 'vaultPay', toAddress: w.params.payee, amount: w.params.amount.toString(), memo: `0020${w.params.request}` },
+  };
+}
 
 export function createSeller(deps: SellerDeps) {
   const inFlight = new Set<string>();
@@ -138,10 +159,17 @@ export function createSeller(deps: SellerDeps) {
       payload = decodePaymentSignatureHeader(header) as PaymentPayload;
     } catch { refuse(res, 400, 'bad_payment_encoding'); return; }
     const requestId = payload.accepted?.extra?.requestId;
-    const tx = wireTransaction(payload.payload);
+    const signed = (payload.payload as { signedTransaction?: unknown } | undefined)?.signedTransaction;
+    let tx = wireTransaction(payload.payload);
+    const viaVault = !tx && deps.vault ? vaultWire(signed) : undefined;
+    if (viaVault) tx = vaultAsTransfer(viaVault);
     if (!tx || typeof requestId !== 'string') { refuse(res, 402, 'bad_payment'); return; }
     const requirements = offer(requestId);
     if (JSON.stringify(payload.accepted) !== JSON.stringify(requirements)) { refuse(res, 402, 'requirements_mismatch'); return; }
+    if (viaVault && (!ContractAddress.equals(viaVault.contract, deps.vault!.address) || viaVault.receiveName !== `${VAULT_CONTRACT}.pay` ||
+        viaVault.amount !== 0n || viaVault.header.sponsor !== requirements.extra.feePayer || viaVault.header.energy > MAX_VAULT_ENERGY)) {
+      refuse(res, 402, 'bad_vault_payment'); return;
+    }
 
     const key = `${tx.header.sender}:${tx.header.nonce}`;
     const digest = createHash('sha256').update(JSON.stringify(payload.payload)).digest('hex');
@@ -171,17 +199,17 @@ export function createSeller(deps: SellerDeps) {
       }
       if (permission.result !== 'ok') { refuse(res, 403, permission.result, context); return; }
       // Agent and device payments alike carry this request's memo.
-      if (tx.payload.type !== 'transferWithMemo' || !memoMatches(tx.payload.memo, requestId)) { refuse(res, 402, 'request_memo_mismatch', context); return; }
+      if ((tx.payload.type !== 'transferWithMemo' && tx.payload.type !== 'vaultPay') || !memoMatches(tx.payload.memo, requestId)) { refuse(res, 402, 'request_memo_mismatch', context); return; }
       if (recipient !== accountHex(requirements.payTo) || BigInt(tx.payload.amount) !== BigInt(requirements.amount)) { refuse(res, 402, 'payment_mismatch', context); return; }
 
-      const verification = await deps.facilitator.verify(payload, requirements);
+      const verification = viaVault ? await deps.vault!.verify(signed) : await deps.facilitator.verify(payload, requirements);
       if (!verification.isValid) { refuse(res, 402, verification.invalidReason ?? 'verification_failed', context); return; }
-      const transaction = await deps.transactionHash(payload);
+      const transaction = viaVault ? await deps.vault!.transactionHash(signed) : await deps.transactionHash(payload);
       const state = deps.store.read();
       state.payments[key] = { digest, status: 'settling', requestId, path: deps.path, transaction, payer: tx.header.sender, amount: tx.payload.amount };
       if (permission.epoch! > BigInt(state.epochs[permission.owner!] ?? '0')) state.epochs[permission.owner!] = permission.epoch!.toString();
       deps.store.write(state); // before anything can reach the chain
-      const settlement = await deps.facilitator.settle(payload, requirements);
+      const settlement = viaVault ? await deps.vault!.settle(signed) : await deps.facilitator.settle(payload, requirements);
       const record = state.payments[key]!;
       const result = await confirmed(record);
       if (result === 'yes') {

@@ -9,7 +9,9 @@ export interface Config {
   payTo: string;
   services: Record<string, { url: string; priceMicroCCD: string; description: string }>;
   supervisor: string;
-  agents: Record<string, { wallet: string; keyFile: string; badge: string }>;
+  agents: Record<string, { wallet: string; keyFile: string; badge: string; payFrom?: 'wallet' | 'vault' }>;
+  /** The Boop vault contract (contracts/vault), once deployed. */
+  vault?: { index: string; subindex: string; module: string };
 }
 
 export function loadConfig(path = 'config/testnet.json'): Config {
@@ -19,7 +21,7 @@ export function loadConfig(path = 'config/testnet.json'): Config {
   return config;
 }
 
-export function agentConfig(config: Config, agentId: string): { wallet: string; keyFile: string } {
+export function agentConfig(config: Config, agentId: string): Config['agents'][string] {
   const agent = Object.hasOwn(config.agents, agentId) ? config.agents[agentId] : undefined;
   if (!agent?.wallet) throw new Error(`No wallet configured for agent ${agentId} in config/testnet.json`);
   accountHex(agent.wallet);

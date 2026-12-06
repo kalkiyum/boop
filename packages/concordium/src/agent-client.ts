@@ -1,4 +1,4 @@
-import { AccountAddress, buildBasicAccountSigner, TransactionHash, type AccountInfo } from '@concordium/web-sdk';
+import { buildBasicAccountSigner, type AccountInfo, type ContractAddress } from '@concordium/web-sdk';
 import { Transaction } from '@concordium/web-sdk/transactions';
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from '@x402/core/http';
 import type { PaymentPayload, PaymentRequired, PaymentRequirements } from '@x402/core/types';
@@ -9,12 +9,15 @@ import { checkPaymentScope, PermissionRejected, verifyPresentedPermission } from
 import type { TransferOutcome } from './chain.js';
 import type { Store } from './json-store.js';
 import { signOwnerRequest, SupervisorRefused, type OwnerRequest, type SupervisedRecord } from './supervisor.js';
+import { buildVaultPay, PAY_ENERGY, type PayParams } from './vault.js';
 import { buildRequestTransfer, requestMemo, toJsonSafe } from './x402-payment.js';
 
 // The agent's own wallet client. It holds only the agent wallet's key, refuses
 // payments outside its device-signed leaf before signing, and never signs a
 // second payment while an earlier one could still settle. A price above its
 // unattended cap is passed to the supervisor for an owner payment on the device.
+// With a vault, the unattended payment is the agent's call to vault.pay: the
+// money is the owner's, held by the contract, and the board can pause it.
 
 export interface PurchaseRecord {
   url: string;
@@ -35,7 +38,7 @@ export interface PurchaseRecord {
 export interface PurchaseState { records: PurchaseRecord[] }
 
 export class PurchaseRefused extends Error {
-  constructor(readonly reason: string, readonly by: 'agent' | 'seller' | 'owner', readonly detail?: unknown) { super(`${by}: ${reason}`); }
+  constructor(readonly reason: string, readonly by: 'agent' | 'seller' | 'owner' | 'vault', readonly detail?: unknown) { super(`${by}: ${reason}`); }
 }
 
 export interface AgentDeps {
@@ -53,6 +56,13 @@ export interface AgentDeps {
     settlement(id: string, transaction: string): Promise<unknown>;
   };
   owner?: string; // Base58
+  /** Present: unattended payments come from this vault, not from the agent's own balance. */
+  vault?: {
+    address: ContractAddress.Type;
+    balance(): Promise<bigint>;
+    /** The vault's verdict on this call right now, without a transaction. */
+    simulate(sender: string, params: PayParams): Promise<{ ok: true; energy: bigint } | { ok: false; reason: string }>;
+  };
   chain: {
     ownerAccount(): Promise<Pick<AccountInfo, 'accountThreshold' | 'accountCredentials' | 'accountAddress'>>;
     commitment(hash: string, data: Buffer): Promise<boolean>;
@@ -244,7 +254,8 @@ export function createAgent(deps: AgentDeps) {
       const required = decodePaymentRequiredHeader(header) as PaymentRequired;
       const requirements = required.accepts.find((r) => r.scheme === 'exact' && r.network === deps.network && r.asset === 'CCD');
       if (!requirements) throw new PurchaseRefused('unsupported_requirement', 'agent');
-      const { balance, nonce } = await deps.chain.wallet();
+      const { balance: own, nonce } = await deps.chain.wallet();
+      const balance = deps.vault ? await deps.vault.balance() : own;
       const epoch = envelope.epoch.toString();
       const verdict = preflight({
         requirements, envelope, leaf, wallet: walletHex, network: deps.network, now: deps.now(),
@@ -263,7 +274,20 @@ export function createAgent(deps: AgentDeps) {
         update(record);
         return { ...(await pay(await askOwner(record))), amount: record.amount, resumed: false };
       }
-      const signable = buildRequestTransfer({ requirements, sender: deps.wallet, nonce, expiry, requestId });
+      let signable: Transaction.Signable;
+      if (deps.vault) {
+        const params: PayParams = {
+          leaf: permission.leaf, index: permission.index, proof: permission.proof, payee: requirements.payTo,
+          amount: BigInt(requirements.amount), request: requestMemo(requestId).toString('hex'),
+        };
+        // The vault has the last word (paused, spent, budget); ask it before signing anything.
+        const check = await deps.vault.simulate(deps.wallet, params);
+        if (!check.ok) throw new PurchaseRefused(check.reason, 'vault', { payTo: requirements.payTo, amount: requirements.amount });
+        const energy = check.energy * 2n > PAY_ENERGY ? check.energy * 2n : PAY_ENERGY;
+        signable = buildVaultPay({ vault: deps.vault.address, sender: deps.wallet, sponsor: String(requirements.extra.feePayer), nonce, expiry, params, energy });
+      } else {
+        signable = buildRequestTransfer({ requirements, sender: deps.wallet, nonce, expiry, requestId });
+      }
       const signed = await Transaction.sign(signable, buildBasicAccountSigner(deps.signKey));
       const record: PurchaseRecord = {
         url, epoch, requestId, amount: requirements.amount, payTo: requirements.payTo, nonce: nonce.toString(), expiry, status: 'open',

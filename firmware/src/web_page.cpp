@@ -1,6 +1,7 @@
 #include "web_page.h"
 #include "wifi_link.h"
 #include "web_assets.h"
+#include "web_font.h"
 #include <DNSServer.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
@@ -36,7 +37,7 @@ uint32_t savedAt = 0;
 bool setupRequested = false; // from the status page while wired; opened after the reply is sent
 
 const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Boop setup</title><link rel="stylesheet" href="/style.css"></head><body>
+<title>Boop setup</title><meta name="theme-color" content="#f7f5f0"><link rel="stylesheet" href="/style.css"></head><body>
 <header class="bar"><div class="wrap bar-in"><span class="brand">)HTML" BOOP_LOGO_SVG R"HTML(boop<small>setup</small></span></div></header>
 <main class="wrap stack" style="max-width:560px"><div><h1 style="font-size:26px">Connect Boop to your Wi-Fi</h1><p class="sub">The board joins this network to watch the chain and serve its page. Nothing changes until you hold the button on the board.</p></div>
 <div class="card"><form id="f"><div class="field"><label for="ssid">Network</label><input name="ssid" id="ssid" list="nets" maxlength="32" required autocomplete="off"><datalist id="nets"></datalist></div>
@@ -119,6 +120,11 @@ void scan() {
 
 void routes() {
   server.on("/style.css", HTTP_GET, [] { if (!refuseForeign()) send("text/css", STYLE); });
+  server.on("/poppins.woff2", HTTP_GET, [] {
+    if (refuseForeign()) return;
+    server.sendHeader("Cache-Control", "public, max-age=31536000, immutable");
+    server.send_P(200, "font/woff2", reinterpret_cast<const char *>(POPPINS_WOFF2), POPPINS_WOFF2_SIZE);
+  });
   server.on("/", HTTP_GET, [] { if (!refuseForeign()) send("text/html", setupMode ? SETUP_PAGE : STATUS_PAGE); });
   server.on("/status.json", HTTP_GET, [] {
     if (refuseForeign()) return;

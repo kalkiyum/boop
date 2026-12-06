@@ -131,8 +131,9 @@ Exit: with only power and Wi-Fi, the board shows its agents' payments and flags 
 Added at the user's request: the status page looked rough and could not add agents, payees or wallets.
 
 - [x] Redesigned page (served from flash, no external assets): Overview (permission time left, budget meter, renew), Agents (cards with limits, payees, wallet balance, key-on-board, badge), Activity, Settings; works on a phone. Seen live from the board over Wi-Fi (read-only) with no console errors; edit flows tested in Chrome against a local mock of the board's API.
-- [x] Editing as a draft: add, edit and remove agents (up to 4) and payees (up to 3), change the daily budget; a review lists every change, then one `/renew` with the whole agent list; the board validates each leaf with the same parser as signing and asks for a hold. Builds; refused while read-only (checked live). Not yet: a live renewal with an edited agent list.
+- [x] Editing as a draft: add, edit and remove agents (up to 4) and payees (up to 3), change the daily budget; a review lists every change, then one `/renew` with the whole agent list; the board validates each leaf with the same parser as signing and asks for a hold. Builds; refused while read-only (checked live). Epoch 6 renewed from the page and published by the board (tx `be571fa6…86d2`, on chain). Not yet confirmed: a renewal with an edited agent list.
 - [x] Agent wallet keys on the board: import from a Concordium Wallet export file or by pasting a key (owner key refused; saved after a hold), show (hold, code, one-time token, copy or download `.signkey`) or delete (hold). Accounts are still created in Concordium Wallet (Concordium needs an identity). Refused while read-only (checked live). Not yet: import, show and delete on the wired board.
+- [x] Light theme matching the logo: paper background, mint and ink, Poppins Bold headings served from the board (OFL). Seen live at desktop and phone width.
 - [ ] New agents still need a CIS-8004 badge from the laptop (`npm run agent:register`); without one, sellers refuse them. The page flags agents without a badge.
 
 ## Scope decisions

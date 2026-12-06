@@ -39,22 +39,22 @@ bool setupRequested = false; // from the status page while wired; opened after t
 const char SETUP_PAGE[] PROGMEM = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Boop setup</title><meta name="theme-color" content="#f7f5f0"><link rel="stylesheet" href="/style.css"></head><body>
 <header class="bar"><div class="wrap bar-in"><span class="brand">)HTML" BOOP_LOGO_SVG R"HTML(boop<small>setup</small></span></div></header>
-<main class="wrap stack" style="max-width:560px"><div><h1 style="font-size:26px">Connect Boop to your Wi-Fi</h1><p class="sub">The board joins this network to watch the chain and serve its page. Nothing changes until you hold the button on the board.</p></div>
+<main class="wrap stack" style="max-width:560px"><div><h1 style="font-size:26px">Connect Boop to your Wi-Fi</h1><p class="sub">The device joins this network to watch the chain and serve its page. Nothing changes until you hold the button on the device.</p></div>
 <div class="card"><form id="f"><div class="field"><label for="ssid">Network</label><input name="ssid" id="ssid" list="nets" maxlength="32" required autocomplete="off"><datalist id="nets"></datalist></div>
-<div class="field"><label for="pass">Password</label><input name="pass" id="pass" type="password" maxlength="63" autocomplete="off"><div class="help">Leave empty for an open network.</div></div><button class="pri" style="width:100%">Send to the board</button></form>
+<div class="field"><label for="pass">Password</label><input name="pass" id="pass" type="password" maxlength="63" autocomplete="off"><div class="help">Leave empty for an open network.</div></div><button class="pri" style="width:100%">Send to the device</button></form>
 <p id="msg" class="note" aria-live="polite"></p></div>
-<div class="card" id="keep" hidden><h2>Keep the current network</h2><p class="sub" style="margin:6px 0 14px">Close this hotspot and send the board back to the Wi-Fi it already knows. A tap on the board's button does the same.</p><button class="ghost" id="stop" style="width:100%">Stop setup</button></div></main><script>
+<div class="card" id="keep" hidden><h2>Keep the current network</h2><p class="sub" style="margin:6px 0 14px">Close this hotspot and send the device back to the Wi-Fi it already knows. A tap on the device's button does the same.</p><button class="ghost" id="stop" style="width:100%">Stop setup</button></div></main><script>
 const $=id=>document.getElementById(id);
 fetch('/setup-status',{cache:'no-store'}).then(r=>r.text()).then(t=>{if(t.includes('saved-network'))$('keep').hidden=false}).catch(()=>{});
 $('stop').onclick=async()=>{$('stop').disabled=true;try{const r=await fetch('/wifi-setup/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});const t=await r.text();
-  $('msg').textContent=r.ok?'Stopped. The board is going back to your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local':t;if(!r.ok)$('stop').disabled=false}catch(e){$('msg').textContent='The board did not answer.';$('stop').disabled=false}};
+  $('msg').textContent=r.ok?'Stopped. The device is going back to your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local':t;if(!r.ok)$('stop').disabled=false}catch(e){$('msg').textContent='The device did not answer.';$('stop').disabled=false}};
 fetch('/scan').then(r=>r.json()).then(list=>{for(const n of list){const o=document.createElement('option');o.value=n;$('nets').append(o)}}).catch(()=>{});
 $('f').onsubmit=async e=>{e.preventDefault();const p=$('pass').value;if(p&&p.length<8){$('msg').textContent='A Wi-Fi password has at least 8 characters.';return}
   const r=await fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({ssid:$('ssid').value,pass:p})});
-  const t=await r.text();$('msg').textContent=r.ok?'Code '+t+'. Check the board shows code '+t+' and your network name, then hold the button for 1.5 seconds. If the code differs, tap: someone else sent it.':t;if(r.ok)poll()};
+  const t=await r.text();$('msg').textContent=r.ok?'Code '+t+'. Check the device shows code '+t+' and your network name, then hold the button for 1.5 seconds. If the code differs, tap: someone else sent it.':t;if(r.ok)poll()};
 async function poll(){try{const s=await (await fetch('/setup-status',{cache:'no-store'})).text();
-  if(s.startsWith('saved')){$('msg').textContent='Saved. The board is joining your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local';return}
-  if(s.startsWith('declined')){$('msg').textContent='Not saved: the board said no or timed out.';return}}catch(e){}setTimeout(poll,1000)}
+  if(s.startsWith('saved')){$('msg').textContent='Saved. The device is joining your Wi-Fi and this hotspot closes. Reconnect this phone to your Wi-Fi and open http://boop.local';return}
+  if(s.startsWith('declined')){$('msg').textContent='Not saved: the device said no or timed out.';return}}catch(e){}setTimeout(poll,1000)}
 </script></body></html>)HTML";
 
 // Only names this board answers to: a page on another site that points its
@@ -88,7 +88,7 @@ bool refusePost() {
   const bool json = type.startsWith("application/json");
   const bool sameOrigin = origin.length() == 0 || origin == "http://" + host;
   if (json && sameOrigin) return false;
-  server.send(403, "application/json", "{\"error\":\"Refused: changes come only from this board's own page\"}");
+  server.send(403, "application/json", "{\"error\":\"Refused: changes come only from this device's own page\"}");
   return true;
 }
 
@@ -152,7 +152,7 @@ void routes() {
     // Only on the setup hotspot, whose password is shown on the board's screen.
     if (refuseForeign()) return;
     if (!setupMode) { server.send(404, "text/plain", "Not found"); return; }
-    if (proposal == Proposal::New || proposal == Proposal::Waiting) { server.send(409, "text/plain", "The board is already asking about a network."); return; }
+    if (proposal == Proposal::New || proposal == Proposal::Waiting) { server.send(409, "text/plain", "The device is already asking about a network."); return; }
     const String ssid = server.arg("ssid"), pass = server.arg("pass");
     bool plain = ssid.length() >= 1 && ssid.length() <= 32 && (pass.length() == 0 || (pass.length() >= 8 && pass.length() <= 63));
     for (char c : ssid) plain &= c >= 32 && c <= 126;
@@ -170,7 +170,7 @@ void routes() {
     if (refuseForeign()) return;
     String out;
     server.sendHeader("Cache-Control", "no-store");
-    if (!webBundleJson(out, false)) { server.send(404, "application/json", "{\"error\":\"No bundle published by this board\"}"); return; }
+    if (!webBundleJson(out, false)) { server.send(404, "application/json", "{\"error\":\"No bundle published by this device\"}"); return; }
     server.sendHeader("Access-Control-Allow-Origin", "*"); // public data
     server.send(200, "application/json", out);
   });
@@ -218,14 +218,14 @@ void routes() {
     // Closing the hotspot only takes the board back to its saved network; the
     // sender is on the hotspot (password on the board) or the board is wired.
     if (refuseForeign()) return;
-    if (!webCanStopSetup()) { server.send(409, "text/plain", "Nothing to stop: the board is not in Wi-Fi setup, has no saved network, or is asking about a network."); return; }
+    if (!webCanStopSetup()) { server.send(409, "text/plain", "Nothing to stop: the device is not in Wi-Fi setup, has no saved network, or is asking about a network."); return; }
     stopRequestedAt = millis();
     stopRequested = true;
     server.send(200, "text/plain", "ok");
   });
   server.on("/wifi-setup", HTTP_POST, [] {
     if (refuseForeign() || refusePost()) return;
-    if (!usbWired()) { server.send(409, "application/json", "{\"error\":\"Read-only: the board is not wired to a computer\"}"); return; }
+    if (!usbWired()) { server.send(409, "application/json", "{\"error\":\"Read-only: the device is not wired to a computer\"}"); return; }
     setupRequested = true;
     server.send(200, "application/json", "{\"ok\":true}");
   });
@@ -283,7 +283,7 @@ void webStartSetup() {
   setupStartedAt = millis();
   proposal = Proposal::None;
   // The password is only on the screen.
-  logPrintf("BOOP_WEB setup hotspot %s at http://192.168.4.1 (password on the board's screen)\n", apSsid);
+  logPrintf("BOOP_WEB setup hotspot %s at http://192.168.4.1 (password on the device's screen)\n", apSsid);
 }
 
 void webLoop() {

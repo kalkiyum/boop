@@ -786,3 +786,10 @@ it all and raise a PR. PRD source: the original .docx (handover, Documents).
 - Second flash: the board activated epoch 9 by itself (`3ca58711…b1a3`); `npm run vault -- status` shows epoch 9 active until 2026-12-07 14:17 UTC. Researcher bought 0.05 CCD from the vault under it (`820d705b…3a1f`, vault 0.85 → 0.80). Evidence `docs/evidence/2026-12-06-vault-auto-activate.json`.
 - Both profiles build; page script syntax checked with node. Not yet seen: the trigger right after a renewal from the wired page.
 - PR #10 (`m13-vault-auto-activate` → main, M12 + M13) opened and merged at the user's request. Before merging: tsc clean, 85 tests, no key material from `~/boop-secrets` in the diff.
+
+## 2026-12-06 — OLED idle face and wording for the demo video (branch m14-oled-idle, from main 47b0da3)
+- User's request before recording: an idle animation, "device" instead of "board", and "Wi-Fi" instead of "Wi-Fi + laptop".
+- Idle face: after 20 s with no activity (activity = a press, a request starting or ending), the idle status screen gives way to two rounded robot eyes that look around and blink; paused shows shut eyes and "agents paused"; captions "renew today" / "no permission" when that applies, otherwise "boop". Anything that asks or tells (requests, notices, alerts, Wi-Fi setup) draws as before. A press shows the status screen again (and still counts as an idle press); a 3 s hold from the face still asks to pause. The OLED bus runs at 100 kHz (~0.1 s a full frame), so the face is redrawn only when the eyes move or blink.
+- "WiFi +laptop" (Wi-Fi linked to the supervisor) now reads "WiFi ok".
+- Wording: user-facing "board" → "device" in OLED texts, device page, setup page, problem messages, and the laptop dashboard/supervisor labels (identifiers and the bundle's `publishedBy: "board"` unchanged).
+- Checks: both profiles build; tsc clean; 85 tests; page and dashboard scripts parse. Flashed; device back online (Wi-Fi linked, chain ok, vault epoch 9 kept, no re-activation). The eyes on the OLED: user to look.

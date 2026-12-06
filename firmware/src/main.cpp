@@ -348,6 +348,12 @@ constexpr uint32_t FACE_FRAME_MS = 80;
 uint32_t lastActivityAt = 0;
 bool faceShowing = false;
 void noteActivity() { lastActivityAt = millis(); }
+// A finished payment's result (PAID, DECLINED, VETOED) stays on screen for
+// RESULT_MS, then the device is idle again: status, pause hold, idle face.
+// An approved payment waits up to RESULT_WAIT_MS for the settlement result.
+constexpr uint32_t RESULT_MS = 8000;
+constexpr uint32_t RESULT_WAIT_MS = 30000;
+uint32_t resultShownAt = 0;
 
 void setPending(bool value) {
   pending = value;
@@ -1560,6 +1566,7 @@ void drawScreen() {
 void finishRequest(const char *reason) {
   setPending(false); // also restarts the idle timer: the result stays readable
   requestReleased = false;
+  resultShownAt = millis();
   signStatus = reason;
   logPrintf("BOOP_STATUS %s\n", reason);
   drawScreen();
@@ -2795,7 +2802,8 @@ void handleCommand(const char *line) {
     if ((!paid && !failed) || !parseHex32(digest, parsed) || (paid && !parseHex32(digest + 70, parsed))) {
       logLine("BOOP_ERROR invalid_result"); return;
     }
-    if (pending || requestKind != RequestKind::Payment || paymentOutcome != PaymentOutcome::AwaitingResult) {
+    // Also after the result screen gave way to the idle screen.
+    if (pending || paymentOutcome != PaymentOutcome::AwaitingResult) {
       logLine("BOOP_ERROR no_result_expected"); return;
     }
     if (strncmp(digest, payment.digestHex, 64) != 0) { logLine("BOOP_ERROR result_mismatch"); return; }
@@ -2803,11 +2811,15 @@ void handleCommand(const char *line) {
       memcpy(settledTx, digest + 70, 8);
       settledTx[8] = '\0';
       paymentOutcome = PaymentOutcome::Paid;
+      signStatus = "Paid";
       logPrintf("BOOP_STATUS Paid %s\n", settledTx);
     } else {
       paymentOutcome = PaymentOutcome::Failed;
+      signStatus = "Not paid";
       logLine("BOOP_STATUS Settlement failed");
     }
+    resultShownAt = millis();
+    noteActivity();
     drawScreen();
   } else if (strcmp(line, "cancel") == 0) {
     cancelRequest("Cancelled");
@@ -3013,6 +3025,12 @@ void loop() {
   const bool wired = usbWired();
   const bool wiredChanged = wired != shownWired;
   if (wiredChanged) { shownWired = wired; logPrintf("BOOP_USB %s\n", wired ? "wired" : "unplugged"); }
+  if (!pending && requestKind == RequestKind::Payment &&
+      static_cast<uint32_t>(now - resultShownAt) >= (paymentOutcome == PaymentOutcome::AwaitingResult ? RESULT_WAIT_MS : RESULT_MS)) {
+    requestKind = RequestKind::Idle;
+    noteActivity();
+    drawScreen();
+  }
   if (!pending && requestKind == RequestKind::Idle) {
     static uint32_t idleDrawnAt = 0;
     static uint32_t faceDrawnAt = 0;
@@ -3046,7 +3064,8 @@ void loop() {
       ++presses;
       pressedAt = now;
       // Someone is here: the eyes give way to the status screen.
-      const bool waking = faceShowing;
+      const bool waking = faceShowing || (!pending && requestKind == RequestKind::Payment);
+      if (!pending) requestKind = RequestKind::Idle; // a press dismisses a finished payment's result
       noteActivity();
       if (waking) drawScreen();
       // The button works and someone is here. A press that answers a request

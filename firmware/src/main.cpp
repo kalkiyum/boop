@@ -2544,6 +2544,14 @@ void handleCommand(const char *line) {
     if (request.expiry > active.expiresAt || request.expiry < active.issuedAt) { logLine("BOOP_ERROR lease_expired"); return; }
     if (spend.agent[agentIndex] + request.amount > agent.dailyCap) { logLine("BOOP_ERROR agent_budget"); return; }
     if (spend.total + request.amount > active.totalBudget) { logLine("BOOP_ERROR total_budget"); return; }
+    // Paused: refused before anything is shown or stored (approvePayment checks again
+    // for a pause that lands during the countdown).
+    if (vault.paused || vaultRunning == VaultAction::Pause || vaultRunning == VaultAction::Recall) {
+      signStatus = "Refused: paused";
+      drawScreen();
+      logLine("BOOP_ERROR agents_paused");
+      return;
+    }
     size_t slot = 0;
     while (slot < MAX_RECORDS && records[slot].state != RecordState::Free && records[slot].epoch == active.epoch) ++slot;
     if (slot == MAX_RECORDS) { logLine("BOOP_ERROR request_log_full"); return; }

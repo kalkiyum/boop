@@ -49,7 +49,29 @@
       "transaction": "797481eb48df68f328fd461c87a3d08bd67cea5cf6d574c7c4e94fae0e7fe902",
       "approval": "hold",
       "vaultBalance": "0.90 CCD, unchanged"
+    },
+    {
+      "step": "owner pauses from the board",
+      "transaction": "a237654d (see vault admin events)",
+      "adminNonce": "1796565684",
+      "vaultPaused": true
+    },
+    {
+      "step": "while paused: researcher 0.05 CCD from the vault",
+      "refused": "paused",
+      "by": "vault"
+    },
+    {
+      "step": "while paused: researcher 0.10 CCD via the board (firmware 57cabc2)",
+      "refused": "aborted",
+      "by": "owner",
+      "note": "shown with a countdown, aborted at approval time with 'Agents paused'"
+    },
+    {
+      "step": "while paused: same 0.10 CCD after the intake check was added",
+      "refused": "refused:agents_paused",
+      "by": "owner",
+      "note": "refused on arrival, nothing shown or stored"
     }
-  ],
-  "notShownLive": "A purchase refused while this vault was paused (shown on the rehearsal vault <13268,0> and in the contract tests)."
+  ]
 }

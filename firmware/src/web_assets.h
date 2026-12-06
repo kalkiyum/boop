@@ -289,7 +289,7 @@ function agentCard(a,live,state){const keyOn=S.wallets.some(w=>w.address===a.wal
     h('div',{class:'limits'},lim('Most per day',ccd(a.day),'The most this agent may cost the owner account in 24 hours, wallet refills included'),lim('Wallet refilled to',ccd(a.topup),'A top-up from the laptop brings its wallet up to this balance, after a hold on the board')));
   const nx=!state&&live?nextStep(a):null;if(nx)c.append(h('div',{class:'next'},h('b',null,'Next: '),nx));
   if(live){const pct=a.day?Math.min(100,100*live.spent/a.day):0;c.append(h('div',{class:'small muted'},ccd(live.spent)+' of '+ccd(a.day)+' spent today'),h('div',{class:'meter thin'+(pct>=100?' full':'')},h('i',{style:'width:'+pct+'%'})))}
-  c.append(h('div',{style:'margin-top:14px'},h('div',{class:'eyebrow',style:'margin-bottom:6px'},'May pay'),a.payees.map(p=>h('div',{class:'payee'},h('span',null,p.label),addr(p.address)))));
+  c.append(h('div',{style:'margin-top:14px'},h('div',{class:'eyebrow',style:'margin-bottom:6px'},'May pay'),a.payees.map(p=>h('div',{class:'payee'},h('span',null,p.label),addr(p.address))),h('div',{class:'small muted',style:'margin-top:6px'},'Anyone else: the board shows the full address and asks for a hold, every time, up to '+ccd(a.hold)+'.')));
   if(S.wired){const f=h('div',{class:'foot'});
     if(state==='Removed')f.append(h('button',{class:'ghost sm',type:'button',onclick:()=>{const cur=current().agents.find(x=>x.id===a.id);edit().agents.push(cur);render()}},'Keep this agent'));
     else{f.append(h('button',{class:'ghost sm',type:'button',onclick:()=>agentDialog(a.id)},ico('edit'),'Edit'));

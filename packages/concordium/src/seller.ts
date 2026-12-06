@@ -98,9 +98,10 @@ export function createSeller(deps: SellerDeps) {
         now: BigInt(deps.now()), latestEpoch: BigInt(deps.store.read().epochs[owner] ?? '0'), ownerAccount: await deps.ownerAccount(owner),
       });
       const found = { agentId: leaf.agentId, owner, epoch: envelope.epoch };
+      // Owner-signed means the device approved it; an unlisted payee there took a hold on the full address.
       const scope = checkPaymentScope(envelope, leaf, {
         sender: accountHex(tx.header.sender), recipient: accountHex(tx.payload.toAddress), amount: BigInt(tx.payload.amount), expiry: BigInt(tx.header.expiry),
-      });
+      }, { newPayee: tx.payload.type !== 'vaultPay' });
       if (scope !== 'ok') return { result: scope, ...found };
       if (!(await deps.commitment(p.commitment, commitmentData(Buffer.from(p.envelope, 'hex'))))) return { result: 'commitment_missing', ...found };
       const badge = await checkBadge(await deps.badge(leaf.badge), { owner, wallet: leaf.wallet }, deps.fetchCard);

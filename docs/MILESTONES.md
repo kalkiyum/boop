@@ -148,6 +148,17 @@ Added at the user's request: an agent that holds its own funded key can spend wi
 - [x] Above the auto cap, a vault agent asks the board (supervisor running): seen live, 0.10 CCD approved by hold and paid by the owner account, 0.30 CCD declined on the board, then approved by hold and paid. Small payments come from the vault, larger ones from the owner account after the board's countdown or hold. The vault and the board keep separate day counters (TRUST, known limits).
 - [ ] Docs for judges: DEMO and VIDEO steps for the vault.
 
+## M12 New payees: the board asks — December 6 (branch `m12-new-payee`)
+
+Added at the user's request: agents meet shops nobody listed in advance, so a payee outside the list goes to the board instead of being refused.
+
+- [x] Agent: a payee not in its leaf is never paid alone; with a supervisor it becomes an owner request (any amount up to the hold limit). Without one it is still `payee_not_allowed`.
+- [x] Supervisor: accepts unlisted payees except the owner and any agent wallet, marks the record `newPayee`.
+- [x] Firmware: unlisted payee shown as "NEW PAYEE" with the full 50-character address; hold only, never a countdown; refused if it is any agent wallet (`payee_is_agent_wallet`); checked again before signing. Both profiles build.
+- [x] Seller: an owner-signed payment to it is accepted without the list check; `npm run seller -- --shop ADDRESS` runs a second shop on port 4030 paid to an unlisted account. `agent:buy` and the MCP tool `buy_url` take any seller URL.
+- [x] Board page: each agent card says what happens with anyone else. Tests: 85 pass.
+- [ ] Live on the board: flash, buy from the shop (hold approves, tap declines). Needs a testnet account that is not in the list.
+
 ## Scope decisions
 
 No voice approval, offline pool, wearable, mainnet, (vault: added on December 6 at the user's request, M11), full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.

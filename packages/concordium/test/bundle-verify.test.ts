@@ -58,6 +58,12 @@ test('valid device-signed bundle and leaf are accepted against on-chain keys', a
   assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: seller, amount: 1n, expiry: 1_800_050_001n }), 'expiry_after_bundle');
   assert.equal(checkPaymentScope(envelope, leaf, { sender: leaf.wallet, recipient: seller, amount: 50_000n, expiry: 1_800_001_300n }), 'ok');
   assert.equal(checkPaymentScope(envelope, leaf, { sender: seller, recipient: seller, amount: 1n, expiry: 1n }), 'sender_not_authorized');
+  // An owner payment may go to an unlisted payee when asked (the device shows it and needs a hold); the agent's wallet may not.
+  assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: '44'.repeat(32), amount: 50_000n, expiry: 1_800_001_300n }, { newPayee: true }), 'ok');
+  assert.equal(checkPaymentScope(envelope, leaf, { sender: leaf.wallet, recipient: '44'.repeat(32), amount: 50_000n, expiry: 1_800_001_300n }, { newPayee: true }), 'payee_not_allowed');
+  assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: owner, amount: 1n, expiry: 1_800_001_300n }, { newPayee: true }), 'payee_not_allowed');
+  assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: leaf.wallet, amount: 1n, expiry: 1_800_001_300n }, { newPayee: true }), 'payee_not_allowed');
+  assert.equal(checkPaymentScope(envelope, leaf, { sender: owner, recipient: '44'.repeat(32), amount: 200_001n, expiry: 1_800_001_300n }, { newPayee: true }), 'amount_over_cap');
   // Another agent's wallet cannot present this agent's leaf.
   assert.equal(checkPaymentScope(envelope, leaf, { sender: '55'.repeat(32), recipient: seller, amount: 1n, expiry: 1n }), 'sender_not_authorized');
 });

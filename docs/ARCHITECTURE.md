@@ -67,7 +67,7 @@ Allowance wallets contain at most the allocated unattended balance plus document
 
 One daily human approval does not imply one total chain transaction: funding, settlement and audit anchoring may each need transactions. One owner does not automatically grant every agent a registry badge; registration and ownership must be established through supported interfaces.
 
-On-chain audit commitments authenticate retained records, not completeness of reporting. A compromised agent can omit attempts and a compromised relay can suppress messages. Unknown identity status blocks unattended/supervised approval. Out-of-scope payees are blocked rather than offered a scope-bypassing approval button.
+On-chain audit commitments authenticate retained records, not completeness of reporting. A compromised agent can omit attempts and a compromised relay can suppress messages. Unknown identity status blocks unattended/supervised approval. Out-of-scope payees are not paid alone. Since M12 an agent with a supervisor may ask the board to pay an unlisted payee once: owner account, hold only (no countdown), full address on the OLED, per-payment hold limit and day budgets unchanged, never the owner or any agent wallet. The vault still pays listed payees only.
 
 ## Hardware safety and recovery
 

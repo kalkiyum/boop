@@ -1,6 +1,8 @@
-// MCP server for one agent: lets an existing agent (e.g. Claude Code) buy the
-// configured paid service within its device-signed permission. The model sees
-// no key and cannot choose the payee, amount or URL; it can only ask to buy.
+// MCP server for one agent: lets an existing agent (e.g. Claude Code) buy paid
+// services within its device-signed permission. The model sees no key and
+// cannot set the payee or amount. `buy` takes a listed service; `buy_url` any
+// x402 seller, where a payee outside the permission waits for the owner's hold
+// on the board, which shows the full address.
 // Usage: tsx scripts/agent-mcp.ts BUNDLE.json AGENT_ID
 import { z } from 'zod';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -35,6 +37,14 @@ server.registerTool('buy', {
   inputSchema: { service: z.enum(Object.keys(config.services) as [string, ...string[]]) },
 }, ({ service }) => {
   const run = busy.then(() => guarded(() => agent.buy(config.services[service]!.url)));
+  busy = run.catch(() => undefined);
+  return run;
+});
+server.registerTool('buy_url', {
+  description: 'Buy from any x402 seller URL with a real testnet CCD payment. If the seller\'s account is not in this agent\'s permission, the owner must approve it with a hold on the hardware device, which shows the full address; otherwise the usual limits apply. Refused when outside the permission.',
+  inputSchema: { url: z.string().url().refine((u) => /^https?:\/\//.test(u), 'http(s) only') },
+}, ({ url }) => {
+  const run = busy.then(() => guarded(() => agent.buy(url)));
   busy = run.catch(() => undefined);
   return run;
 });

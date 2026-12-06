@@ -177,3 +177,18 @@ pause from the owner account; the next `agent:buy` is refused by the vault
 (`paused`). Hold 3 seconds again (or Resume on the wired page) to resume.
 Recall all to owner (wired page) sends the whole vault balance back to the
 owner account and leaves it paused.
+
+## 8. A shop nobody listed (M12)
+
+An agent can meet a shop whose account is not in its "May pay" list. It does
+not pay alone: the board shows "NEW PAYEE", the amount and the full address,
+and pays from the owner account only after a hold (a tap refuses). With the
+supervisor running:
+
+```sh
+npm run seller -- --shop ACCOUNT_NOT_IN_THE_LIST              # second shop on port 4030
+npm run agent:buy -- BUNDLE researcher http://127.0.0.1:4030/report
+```
+
+Compare the address on the board with the shop's before holding: the board
+cannot know whom an address belongs to.

@@ -26,7 +26,7 @@ with serial.Serial(port, 115200, timeout=0.2, exclusive=True) as d:
     end = time.monotonic() + 40
     while time.monotonic() < end and not done:
         for l in lines(d, 1):
-            if l.startswith('BOOP_PAY_PENDING'): digest = l.split()[1]; shown = time.monotonic(); say(l.split()[-1])
+            if l.startswith('BOOP_PAY_PENDING'): digest = l.split()[1]; shown = time.monotonic(); say(l.split()[4])
             if l.startswith('BOOP_ERROR'): sys.exit(l)
             if l.startswith('BOOP_PAYSIG'): sys.exit('SIGNED: nobody vetoed')
             if l.startswith('BOOP_PAY_DONE'): done = l.split()[-1]; break

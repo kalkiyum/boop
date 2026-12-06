@@ -304,6 +304,9 @@ struct PaymentRequest {
   bool replaces;  // Uses a nonce already signed once; see NONCE_WINDOW.
   bool countdown; // Signs after the countdown unless vetoed; otherwise needs a hold.
   bool funding; // Top-up of the agent's bundle wallet, not a payee payment.
+  // Recipient not in the agent's list: the owner may still pay it once, only
+  // after a hold on a screen that shows the full address (never a countdown).
+  bool newPayee;
   const char *payeeLabel;
   char recipientText[51], sponsorText[51], digestHex[65];
 } payment;
@@ -871,6 +874,27 @@ void drawPaymentScreen() {
                       payment.funding ? "FUND" : payment.countdown ? "AUTO PAY" : "PAY";
   char amount[16], left[16];
   formatCcd(payment.amount, amount, sizeof(amount));
+  if (payment.newPayee && pending) {
+    // Unlisted payee: the whole address, nothing shortened, so the owner can
+    // compare it with the shop's before holding.
+    const AgentPolicy &agent = active.agents[payment.agent];
+    snprintf(line, sizeof(line), "NEW PAYEE %s CCD", amount);
+    oled.drawStr(0, 10, line);
+    oled.setFont(u8g2_font_5x7_tf);
+    snprintf(line, sizeof(line), "%.25s", payment.recipientText);
+    oled.drawStr(0, 20, line);
+    snprintf(line, sizeof(line), "%.25s", payment.recipientText + 25);
+    oled.drawStr(0, 28, line);
+    oled.setFont(u8g2_font_6x10_tf);
+    snprintf(line, sizeof(line), "By: %.16s", agent.agentId);
+    oled.drawStr(0, 39, line);
+    const uint64_t used = spend.agent[payment.agent] + payment.amount;
+    formatCcd(agent.dailyCap > used ? agent.dailyCap - used : 0, left, sizeof(left));
+    snprintf(line, sizeof(line), "Left %s %.6s", left, payment.digestHex);
+    oled.drawStr(0, 50, line);
+    oled.drawStr(0, 61, holdTracking ? "Keep holding to pay" : "Hold=YES   Tap=NO");
+    return;
+  }
   snprintf(line, sizeof(line), "%s %s CCD", title, amount);
   oled.drawStr(0, 10, line);
   snprintf(line, sizeof(line), "To: %.17s", payment.payeeLabel);
@@ -1506,6 +1530,18 @@ void cancelRequest(const char *reason, RecordState state = RecordState::Aborted)
 
 bool buttonTouched() { return vetoEdge || rawPressed || stablePressed || digitalRead(BUTTON_PIN) == LOW; }
 
+bool isAgentWallet(const uint8_t address[32]) {
+  for (size_t i = 0; i < active.leafCount; ++i)
+    if (!memcmp(active.agents[i].wallet, address, 32)) return true;
+  return false;
+}
+
+bool isListedPayee(const AgentPolicy &agent, const uint8_t address[32]) {
+  for (size_t p = 0; p < agent.payeeCount; ++p)
+    if (!memcmp(agent.payees[p].address, address, 32)) return true;
+  return false;
+}
+
 // Everything is checked again here, right before signing.
 const char *paymentProblem() {
   const AgentPolicy &agent = active.agents[payment.agent];
@@ -1513,11 +1549,9 @@ const char *paymentProblem() {
       records[payment.record].state != RecordState::Pending) return "Request invalid";
   // Paused means paused: no owner payment or top-up either, until the board resumes.
   if (vault.paused || vaultRunning == VaultAction::Pause || vaultRunning == VaultAction::Recall) return "Agents paused";
-  if (payment.funding ? memcmp(payment.recipient, agent.wallet, 32) != 0 : [&] {
-        for (size_t p = 0; p < agent.payeeCount; ++p)
-          if (!memcmp(agent.payees[p].address, payment.recipient, 32)) return false;
-        return true;
-      }()) return "Payee not allowed";
+  if (payment.funding ? memcmp(payment.recipient, agent.wallet, 32) != 0 :
+      !isListedPayee(agent, payment.recipient) && (!payment.newPayee || payment.countdown || isAgentWallet(payment.recipient)))
+    return "Payee not allowed";
   if (payment.amount > (payment.funding ? agent.walletCap : payment.countdown ? agent.supervisedCap : agent.perPaymentCap) ||
       spend.agent[payment.agent] + payment.amount > agent.dailyCap ||
       spend.total + payment.amount > active.totalBudget) return "Over budget";
@@ -2537,7 +2571,13 @@ void handleCommand(const char *line) {
     request.payeeLabel = funding ? "agent wallet" : nullptr;
     for (size_t p = 0; !funding && p < agent.payeeCount; ++p)
       if (!memcmp(agent.payees[p].address, request.recipient, 32)) request.payeeLabel = agent.payees[p].label;
-    if (!request.payeeLabel) { logLine("BOOP_ERROR payee_not_allowed"); return; }
+    request.newPayee = !request.payeeLabel;
+    if (request.newPayee) {
+      // An unlisted payee is shown in full and needs a hold. Never an agent
+      // wallet: that would move owner money past the wallet top-up limit.
+      if (isAgentWallet(request.recipient)) { logLine("BOOP_ERROR payee_is_agent_wallet"); return; }
+      request.payeeLabel = "new payee";
+    }
     if (request.amount > (funding ? agent.walletCap : agent.perPaymentCap)) { logLine("BOOP_ERROR amount_limit"); return; }
     // The chain rejects a transaction after its expiry, so bounding it by the
     // bundle's expiry makes the lease end on chain time without a device clock.
@@ -2567,7 +2607,7 @@ void handleCommand(const char *line) {
     if (!saveRecord(slot)) { records[slot] = {}; recordsOk = false; logLine("BOOP_ERROR record_store"); return; }
     request.record = slot;
     // The device picks the approval; the host cannot ask for the easier one.
-    request.countdown = !funding && !request.replaces && countdownsLeft > 0 && request.amount <= agent.supervisedCap;
+    request.countdown = !funding && !request.newPayee && !request.replaces && countdownsLeft > 0 && request.amount <= agent.supervisedCap;
     accountToBase58(request.recipient, request.recipientText);
     accountToBase58(request.sponsor, request.sponsorText);
     payment = request;
@@ -2581,8 +2621,8 @@ void handleCommand(const char *line) {
     requestedAt = linkAt = millis();
     vetoEdge = false;
     drawScreen();
-    logPrintf("BOOP_PAY_PENDING %s %s %s %s\n", payment.digestHex, payment.recipientText, payment.sponsorText,
-              payment.countdown ? "countdown" : "hold");
+    logPrintf("BOOP_PAY_PENDING %s %s %s %s%s\n", payment.digestHex, payment.recipientText, payment.sponsorText,
+              payment.countdown ? "countdown" : "hold", payment.newPayee ? " new_payee" : "");
   } else if (strncmp(line, "pay-result ", 11) == 0) {
     // pay-result <digest> paid <txhash> | pay-result <digest> failed
     const char *digest = line + 11;

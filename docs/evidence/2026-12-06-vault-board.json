@@ -84,6 +84,25 @@
       "refused": "over_agent_budget",
       "by": "vault",
       "note": "vault allowance = min(dailyCap 0.6, walletCap 0.1) = 0.1 CCD, already spent (0.05 + 0.05)"
+    },
+    {
+      "step": "owner renews epoch 7 on the board page (researcher day 1.0 CCD, total 1.5 CCD); board publishes the commitment itself",
+      "transaction": "8fa83b862fa46e71ef03196dc2a8c91b4f9e3c6457a8109305c30890ffd37ea8"
+    },
+    {
+      "step": "vault activated with epoch 7",
+      "transaction": "28cdfbfb785882c218a03ca22db42a347be891d5eaceb41ef52e91c482057ccc"
+    },
+    {
+      "step": "researcher 0.05 CCD from the vault (seller hit a testnet node timeout; payment landed; agent resumed and got the receipt)",
+      "transaction": "3e58b58e18b724e471dcde42fa647844ce6328e882dddc466cf90ad005890849",
+      "resumed": true,
+      "vaultBalance": "0.85 CCD"
+    },
+    {
+      "step": "researcher 0.10 CCD via the board, owner holds (seller timeouts; resumed, one board signature)",
+      "transaction": "fec3d46ee03b22e0ccf028a0bf09b317f266ea5f7716a7b1e789590c8f0a6aa0",
+      "resumed": true
     }
   ]
 }

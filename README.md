@@ -14,11 +14,20 @@ AI agents can now pay for things on their own: data, APIs, services. To do that 
 
 **Boop** is a small hardware device that sits on your desk, between your agents and your money. Once a day you approve each agent's budget and the shops it may pay, with a hold on the button. The device signs that permission, publishes it on Concordium, and a **vault smart contract** enforces it on chain. Small payments go through automatically, bigger ones need a tap or a hold, an unknown shop needs your decision, and one long press pauses every agent, instantly, on chain.
 
-<p align="center">
-  <img src="docs/brand/boop-prototype.jpg" alt="The Boop prototype: an ESP32-S3 board, an OLED showing Boop's idle eyes, and one button on a breadboard" width="640">
-  <br>
-  <em>The working prototype: one screen, one button, idle and watching.</em>
-</p>
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/brand/boop-prototype.jpg" alt="The Boop prototype: an ESP32-S3 board, an OLED showing Boop's idle eyes, and one button on a breadboard"><br>
+      <b>Working prototype</b><br>
+      <sub>The device every demo and testnet transaction in this repository runs on.</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/brand/boop-production-concept.jpg" alt="Concept render of a production Boop device: a small dark enclosure with a colour screen and one mint button"><br>
+      <b>Production concept</b><br>
+      <sub>A render of how a finished device could look. For representation purposes only.</sub>
+    </td>
+  </tr>
+</table>
 
 > Testnet prototype. Everything below runs on Concordium testnet with test CCD. See [What Boop does and does not protect](docs/TRUST.md) before trusting it with anything.
 

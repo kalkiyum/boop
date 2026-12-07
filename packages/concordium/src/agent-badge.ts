@@ -200,3 +200,56 @@ export function encodeSetAgentWallet(p: { tokenId: bigint; wallet: string; deadl
 export function tokenIdFromRegistered(event: Buffer): bigint | undefined {
   return event[0] === 240 && event.length >= 10 && event[1] === 8 ? event.readBigUInt64LE(2) : undefined;
 }
+
+// ---- Concordium's Agent Registry MCP server (second opinion on the badge) ----
+export const REGISTRY_MCP = 'https://agent-registry-mcp.concordium.com/mcp';
+
+export type RegistryVerdict = 'ok' | 'registry_badge_invalid' | 'registry_unavailable';
+
+type McpCall = (tool: string, args: Record<string, unknown>) => Promise<unknown>;
+
+/** One tools/call to the MCP server over streamable HTTP (JSON reply); returns the tool's JSON result. */
+export const callRegistryMcp: McpCall = async (tool, args) => {
+  const response = await fetch(REGISTRY_MCP, {
+    method: 'POST', signal: AbortSignal.timeout(8_000),
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }),
+  });
+  if (!response.ok) throw new Error(`Registry MCP HTTP ${response.status}`);
+  let text = await response.text();
+  if (!text.trimStart().startsWith('{')) text = text.split('\n').find((l) => l.startsWith('data:'))?.slice(5) ?? ''; // SSE framing
+  const reply = JSON.parse(text) as { result?: { isError?: boolean; content?: { text?: string }[] } };
+  const body = reply.result?.content?.[0]?.text;
+  if (!body || reply.result?.isError) throw new Error(`Registry MCP ${tool} failed`);
+  return JSON.parse(body);
+};
+
+/**
+ * Asks Concordium's Agent Registry MCP server whether the agent's "Verified by
+ * Concordium" badge is valid (on-chain record, card hash, badge extension).
+ * Our own checkBadge stays the gate; this adds the registry's verdict. An
+ * explicit "invalid" refuses; an unreachable server is reported, not fatal.
+ */
+export function createRegistryChecker(call: McpCall = callRegistryMcp, now = () => Date.now(), ttlMs = 60_000) {
+  const addresses = new Map<bigint, string>();
+  const cache = new Map<bigint, { at: number; verdict: RegistryVerdict }>();
+  return async function registryBadge(tokenId: bigint): Promise<RegistryVerdict> {
+    const hit = cache.get(tokenId);
+    if (hit && now() - hit.at < ttlMs) return hit.verdict;
+    let verdict: RegistryVerdict;
+    try {
+      let address = addresses.get(tokenId);
+      if (!address) {
+        const t = await call('token_address', { contract_index: REGISTRY_INDEX, contract_subindex: 0, token_id: tokenId.toString(), network: 'testnet' }) as { token_address?: unknown };
+        if (typeof t.token_address !== 'string') throw new Error('No token address');
+        address = t.token_address;
+        addresses.set(tokenId, address);
+      }
+      const check = await call('check_badge', { id: address, network: 'testnet' }) as { token_id?: unknown; badge_valid?: unknown };
+      if (String(check.token_id) !== tokenId.toString()) throw new Error('Registry answered for another agent');
+      verdict = check.badge_valid === true ? 'ok' : 'registry_badge_invalid';
+    } catch { verdict = 'registry_unavailable'; }
+    if (verdict !== 'registry_unavailable') cache.set(tokenId, { at: now(), verdict });
+    return verdict;
+  };
+}

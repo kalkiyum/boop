@@ -168,6 +168,12 @@ At the user's request: a new epoch no longer needs `npm run vault -- activate`.
 - [x] Live: after flashing, the board activated epoch 9 by itself (`3ca58711…b1a3`); the researcher then bought 0.05 CCD from the vault (`820d705b…3a1f`). Evidence `docs/evidence/2026-12-06-vault-auto-activate.json`.
 - [ ] Seen right after a renewal from the wired page (same send path, different trigger).
 
+## M16 Verified by Concordium badge and the registry MCP server — December 7 (branch `m16-badge`)
+
+- [x] Agent #1632's card carries the Verified by Concordium badge (built with the registry MCP server's `build_agent_badge`) and a Boop supervision extension naming the vault; anchored on chain (`f8525748…b5d0`). Concordium's `check_badge`: valid, 15/15 checks (`docs/evidence/2026-12-07-verified-badge.json`).
+- [x] Sellers, `agent:register -- check` and the dashboard ask the registry MCP server (`check_badge`); an invalid badge is refused. Unit-tested; live verdict `ok` from the check command.
+- [ ] A live purchase through the seller with the registry check on.
+
 ## Scope decisions
 
 No voice approval, offline pool, wearable, mainnet, (vault: added on December 6 at the user's request, M11), full MCP/A2A implementation, or elaborate settings UI during this sprint. A button and OLED are the essential human interface. Speaker is secondary. Use CCD testnet units, with illustrative fiat conversions labeled if added.

@@ -4,7 +4,7 @@
 //   card TOKEN AGENT OUT.json         write the Agent Card file to host
 //   uri TOKEN HTTPS_URL               anchor the hosted card's URL and hash
 //   wallet TOKEN AGENT                bind the agent wallet (signed by its key)
-//   check TOKEN AGENT                 seller-side identity check
+//   check TOKEN AGENT                 seller-side identity check, plus the registry MCP server's check_badge
 import { writeFileSync } from 'node:fs';
 import { createHash, createPrivateKey, sign } from 'node:crypto';
 import {
@@ -12,7 +12,7 @@ import {
   ReceiveName, signTransaction, TransactionExpiry, TransactionHash, type AccountTransaction,
 } from '@concordium/web-sdk';
 import {
-  cardHash, checkBadge, encodeRegister, encodeSetAgentUri, encodeSetAgentWallet, fetchAgentCard, readBadge, readWalletNonce, REGISTRY, REGISTRY_INDEX,
+  cardHash, checkBadge, createRegistryChecker, encodeRegister, encodeSetAgentUri, encodeSetAgentWallet, fetchAgentCard, readBadge, readWalletNonce, REGISTRY, REGISTRY_INDEX,
   tokenIdFromRegistered, walletProofBytes,
 } from '../packages/concordium/src/agent-badge.js';
 import { accountHex, OWNER_ACCOUNT } from '../packages/concordium/src/bundle-file.js';
@@ -52,8 +52,9 @@ async function main(): Promise<void> {
     const { wallet } = agentConfig(config, rest[0] ?? '');
     const record = await readBadge(node, tokenId, await last());
     const result = await checkBadge(record, { owner: accountHex(OWNER_ACCOUNT), wallet: accountHex(wallet) }, fetchAgentCard);
-    console.log(JSON.stringify({ result, record: record && { ...record, tokenId: record.tokenId.toString() } }, null, 2));
-    if (result !== 'ok') process.exitCode = 1;
+    const registryMcp = await createRegistryChecker()(tokenId); // Concordium's Agent Registry MCP server, check_badge
+    console.log(JSON.stringify({ result, registryMcp, record: record && { ...record, tokenId: record.tokenId.toString() } }, null, 2));
+    if (result !== 'ok' || registryMcp === 'registry_badge_invalid') process.exitCode = 1;
     return;
   }
 

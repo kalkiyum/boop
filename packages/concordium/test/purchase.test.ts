@@ -6,7 +6,7 @@ import { AccountAddress, type AccountInfo } from '@concordium/web-sdk';
 import type { PaymentPayload } from '@x402/core/types';
 import { bundleSignDigest, buildBundle, commitmentData, encodeEnvelope, envelopeHash, type AgentLeaf } from '../../protocol/src/bundle.js';
 import { createAgent, preflight, PurchaseRefused, type PurchaseState } from '../src/agent-client.js';
-import { cardHash, type BadgeRecord } from '../src/agent-badge.js';
+import { cardHash, createRegistryChecker, type BadgeRecord, type RegistryVerdict } from '../src/agent-badge.js';
 import { bundleLeaves, type BundleFile } from '../src/bundle-file.js';
 import type { TransferOutcome } from '../src/chain.js';
 import { memoryStore, type Store } from '../src/json-store.js';
@@ -50,7 +50,7 @@ function bundleFile(epoch = 3n, over: Partial<AgentLeaf> = {}): BundleFile {
 const servers: Server[] = [];
 after(() => servers.forEach((s) => s.close()));
 
-async function world(options: { price?: string; payTo?: number; file?: BundleFile; path?: string; sellerStore?: Store<SellerState>; chain?: Map<string, TransferOutcome>; device?: DeviceResult[] } = {}) {
+async function world(options: { price?: string; payTo?: number; file?: BundleFile; path?: string; sellerStore?: Store<SellerState>; chain?: Map<string, TransferOutcome>; device?: DeviceResult[]; registry?: RegistryVerdict } = {}) {
   const file = options.file ?? bundleFile();
   const w = {
     now: T0 + 60, balance: 200_000n, nonce: 1n, ownerNonce: 11n, deviceAsked: [] as string[], deviceOnline: true, supervisorDown: false, finalizedTime: T0 + 60,
@@ -87,6 +87,7 @@ async function world(options: { price?: string; payTo?: number; file?: BundleFil
     ownerAccount: async () => ownerAccount,
     commitment: async (_hash, data) => w.commitments.has(data.toString('hex')),
     badge: async () => w.badge, fetchCard: async () => w.card, onDecision: (d) => w.decisions.push(d),
+    ...(options.registry ? { registryBadge: async () => options.registry! } : {}),
   };
   const handle = createSeller(deps);
   const server = createServer((req, res) => { handle(req, res).catch(() => res.writeHead(500).end('{}')); });
@@ -195,6 +196,39 @@ test('seller independently refuses: expired, superseded, badge and card problems
   }
   const tampered = await world(); tampered.w.card = Buffer.concat([CARD, Buffer.from(' ')]);
   await refused(tampered.agent.buy(tampered.w.url), 'seller', 'card_mismatch');
+});
+
+test('seller also asks the Agent Registry MCP server: invalid badge refused, unreachable server noted', async () => {
+  const invalid = await world({ registry: 'registry_badge_invalid' });
+  await refused(invalid.agent.buy(invalid.w.url), 'seller', 'registry_badge_invalid');
+  assert.equal(invalid.w.settles, 0);
+  for (const registry of ['ok', 'registry_unavailable'] as const) {
+    const { w, agent } = await world({ registry });
+    await agent.buy(w.url);
+    assert.equal(w.settles, 1);
+    assert.ok(w.decisions.some((d) => d.decision === 'registry_check' && d.registry === registry));
+  }
+});
+
+test('registry checker: token address once, verdict cached, failures not cached', async () => {
+  const calls: string[] = [];
+  let valid = true, down = false, clock = 0;
+  const check = createRegistryChecker(async (tool, args) => {
+    calls.push(tool);
+    if (down) throw new Error('offline');
+    if (tool === 'token_address') return { token_address: `addr${String(args.token_id)}` };
+    return { token_id: '7', badge_valid: valid };
+  }, () => clock, 1000);
+  assert.equal(await check(7n), 'ok');
+  assert.equal(await check(7n), 'ok');
+  assert.deepEqual(calls, ['token_address', 'check_badge']);
+  clock = 2000; valid = false;
+  assert.equal(await check(7n), 'registry_badge_invalid');
+  clock = 4000; down = true;
+  assert.equal(await check(7n), 'registry_unavailable');
+  down = false; valid = true;
+  assert.equal(await check(7n), 'ok');
+  assert.equal(await createRegistryChecker(async () => ({ token_address: 'x', token_id: '8', badge_valid: true }))(7n), 'registry_unavailable');
 });
 
 test('lost response: the same payment is redelivered, never paid twice', async () => {

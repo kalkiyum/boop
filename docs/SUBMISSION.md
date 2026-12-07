@@ -21,7 +21,8 @@ AI agents are starting to pay for data, APIs and services on their own. To do th
 
 - **Smart contract:** the `boop_vault` contract (Rust, `concordium-std`) at `<13267,0>` on testnet: `activate`, `pay`, `admin` (pause, resume, recall) and `deposit`.
 - **Account keys and account-message signatures:** the device's Ed25519 key is a second key on the owner's account. The vault and sellers verify its signatures against the keys on chain.
-- **CIS-8004 agent registry:** each agent has an on-chain identity badge bound to its wallet, with an anchored Agent Card that sellers check.
+- **Agent Registry and Verified by Concordium badge (CIS-8004):** each agent has an on-chain identity bound to its wallet, with an anchored Agent Card carrying the Verified by Concordium badge (Concordium's checker: [badge check](https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9VhVuktN1gB7miPMpj), valid) and a "supervised by Boop" entry naming the vault.
+- **Agent Registry MCP server:** sellers also ask Concordium's registry MCP server (`check_badge`) before accepting a payment; an invalid badge is refused.
 - **x402 in CCD:** agents pay HTTP APIs with the x402 `exact` scheme for native CCD.
 - **Sponsored transactions:** the seller pays fees, so agents need no CCD for gas.
 - **RegisterData:** daily permission commitments and the audit log are anchored on chain.
@@ -31,7 +32,8 @@ AI agents are starting to pay for data, APIs and services on their own. To do th
 | What | Transaction |
 | --- | --- |
 | Device key enrolled on the owner account | [`ad987f1b…`](https://ccdexplorer.io/testnet/transaction/ad987f1bb0e7d9e509b603a26156d8376c528c4bb4a33a11f0c96829171d49f1) |
-| Agent identity badge minted (CIS-8004) | [`27b594b2…`](https://ccdexplorer.io/testnet/transaction/27b594b2f553a302d4f03186335e5661e4cd516e7e35ef205cf7c920ea6befa8) |
+| Agent identity minted in the registry (CIS-8004) | [`27b594b2…`](https://ccdexplorer.io/testnet/transaction/27b594b2f553a302d4f03186335e5661e4cd516e7e35ef205cf7c920ea6befa8) |
+| Agent Card with the Verified by Concordium badge anchored | [`f8525748…`](https://ccdexplorer.io/testnet/transaction/f8525748e10a4ed91da89240e8a360a6032876b0d7ea5bf8540a7c59a8b1b5d0) |
 | Vault created | [`01683c82…`](https://ccdexplorer.io/testnet/transaction/01683c82a6712e8c4a9721e53c357a554b2dc612035af8c3632f3e16d5c70f61) |
 | Daily permission published by the device | [`c76301cc…`](https://ccdexplorer.io/testnet/transaction/c76301cc1c6ebf6465e58312203489f82939b3f14669620d33ec7ab7bebc371b) |
 | Device activates its permission in the vault | [`3ca58711…`](https://ccdexplorer.io/testnet/transaction/3ca58711873075fd061bbf09a67f073c79faef8c32869ab4ede5c81d18e7b1a3) |

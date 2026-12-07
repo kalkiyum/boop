@@ -1,0 +1,52 @@
+{
+  "checkedAt": "2026-12-07T11:00:09Z",
+  "agent": {
+    "tokenId": 1632,
+    "tokenAddress": "JyP9VhVuktN1gB7miPMpj",
+    "registry": "<12802,0>"
+  },
+  "before": {
+    "source": "registry MCP check_badge, 2026-12-07",
+    "badge_valid": false,
+    "hash_matches_on_chain": true,
+    "badge_present": false,
+    "issue": "card carries no Concordium badge"
+  },
+  "change": {
+    "tool": "registry MCP build_agent_badge (testnet), plus a Boop supervision extension naming vault <13267,0>",
+    "card": "docs/agent-cards/researcher.json",
+    "uri": "https://gist.githubusercontent.com/kalkiyum/82b36b52fa6bb9e436e57e56edbdbf77/raw/ec9d9974cbec4ed20c9703ee87a7d6fb87e0b3ad/researcher.json",
+    "cardHash": "d8a8ce869d1bec385a4c2a9116ad60568cac0f61c2ac1661552c02245ee748a5",
+    "method": "CIS-8004.setAgentURI",
+    "signer": "39mPWD5wMdgQNw6LCxSfHDhSSjRA9EMoQrLYHDPjCyU8ZrgVi8",
+    "transactionHash": "f8525748e10a4ed91da89240e8a360a6032876b0d7ea5bf8540a7c59a8b1b5d0",
+    "block": "2bd3dabeec75f566857fe9a034cfed510138aafac9182a5ded8c7f2481c6db65"
+  },
+  "after": {
+    "source": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9VhVuktN1gB7miPMpj",
+    "badge_valid": true,
+    "checks": {
+      "on_chain_agent_found": true,
+      "status_active": true,
+      "has_agent_uri": true,
+      "card_fetched": true,
+      "hash_matches_on_chain": true,
+      "badge_present": true,
+      "badge_embedding": "extension",
+      "badge_well_formed": true,
+      "token_address_matches": true,
+      "owner_matches": true,
+      "contracts_match": true,
+      "verify_present": true,
+      "extension_conformant": true,
+      "verification_present": true,
+      "verify_url_matches": true
+    },
+    "issues": []
+  },
+  "boopCheck": {
+    "command": "npm run agent:register -- check 1632 researcher",
+    "result": "ok",
+    "registryMcp": "ok"
+  }
+}

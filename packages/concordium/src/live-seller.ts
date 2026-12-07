@@ -3,7 +3,7 @@ import { AccountAddress, buildBasicAccountSigner, TransactionHash } from '@conco
 import { Transaction } from '@concordium/web-sdk/transactions';
 import { CONCORDIUM_TESTNET_CAIP2, toConcordiumFacilitatorSigner } from '@x402/concordium';
 import { ExactConcordiumScheme as FacilitatorScheme } from '@x402/concordium/exact/facilitator';
-import { fetchAgentCard, readBadge } from './agent-badge.js';
+import { createRegistryChecker, fetchAgentCard, readBadge } from './agent-badge.js';
 import { connectTestnet, transferOutcome } from './chain.js';
 import { checkCommitment } from './commitment.js';
 import type { Config } from './config.js';
@@ -85,5 +85,6 @@ export async function liveSeller(config: Config, sponsorKey: string, service: Co
     commitment: (hash, data) => checkCommitment(node, hash, data),
     badge: async (tokenId) => readBadge(node, tokenId, await last()),
     fetchCard: fetchAgentCard,
+    registryBadge: createRegistryChecker(),
   });
 }

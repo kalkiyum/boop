@@ -29,6 +29,8 @@ Removing the key from the account revokes the device everywhere. Steps: [DEVICE_
 
 Each agent has a badge in Concordium's agent registry (CIS-8004, testnet instance `<12802,0>`; CIS-8 key bindings at `<12801,0>`). The badge is minted to the owner account, points to a hosted Agent Card whose hash is anchored on chain, and binds the agent's wallet with a signature from that wallet's key. Before accepting a payment, sellers check that the badge is active, owned by the owner account, bound to the paying wallet, and that the Agent Card matches its anchored hash.
 
+The card carries the Verified by Concordium badge (the `concordium-badge/v1` A2A extension, added with the registry MCP server's `build_agent_badge`) and a second extension saying the agent's spending is supervised by a Boop device, naming the vault `<13267,0>`. Sellers then ask Concordium's [Agent Registry MCP server](https://agent-registry-mcp.concordium.com/mcp) for a second opinion (`token_address`, then `check_badge`). An invalid badge is refused; if the service cannot be reached the seller logs it and relies on its own on-chain check above. Concordium's verdict for our agent: [badge check](https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9VhVuktN1gB7miPMpj).
+
 ```sh
 npm run testnet:check -- --registry                     # verify the registry deployment
 npm run agent:register -- mint                          # each step is a dry run until --submit CODE

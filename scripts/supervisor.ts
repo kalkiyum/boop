@@ -9,7 +9,7 @@ import { AccountAddress } from '@concordium/web-sdk';
 import { CONCORDIUM_TESTNET_CAIP2 } from '@x402/concordium';
 import { anchoredThrough, auditLog, brokenEntry, type AuditAnchor, type AuditEntry } from '../packages/concordium/src/audit.js';
 import type { PurchaseState } from '../packages/concordium/src/agent-client.js';
-import { checkBadge, fetchAgentCard, readBadge } from '../packages/concordium/src/agent-badge.js';
+import { checkBadge, createRegistryChecker, fetchAgentCard, readBadge } from '../packages/concordium/src/agent-badge.js';
 import { accountHex, DEVICE_KEY, OWNER_ACCOUNT, type BundleFile } from '../packages/concordium/src/bundle-file.js';
 import { deviceKeyIndex } from '../packages/concordium/src/bundle-verify.js';
 import { connectTestnet, finalizedTime, transferOutcome } from '../packages/concordium/src/chain.js';
@@ -163,12 +163,14 @@ const ownerFacts = new Facts(async () => {
   const info = await account(owner);
   return { slot: deviceKeyIndex(info, DEVICE_KEY), threshold: info.accountThreshold, nonce: info.accountNonce.value.toString() };
 }, 30_000);
+const registryBadge = createRegistryChecker(); // Concordium's Agent Registry MCP server
 const agentFacts = new Facts(async () => {
   const last = (await node.getConsensusStatus()).lastFinalizedBlock;
   return Promise.all(Object.entries(config.agents).map(async ([agentId, a]) => {
     const balance = await node.getAccountInfo(AccountAddress.fromBase58(a.wallet), last).then((i) => i.accountAvailableBalance.microCcdAmount.toString(), () => undefined);
     const badge = await readBadge(node, BigInt(a.badge), last).then((record) => checkBadge(record, { owner: accountHex(OWNER_ACCOUNT), wallet: accountHex(a.wallet) }, fetchAgentCard), (e: Error) => `unreadable: ${e.message}`);
-    return { agentId, wallet: a.wallet, badgeId: a.badge, badge, balance };
+    const registry = badge === 'ok' ? await registryBadge(BigInt(a.badge)) : undefined;
+    return { agentId, wallet: a.wallet, badgeId: a.badge, badge, registry, balance };
   }));
 }, 60_000);
 const sellerFacts = new Facts(async () => {
@@ -199,7 +201,7 @@ function setup(): Check[] {
       : state.chain === 'ok' ? { id: 'chain', label: 'Device watches the chain', status: Number(state.flagged ?? 0) ? 'fail' : 'ok', detail: `Reading testnet itself: ${state.seen ?? 0} seen, ${state.flagged ?? 0} flagged since it started. Its own page: http://boop.local` }
         : { id: 'chain', label: 'Device watches the chain', status: 'checking', detail: `Board says chain watch ${state.chain}` },
     !research ? { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'checking', detail: agentFacts.error ?? 'Reading the registry…' }
-      : research.badge === 'ok' ? { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'ok', detail: `researcher · badge #${research.badgeId} · wallet ${research.wallet.slice(0, 8)}… · Agent Card matches its on-chain hash` }
+      : research.badge === 'ok' ? { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'ok', detail: `researcher · badge #${research.badgeId} · wallet ${research.wallet.slice(0, 8)}… · Agent Card matches its on-chain hash · Verified by Concordium badge: ${research.registry === 'ok' ? 'valid (registry MCP)' : research.registry === 'registry_badge_invalid' ? 'INVALID (registry MCP)' : 'registry MCP unreachable'}` }
         : { id: 'agent', label: 'Agent identity (CIS-8004)', status: 'fail', detail: `badge #${research.badgeId}: ${research.badge}`, action: 'identity' },
     BigInt(bundle.expiresAt) > BigInt(now) && state?.epoch === bundle.epoch
       ? { id: 'bundle', label: 'Daily permission', status: 'ok', detail: `Epoch ${bundle.epoch}, ends ${new Date(Number(bundle.expiresAt) * 1000).toLocaleString()}`, action: 'activate' }

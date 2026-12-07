@@ -5,7 +5,7 @@ import { decodePaymentSignatureHeader, encodePaymentRequiredHeader, encodePaymen
 import type { PaymentPayload, PaymentRequired, PaymentRequirements, SettleResponse, VerifyResponse } from '@x402/core/types';
 import { commitmentData, decodeEnvelope } from '../../protocol/src/bundle.js';
 import { accountHex } from './bundle-file.js';
-import { checkBadge, type BadgeRecord } from './agent-badge.js';
+import { checkBadge, type BadgeRecord, type RegistryVerdict } from './agent-badge.js';
 import { checkPaymentScope, PermissionRejected, verifyPresentedPermission, type PresentedPermission } from './bundle-verify.js';
 import type { TransferOutcome } from './chain.js';
 import type { Store } from './json-store.js';
@@ -51,6 +51,8 @@ export interface SellerDeps {
   commitment(hash: string, data: Buffer): Promise<boolean>;
   badge(tokenId: bigint): Promise<BadgeRecord | undefined>;
   fetchCard(uri: string): Promise<Uint8Array>;
+  /** Present: also ask Concordium's Agent Registry MCP server (check_badge) after our own check passes. */
+  registryBadge?(tokenId: bigint): Promise<RegistryVerdict>;
   /**
    * Present: also accept an agent's sponsored call to this vault's pay entrypoint
    * (the vault pays from the owner's money). Plain transfers still go to the facilitator.
@@ -105,7 +107,11 @@ export function createSeller(deps: SellerDeps) {
       if (scope !== 'ok') return { result: scope, ...found };
       if (!(await deps.commitment(p.commitment, commitmentData(Buffer.from(p.envelope, 'hex'))))) return { result: 'commitment_missing', ...found };
       const badge = await checkBadge(await deps.badge(leaf.badge), { owner, wallet: leaf.wallet }, deps.fetchCard);
-      return { result: badge, ...found };
+      if (badge !== 'ok' || !deps.registryBadge) return { result: badge, ...found };
+      const registry = await deps.registryBadge(leaf.badge);
+      deps.onDecision?.({ decision: 'registry_check', agentId: leaf.agentId, badge: leaf.badge.toString(), registry });
+      // Unreachable registry service: our own on-chain check above already passed.
+      return { result: registry === 'registry_badge_invalid' ? registry : 'ok', ...found };
     } catch (error) {
       if (error instanceof PermissionRejected) return { result: error.reason };
       throw error;

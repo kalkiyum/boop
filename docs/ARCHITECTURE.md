@@ -2,7 +2,7 @@
 
 ## Components
 
-ESP32 owns the root spending key, trusted policy state, physical approval and transaction signatures. The TypeScript coordinator prepares requests, transports messages, submits signed transactions and reconciles results. Agents control only explicitly funded allowance wallets. Sellers check identity, signed permission membership and payment settlement. A small React dashboard will display this state; SQLite will persist coordinator requests and audit records.
+ESP32 owns the root spending key, trusted policy state, physical approval and transaction signatures. The TypeScript coordinator prepares requests, transports messages, submits signed transactions and reconciles results. Agents control only explicitly funded allowance wallets. Sellers check identity, signed permission membership and payment settlement. The supervisor serves a local dashboard and keeps request records and the hash-chained audit log in local JSON stores (`.boop-state/`).
 
 The first transport is USB serial, followed by an outbound Wi-Fi connection. The host and relay are not trusted to authorize spending. HTTPS chain queries still introduce trust in the configured node or indexer; this prototype is not a light client.
 
@@ -14,7 +14,7 @@ The first transport is USB serial, followed by an outbound Wi-Fi connection. The
 
 Unattended cap is a cumulative budget, auto cap is a per-payment threshold, supervised cap is a per-payment threshold, and daily cap is a hard aggregate limit across all tiers. Explicit approval never bypasses daily cap or scope. Changing these requires a new device-confirmed policy.
 
-## Device-controlled spending and bundle v3 (December 4, live on testnet)
+## Payments: countdown, hold and request records (bundle v3)
 
 Bundle v3 (`boop:bundle:v3`, `boop:leaf:v3`) adds two per-payment thresholds per agent. Payments up to the unattended cap come from the agent's own wallet; up to the countdown cap the owner pays unless the button is touched within 15 s; up to the per-payment cap the owner must hold the button 1.5 s. A tap never approves. Top-ups and replacement nonces always need a hold. Older bundles no longer decode.
 
@@ -26,13 +26,13 @@ Bundle v3 (`boop:bundle:v3`, `boop:leaf:v3`) adds two per-payment thresholds per
 
 Limits: chain time is host-reported (the chain enforces the real expiry); a button that fails after the last press is only bounded by the run of three; a malicious host can mint new request ids, bounded by the caps; 32 request records per epoch, also used by cancelled requests. The device signature is one of two keys on a 1-of-2 account, so this is not exclusive custody.
 
-## Vault: agent money held by a contract the board controls (M11, December 6)
+## Vault: agent money held by a contract the device controls
 
-`contracts/vault` (`boop_vault`) on testnet at `<13267,0>`. The owner deposits CCD. Each day the board's signed permission envelope (the same 175 bytes as the bundle) is submitted to `activate`; the contract checks the board's account-message signature against the owner account's credential 0 key 1 on chain. An agent calls `pay` with its leaf, Merkle proof, payee, amount and request id; the contract checks proof against the active root, payee list, auto cap, the agent's vault allowance for the day (the smaller of its daily cap and its wallet cap, "Wallet refilled to" on the page: what its own wallet could have held for unattended spending), the total day budget, validity time and pause, then transfers from its balance. The seller sponsors the transaction (agent pays no fee) and accepts it only if it pays this seller from this vault. The board signs `admin` messages (pause, resume, recall) and sends them itself from the owner account through wallet-proxy, after a hold. Since M13 it also sends `activate` with each permission it published, once that is on chain (no second hold). While paused, nothing pays from the vault and the board refuses owner payments too. Laptop side: `packages/concordium/src/vault.ts`, `npm run vault`, agents with `"payFrom": "vault"`.
+`contracts/vault` (`boop_vault`) on testnet at `<13267,0>`. The owner deposits CCD. Each day the device's signed permission envelope (the same 175 bytes as the bundle) is submitted to `activate`; the contract checks the device's account-message signature against the owner account's credential 0 key 1 on chain. An agent calls `pay` with its leaf, Merkle proof, payee, amount and request id; the contract checks proof against the active root, payee list, auto cap, the agent's vault allowance for the day (the smaller of its daily cap and its wallet cap, "Wallet refilled to" on the page: what its own wallet could have held for unattended spending), the total day budget, validity time and pause, then transfers from its balance. The seller sponsors the transaction (agent pays no fee) and accepts it only if it pays this seller from this vault. The device signs `admin` messages (pause, resume, recall) and sends them itself from the owner account through wallet-proxy, after a hold. It also sends `activate` with each permission it published, once that is on chain (no second hold). While paused, nothing pays from the vault and the device refuses owner payments too. Laptop side: `packages/concordium/src/vault.ts`, `npm run vault`, agents with `"payFrom": "vault"`.
 
-## Agent wallets, purchases and bundle v2 (December 2, run live in M3)
+## Agent wallets and purchases (bundle v2)
 
-Bundle v2 (`boop:bundle:v2`, `boop:leaf:v2`) adds three values to each leaf: the agent's own wallet, its CIS-8004 badge id and a wallet balance cap. Order per-payment cap ≤ wallet cap ≤ daily cap, wallet cap ≤ 1 CCD; a wallet cannot be the owner, its own payee or shared. v1 bundles no longer decode, so the M2 evidence files verify only with the M2 code. The rest of the v1 description below still holds.
+Bundle v2 (`boop:bundle:v2`, `boop:leaf:v2`) adds three values to each leaf: the agent's own wallet, its CIS-8004 badge id and a wallet balance cap. Order per-payment cap ≤ wallet cap ≤ daily cap, wallet cap ≤ 1 CCD; a wallet cannot be the owner, its own payee or shared. v1 bundles no longer decode, so the earliest evidence files verify only with the code of their time. The rest of the v1 description below still holds.
 
 - **Two ways to pay.** An unattended agent pays from its own wallet with its own key. An owner payment is still a device press. Sellers accept either sender and nothing else.
 - **Top-up.** The device command `fund` has no recipient field: it pays only the wallet in the stored leaf, at most the wallet cap, counted against the agent and total budgets, after a press. The host tops up to the cap from a finalized balance and never adds a fixed allowance. One open record per agent is stored before the device signs and before submission; a timeout never releases it, only a finalized result or a finalized block past the expiry. A lost submission is repeated with identical bytes. Transfers are sponsored, so the wallet needs no fee headroom.
@@ -41,7 +41,7 @@ Bundle v2 (`boop:bundle:v2`, `boop:leaf:v2`) adds three values to each leaf: the
 
 Limits: the device cannot see balances, so a lying host could overfill a wallet up to the agent's daily cap. A wallet funded earlier keeps its balance after its lease ends; the seller check, not the chain, refuses the expired agent, so the exposure is the wallet cap towards recipients that do not check Boop. The per-day ledger is kept by the agent host. The seller's epoch memory is its own.
 
-## Daily permission bundle v1 (implemented December 2)
+## Daily permission bundle: encoding and signing
 
 `packages/protocol/src/bundle.ts` and the firmware share one binary encoding. One leaf per agent: agent id, daily cap, per-payment cap and 1–3 payees (32-byte account, label). Leaf hash `SHA256(0x00|"boop:leaf:v1"|leaf)`, node `SHA256(0x01|l|r)`, odd node promoted, at most 4 leaves sorted by agent id. The 175-byte envelope binds domain, testnet genesis, owner account, device key, epoch, issue/expiry (at most one day), total budget, leaf count and root.
 
@@ -67,7 +67,7 @@ Allowance wallets contain at most the allocated unattended balance plus document
 
 One daily human approval does not imply one total chain transaction: funding, settlement and audit anchoring may each need transactions. One owner does not automatically grant every agent a registry badge; registration and ownership must be established through supported interfaces.
 
-On-chain audit commitments authenticate retained records, not completeness of reporting. A compromised agent can omit attempts and a compromised relay can suppress messages. Unknown identity status blocks unattended/supervised approval. Out-of-scope payees are not paid alone. Since M12 an agent with a supervisor may ask the board to pay an unlisted payee once: owner account, hold only (no countdown), full address on the OLED, per-payment hold limit and day budgets unchanged, never the owner or any agent wallet. The vault still pays listed payees only.
+On-chain audit commitments authenticate retained records, not completeness of reporting. A compromised agent can omit attempts and a compromised relay can suppress messages. Unknown identity status blocks unattended/supervised approval. Out-of-scope payees are not paid alone. An agent with a supervisor may ask the device to pay an unlisted payee once: owner account, hold only (no countdown), full address on the OLED, per-payment hold limit and day budgets unchanged, never the owner or any agent wallet. The vault still pays listed payees only.
 
 ## Hardware safety and recovery
 

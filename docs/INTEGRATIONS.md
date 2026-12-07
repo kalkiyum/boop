@@ -1,100 +1,87 @@
-# Concordium integration research
+# Concordium integration
 
-Updated November 27, 2026. Read-only testnet node access and registry deployment are verified. Device enrollment and paid request settlement remain open during M1.
+How Boop uses each piece of Concordium, with links to the specifications it follows.
 
-## Registry
+## Node access
 
-The registry uses CIS-8004. Agent Cards are hosted documents whose raw-byte hashes are recorded on-chain. Native registration uses a Concordium owner account; external key bindings use CIS-8. Registration and card verification are separate from signing Boop permissions.
+The laptop tools use `@concordium/web-sdk` 12.0.3 with the gRPC endpoint `grpc.testnet.concordium.com:20000` over TLS. Every tool checks the node's genesis hash against the pinned testnet hash before any other call, so a misconfigured node for another network is refused. Reads use finalized blocks.
 
-- [Registry reference](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/index.html)
-- [Registration guide](https://docs.concordium.com/en/mainnet/how-to/integrations/agent-registry.html)
+```sh
+npm run testnet:check                                   # network identity, finalized height
+npm run testnet:check -- PUBLIC_ACCOUNT_ADDRESS         # balance and nonce
+npm run testnet:check -- PUBLIC_ACCOUNT_ADDRESS DEVICE_PUBLIC_KEY_HEX   # is the device key on the account?
+```
 
-Concordium's hosted registry MCP `contract_info` tool returned the testnet
-CIS-8004 instance `<12802,0>` and CIS-8 instance `<12801,0>`. The read-only
-`npm run testnet:check -- --registry` command checks each contract name and
-module reference against that deployment and calls `supports` at the same
-finalized block on the genesis-pinned testnet node. Both checks passed at
-height 51332536. [Deployment source](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/mcp-service.html),
-[CIS-0 specification](https://proposals.concordium.com/CIS/cis-0.html),
-[retained testnet report](evidence/2026-11-27-testnet-registry.json).
+The device itself reads Concordium's public wallet-proxy (`wallet-proxy.testnet.concordium.com`) over HTTPS with pinned root certificates, for display only.
 
-Registration remains M3 work. Use a native account first, register and resolve
-a real agent, verify exact card bytes, and verify the owner binding. Confirm how
-ownership changes and revocation affect cached authorization.
+Sources: [node endpoint](https://docs.concordium.com/en/mainnet/tutorials/setup-env.html), [JavaScript SDK](https://github.com/Concordium/concordium-node-sdk-js), [network identifiers](https://docs.concordium.com/en/mainnet/technical-reference/caip-identifiers.html).
 
-## Payments
+## Device key on the owner account
 
-Boop targets the x402 v2 `exact` scheme for native test CCD. The client signs
-a Concordium V1 transfer naming the facilitator's fee payer as sponsor. The
-seller sends the partially signed transaction to the facilitator, which
-verifies it, adds the sponsor signature and awaits successful finalization.
-[Pinned x402 scheme](https://github.com/x402-foundation/x402/blob/c10069506f429ca1f729ffc38392fc2527a8f934/specs/schemes/exact/scheme_exact_concordium.md),
-[reference implementation](https://github.com/x402-foundation/x402/tree/c10069506f429ca1f729ffc38392fc2527a8f934/typescript/packages/mechanisms/concordium).
+The device's Ed25519 public key is added as a second key (credential 0, key 1) to the owner's account with a key-update transaction, keeping a threshold of one. The device then signs:
 
-- [Concordium x402 integration](https://docs.concordium.com/en/mainnet/how-to/integrations/x402-integration.html)
-- [Concordium JavaScript SDK source](https://github.com/Concordium/concordium-node-sdk-js)
+- **transactions** from the owner account (owner payments, vault admin messages), and
+- **account messages** (the daily permission, vault admin authorizations), which sellers and the vault verify against the owner's keys read from chain.
 
-The offline vector in `packages/concordium/test/sponsored-ccd.test.ts` verifies
-the SDK's V1 header, transfer payload and signing digest for a synthetic
-50,000 microCCD payment. The device must reconstruct these bytes after checking
-sender, sponsor, recipient, amount, nonce, expiry and energy. The wire digest
-has no genesis field, so Boop must constrain the signer to an independently
-verified testnet-only enrollment and trusted testnet state. The hold and OLED
-demo tests exercise a separate signature format.
-[Protocol update 10](https://proposals.concordium.com/updates/P10.html).
+Removing the key from the account revokes the device everywhere. Steps: [DEVICE_ENROLLMENT.md](DEVICE_ENROLLMENT.md).
 
-The default x402 facilitator's live `/supported` response on November 27
-advertised no Concordium network. Locate a testnet facilitator that explicitly
-advertises this network and a fee payer, or run the reference facilitator with
-a dedicated testnet sponsor. Its signer interface accepts a separate account
-signer. Verify a successful finalized transfer including sponsor, sender,
-recipient, asset and amount, and bind each transaction to a single paid request
-before releasing content. [Capability endpoint](https://x402.org/facilitator/supported).
+## Agent identity: CIS-8004
 
-The official `@x402/concordium@2.32.0` npm package (deps `@x402/core`,
-`@concordium/web-sdk ^12`) provides client, server and facilitator for the
-exact sponsored-CCD scheme; its facilitator verifies nine rules, adds the
-sponsor signature and waits for finalization. User approved running it locally
-with a dedicated throwaway sponsor account whose exported key stays on this
-host. Plan: facilitator (sponsor account) + local paid resource (payTo = main
-account) + client whose sender signature comes from the ESP32 key at
-credential 0/key 1 via a custom `AccountSigner`. Package inspected from an
-isolated `npm pack` only; not yet installed.
+Each agent has a badge in Concordium's agent registry (CIS-8004, testnet instance `<12802,0>`; CIS-8 key bindings at `<12801,0>`). The badge is minted to the owner account, points to a hosted Agent Card whose hash is anchored on chain, and binds the agent's wallet with a signature from that wallet's key. Before accepting a payment, sellers check that the badge is active, owned by the owner account, bound to the paying wallet, and that the Agent Card matches its anchored hash.
 
-### Agent purchase (M3)
+```sh
+npm run testnet:check -- --registry                     # verify the registry deployment
+npm run agent:register -- mint                          # each step is a dry run until --submit CODE
+npm run agent:register -- card TOKEN AGENT card.json
+npm run agent:register -- uri TOKEN https://…/card.json
+npm run agent:register -- wallet TOKEN AGENT
+npm run agent:register -- check TOKEN AGENT             # the seller-side check
+```
 
-Public setup is `config/testnet.json`; keys stay in `~/boop-secrets` and each process reads only its own.
+Sources: [registry reference](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/index.html), [registration guide](https://docs.concordium.com/en/mainnet/how-to/integrations/agent-registry.html), [CIS-0](https://proposals.concordium.com/CIS/cis-0.html).
 
-1. `npm run agent:register -- mint|card|uri|wallet|check ...`: CIS-8004 identity. Dry run unless `--submit CODE`.
-2. `npm run bundle:activate -- PORT policies/FILE.json`: v2 bundle naming the wallet and badge.
-3. `npm run agent:topup -- PORT BUNDLE.json AGENT [--plan]`
-4. `npm run seller`: paid service, holds only the sponsor key.
-5. `npm run agent:buy -- BUNDLE.json AGENT` (no model), or an existing agent through MCP: `claude -p "..." --mcp-config FILE --strict-mcp-config --tools "" --allowedTools "mcp__boop__*"` with `tsx scripts/agent-mcp.ts BUNDLE.json AGENT` as the server. The model sees no key and cannot choose payee, amount or URL.
+## Payments: x402 with sponsored CCD transfers
 
-State lives in gitignored `.boop-state/`. Do not delete it while a payment or top-up is open.
+Agents buy from paid HTTP endpoints with the x402 v2 `exact` scheme for native CCD (`@x402/concordium` and `@x402/core` 2.32.0). The seller answers `402 Payment Required` with its price and account; the client signs a sponsored transfer with a memo derived from the request; the seller verifies it, adds the sponsor signature, submits it and serves the content after finalization. Agents therefore need no CCD for fees.
 
-## Audit
+Who signs the transfer depends on the amount:
 
-Select a supported transaction/contract recording mechanism after testing SDK access. Preserve audit content locally, record anchoring retries, and retain Merkle proofs if batches are used. No assumed explorer write API. Indexer reads are evidence of observed chain state, not a signing authority.
+| Payment | Sender | Signed by |
+| --- | --- | --- |
+| Small | The vault contract (`pay` entrypoint) | The agent's wallet key, checked by the contract against today's permission |
+| Medium / large / new payee | The owner account | The device, after a countdown or a hold |
 
-## Known inputs still needed
+Each `sender:nonce` settles at most once at the seller, and the seller records the settlement hash before submitting, so a repeat is redelivered rather than paid twice.
 
-- ESP32-S3 N16R8 and MAX98357A now confirmed; user reconfirmed the board, tactile buttons and jumpers. SH1106 OLED, GPIO8/9 wiring, GPIO4 button and COM USB port are confirmed. See `firmware/HARDWARE.md`.
-- Funded testnet account and browser extension connection verified November 27. Finalized account keys were read and the ESP32 key is absent. See `docs/DEVICE_ENROLLMENT.md` for the enrollment blocker and evidence.
-- Existing agent framework/repository for the first live integration.
+Sources: [Concordium x402 integration](https://docs.concordium.com/en/mainnet/how-to/integrations/x402-integration.html), [x402 exact scheme for Concordium](https://github.com/x402-foundation/x402/blob/c10069506f429ca1f729ffc38392fc2527a8f934/specs/schemes/exact/scheme_exact_concordium.md).
 
-## Repository
+## The vault contract
 
-Confirmed shared origin: `git@kalki:kalkiyum/boop.git` (`kalkiyum/boop` on GitHub). The main checkout is `/Users/mac/Public/freelance/hackathon/boop`; implementation is in its linked Paradev worktree on branch `plan-boop-build-6f2ad749`. Both share the same Git configuration. SSH push access verified with foundation commit `9b19d4e` on November 24, 2026.
+`contracts/vault` is a Rust smart contract built with `concordium-std` 11, deployed on testnet at `<13267,0>`. Entrypoints:
 
-## Verified SDK and node access — November 25
+- `activate`: install a daily permission signed by the device (the 175-byte envelope plus the device's account-message signature, verified against the owner account's key on chain).
+- `pay`: an agent pays a listed payee with its Merkle leaf and proof; the contract checks every limit, then transfers.
+- `admin`: pause, resume or recall all funds to the owner, authorized by a device signature with a nonce and a 10-minute expiry.
+- deposits from the owner account.
 
-Pinned `@concordium/web-sdk@12.0.3`. `npm run testnet:check` uses the SDK Node gRPC client with TLS at `grpc.testnet.concordium.com:20000`, a 15-second RPC timeout and a 40-second overall process bound. It rejects any genesis hash other than the pinned full testnet hash before any account lookup. Optional public account lookup uses the same finalized block as the report. No signing, key loading or submission is implemented.
+```sh
+npm run vault -- deploy            # deploy the module and create a vault
+npm run vault -- status            # balance, pause state, active permission, spent today
+npm run vault -- deposit 1 --submit
+```
 
-Live evidence: `docs/evidence/2026-11-25-testnet-node.json`. Node returned protocol version 10, finalized height 51246015 and the expected genesis hash. Timestamp is UTC; filename/session date is India time. This proves node access, not account onboarding, payment settlement or registry availability. Optional account lookup was exercised successfully November 27; see docs/evidence/2026-11-27-testnet-account.json.
+Every command that writes simulates first and submits only with `--submit`. Contract tests: `contracts/vault/tests/vault.rs`.
 
-Sources: [official node endpoint](https://docs.concordium.com/en/mainnet/tutorials/setup-env.html), [official SDK](https://github.com/Concordium/concordium-node-sdk-js), [network identifiers](https://docs.concordium.com/en/mainnet/technical-reference/caip-identifiers.html), [full testnet genesis hash](https://namespaces.chainagnostic.org/ccd/caip2).
+## On-chain anchors
 
-Dependency audit: npm reports two moderate findings through the SDK's `uuid@8.3.2` dependency ([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq), buffer bounds in UUID generation when a caller provides a buffer). This preflight does not call UUID generation. No forced downgrade or untested major override was applied; reassess before expanding SDK use.
+The daily permission's commitment (`BOOP1 | epoch | envelope hash`) and the head of the hash-chained audit log are published with `RegisterData` transactions:
 
-Next integration gates: proof of account control, device payment-key enrollment distinct from the demo key, exact transaction reconstruction and fee/nonce/expiry enforcement, and verified x402 settlement. Never import an owner's root key into a host file.
+```sh
+npm run audit:anchor && npm run audit:verify
+```
+
+An anchor proves what was recorded and by when, not that nothing was left out.
+
+## Dependency note
+
+npm reports two moderate advisories through the SDK's `uuid@8.3.2` dependency ([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq), buffer bounds when a caller supplies a buffer). Boop never calls UUID generation with a buffer.

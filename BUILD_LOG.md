@@ -800,3 +800,9 @@ it all and raise a PR. PRD source: the original .docx (handover, Documents).
 - User renewed to epoch 10 on the device page; the device published it (c76301cc…) and activated epoch 10 in the vault itself: M13 seen right after a fresh renewal.
 - Recorded run: vault 0.05, hold 0.30, countdown 0.10, new payee hold, pause (vault refused a buy while paused) and resume all worked; a countdown tap retake vetoed. Evidence: docs/evidence/2026-12-07-demo-run-epoch-10.json.
 - Two earlier attempts failed off-device: the seller had run ~6 h and its testnet gRPC connection timed out on every submit (`Deadline exceeded`, seller answered `internal`); the agent then correctly refused new purchases (`earlier_payment_unresolved`) until the unsent payment expired. Restarting the sellers fixed it. Also: the supervisor reports a failed account lookup as `bad_agent_signature`. Follow-ups: seller reconnects after a timeout; distinct supervisor error for lookup failures.
+
+## 2026-12-07 — Docs for hackathon readers (branch m15-docs, from main e417c6b)
+
+- README rewritten as the entry point with the logo (`docs/brand/boop-logo.png`): problem, how it works (diagram, tier table), Concordium building blocks, try without hardware, build the device, run the full demo, using the device, connect an agent over MCP, testnet proof with explorer links, security limits, repository map. No links to the build-process files.
+- SUBMISSION, INTEGRATIONS, DEVICE_ENROLLMENT, firmware README and HARDWARE rewritten as references; DEMO, TRUST and ARCHITECTURE lose milestone/date tags, dev notes and the pasted-key line. `docs/VIDEO.md` (internal plan) removed. User-facing text says device; hardware terms keep "board". MILESTONES and this log are unchanged history.
+- Checks: typecheck clean, 85 tests pass. Root dev files (AGENTS.md, CLAUDE.md, handover.md, BUILD_LOG.md, docs/MILESTONES.md) stay in the repo, unlinked.
